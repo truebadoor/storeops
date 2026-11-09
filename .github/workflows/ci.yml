@@ -10,7 +10,7 @@ jobs:
   # Бесплатный план GitHub не даёт branch protection на приватном репо —
   # эти проверки держат дисциплину PR на уровне CI: формат заголовка
   # (он же — заголовок squash-коммита в main) и свежесть ветки.
-  # Требования: docs/plans/web-w1-plan.md §2.
+  # Требования: docs/development-workflow.md
   pr-guard:
     name: PR title + branch freshness
     if: github.event_name == 'pull_request'
@@ -24,8 +24,8 @@ jobs:
             echo "::error::PR title must be a conventional commit: 'type(scope): summary'. Got: $TITLE"
             exit 1
           fi
-          if echo "$TITLE" | grep -Eq 'W1-[0-9]+' && ! echo "$TITLE" | grep -Eq '\(#[0-9]+\)$'; then
-            echo "::error::W1 task PR title must end with '(#<issue>)': 'type(scope): W1-N summary (#N)'. Got: $TITLE"
+          if ! echo "$TITLE" | grep -Eq '\(#[0-9]+\)$'; then
+            echo "::error::PR title must end with '(#<issue>)' — every change starts with an issue. Got: $TITLE"
             exit 1
           fi
       - name: Check branch is not behind main
