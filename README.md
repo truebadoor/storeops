@@ -46,3 +46,5 @@ bash ../scripts/smoke.sh            # сквозной happy-path (демо-па
 ## CI
 
 GitHub Actions (`.github/workflows/ci.yml`): тесты (Testcontainers PostgreSQL) + сборка Docker-образа — на push/PR в `main`. GitLab CI (`.gitlab-ci.yml`) готов и ждёт решения Q1 (принцип переносимости, system-design раздел 5).
+
+<!-- test: pr-guard validation, branch will be deleted -->
