@@ -60,7 +60,7 @@
 
 1. Получить ответы на Q1–Q6 (Q1 — в первую очередь).
 2. ~~Детализация: DDL доменной модели, дизайн API, структура Temporal-workflow ЖЦ наряда, сценарий демо-данных пилота~~ — **сделано**: `docs/api/openapi.yaml`, DDL в `core/src/main/resources/db/migration/V1__init.sql`; ЖЦ — встроенный планировщик вместо Temporal (см. ADR-8 в system-design v0.4); демо-данные — `V200__demo_seed.sql`.
-3. ~~Каркас `core/`~~ — **сделано**: Java 21 / Spring Boot 4.1 / Maven, гексагональный модульный монолит, 466 тестов зелёные (см. `core/README.md` — конвенции и quickstart). Каркас `web/` (Vite + React + TS) — **не начат** (следующий шаг).
+3. ~~Каркас `core/`~~ — **сделано**: Java 21 / Spring Boot 4.1 / Maven, гексагональный модульный монолит, 466 тестов зелёные (см. `core/README.md` — конвенции и quickstart). Каркас `web/` (Vite + React + TS) — **не начат**: план итерации W1 — `docs/plans/web-w1-plan.md`, задачи W1-1…W1-6 — issues [#2–#7](https://github.com/truebadoor/storeops/issues/2) на GitHub (шаги последовательные, каждый — отдельной сессией с полной верификацией и PR в main).
 4. ~~`deploy/docker-compose.yml`~~ — **сделано** (core + postgres:16, healthchecks, тома; без nginx/Keycloak/Temporal/MinIO — см. ADR-8); сквозная верификация `scripts/smoke.sh` пройдена.
 5. ~~git-репозиторий: первый коммит, настройка CI~~ — **сделано**: первый коммит `01c219f` (core); GitHub Actions — тесты + сборка образа на push/PR в main, зелёный (GitLab CI — параллельно, до решения Q1); CI уже ловил регрессию (`a2db32e`).
 
@@ -78,6 +78,7 @@
 - `docs/diagrams.md` — архитектурные диаграммы (mermaid): as-built ядра по ADR-8, C4 L1/L2 целевой схемы, ЖЦ наряда по коду, user journey техника, sequence полного процесса
 - `docs/api/openapi.yaml` — контракт API пилота (b2b: меняется только через согласование)
 - `docs/session-2026-11-09/` — **документы сессии реализации**: методика мультиагентной разработки, каталог дефектов, эксплуатация, детальный дальнейший план
+- `docs/plans/web-w1-plan.md` — **план итерации W1** (web/: каркас + аутентификация); шаги W1-1…W1-6 = GitHub issues #2–#7
 - `core/` — **бэк MVP-пилота реализован**: Java 21 / Spring Boot 4.1 / Maven, гексагональный монолит; `core/README.md` — конвенции и quickstart
 - `core/src/main/resources/db/migration/` — Flyway: V1 (DDL) … V130, V200 (демо-сид)
 - `deploy/` — Dockerfile, docker-compose.yml (core + postgres), .env.example
