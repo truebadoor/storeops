@@ -23,6 +23,7 @@
 7. **Решение по пилоту** — весь MVP (без нативного мобайла) на одной ВМ в одном docker-compose; Kafka заменена на outbox-poller (`EVENTS_MODE`).
 8. **Нейминг** — репозиторий `storeops`. Ловушки: не использовать `exploit` (значение «атака»), не сокращать до `eks` (коллизия с AWS EKS).
 9. **Реализация MVP-пилота бэка** (сессия 2026-11-09) — `core/` написан с нуля: гексагональный монолит Java 21/Spring Boot 4.1/Maven, 6 контекстов, 466 тестов, smoke + CI; согласованные отклонения (SLA-планировщик вместо Temporal, JWT вместо Keycloak, локальный том вместо MinIO, Java вместо Kotlin) — **ADR-8** в system-design v0.4. Детали: [`session-2026-11-09/`](session-2026-11-09/README.md).
+11. **План W1 + проектный flow разработки** (сессия 2026-11-09, вечер) — W1 декомпозирован на 6 шагов (issues #2–#7, план `docs/plans/web-w1-plan.md`); введён обязательный flow для всех изменений (`docs/development-workflow.md`): issue → PR (`type(scope): <суть> (#N)`) → ревью + зелёный CI → Squash and merge (1 коммит на задачу); принуждение: squash-only в настройках репо + job `pr-guard` в CI (branch protection недоступен на GitHub Free — payload готов). Детали: [`session-2026-11-09-w1-flow/`](session-2026-11-09-w1-flow/README.md).
 10. **Диаграммы архитектуры в mermaid** (сессия 2026-11-09) — [`diagrams.md`](diagrams.md): as-built ядра по ADR-8, C4 L1/L2 целевой схемы, flow и sequence полного ЖЦ наряда (статусы — по фактическому коду, не по эскизу), user journey техника. Все блоки проверены рендером mermaid 11.4.2.
 
 ## 3. Ключевые решения (см. ADR в system-design)
@@ -78,6 +79,7 @@
 - `docs/diagrams.md` — архитектурные диаграммы (mermaid): as-built ядра по ADR-8, C4 L1/L2 целевой схемы, ЖЦ наряда по коду, user journey техника, sequence полного процесса
 - `docs/api/openapi.yaml` — контракт API пилота (b2b: меняется только через согласование)
 - `docs/session-2026-11-09/` — **документы сессии реализации**: методика мультиагентной разработки, каталог дефектов, эксплуатация, детальный дальнейший план
+- `docs/session-2026-11-09-w1-flow/` — **документы сессии планирования W1 и введения flow**: отчёт, решения, грабли
 - `docs/plans/web-w1-plan.md` — **план итерации W1** (web/: каркас + аутентификация); шаги W1-1…W1-6 = GitHub issues #2–#7
 - `docs/development-workflow.md` — **проектный flow разработки** (issue → PR → squash-мердж; обязателен для всех изменений)
 - `core/` — **бэк MVP-пилота реализован**: Java 21 / Spring Boot 4.1 / Maven, гексагональный монолит; `core/README.md` — конвенции и quickstart

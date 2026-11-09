@@ -9,7 +9,7 @@
 | Папка | Назначение | Статус |
 |---|---|---|
 | `core/` | **Бэкенд** — гексагональный модульный монолит (Java 21, Spring Boot 4.1, Maven, PostgreSQL 16). 6 контекстов, все точки замены целевой схемы за портами | ✅ реализован |
-| `web/` | Веб-кабинеты: диспетчер / сеть / магазин / подрядчик / админ (React + TypeScript) | план — `docs/session-2026-11-09/05-next-plan.md` |
+| `web/` | Веб-кабинеты: диспетчер / сеть / магазин / подрядчик / админ (React + TypeScript) | план W1 — `docs/plans/web-w1-plan.md` (issues #2–#7) |
 | `mobile/` | Мобильное приложение подрядчика (Flutter, offline-first — после пилота, ADR-4/D1) | план |
 | `deploy/` | Dockerfile + docker-compose пилота (core + postgres:16) | ✅ |
 | `scripts/` | `smoke.sh` — сквозной сценарий 20 шагов по HTTP | ✅ |
@@ -33,6 +33,8 @@ bash ../scripts/smoke.sh            # сквозной happy-path (демо-па
 - [API контракт](docs/api/openapi.yaml) — OpenAPI 3.1 всех пилотных эндпоинтов (+ swagger-ui на живом стеке)
 - [Контекст задачи](docs/TASK-CONTEXT.md) — история решений, открытые вопросы Q1–Q6, backlog
 - [Отчёт сессии 2026-11-09](docs/session-2026-11-09/README.md) — как реализован пилот: методика мультиагентной разработки, каталог дефектов, детальный дальнейший план
+- [Flow разработки](docs/development-workflow.md) — **обязателен для всех изменений**: issue → PR → ревью + зелёный CI → Squash and merge
+- [Отчёт сессии 2026-11-09 (вечер)](docs/session-2026-11-09-w1-flow/README.md) — план W1 и введение flow: решения, валидация pr-guard, грабли
 
 ## Ключевые решения (кратко)
 
