@@ -42,3 +42,4 @@ deploy/**/miniodata/
 # локальные данные хранилища файлов (StoragePort, dev-режим)
 core/data/
 data/
+CLAUDE.md
