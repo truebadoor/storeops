@@ -153,11 +153,11 @@ class DirectoryPersistenceTest extends AbstractIntegrationTest {
                 PageRequest.of(0, 10));
         assertThat(active.total()).isEqualTo(2);
 
-        // поиск q по code/name/address
-        PageSlice<Store> byQ = stores.search(new StoreCriteria(null, null, null, "пятёрочка"),
+        // поиск q по code/name/address (скоуп по своей сети: общая БД содержит данные других тест-классов)
+        PageSlice<Store> byQ = stores.search(new StoreCriteria(network.id(), null, null, "пятёрочка"),
                 PageRequest.of(0, 10));
         assertThat(byQ.content()).extracting(Store::id).containsExactly(s1.id());
-        PageSlice<Store> byQCode = stores.search(new StoreCriteria(null, null, null, "bbb-"),
+        PageSlice<Store> byQCode = stores.search(new StoreCriteria(network.id(), null, null, "bbb-"),
                 PageRequest.of(0, 10));
         assertThat(byQCode.content()).extracting(Store::id).containsExactly(s2.id());
 
