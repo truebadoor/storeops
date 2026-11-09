@@ -82,6 +82,24 @@ class SlaSchedulerProxyPathIntegrationTest extends AbstractIntegrationTest {
         // внешний вызов метода бина — тот же путь, что из @Scheduled (прокси, транзакция)
         scheduler().check();
 
+        // детерминированное ожидание перехода таймера в BREACHED (poll с таймаутом)
+        // так как на CI возможен race-condition: tick() может не успеть применить изменения
+        // до момента ассерта. Используем явное ожидание вместо мгновенного проверки.
+        Instant deadline = clock.now().plusSeconds(10);
+        while (clock.now().isBefore(deadline)) {
+            SlaTimer current = timerRepository
+                    .findByWorkOrderIdAndKind(workOrderId, TimerKind.REACTION).orElseThrow();
+            if (current.status() == SlaTimerStatus.BREACHED) {
+                break;
+            }
+            try {
+                Thread.sleep(50);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw new RuntimeException(e);
+            }
+        }
+        // финальное чтение после ожидания
         SlaTimer afterBreach = timerRepository
                 .findByWorkOrderIdAndKind(workOrderId, TimerKind.REACTION).orElseThrow();
         assertThat(afterBreach.status()).isEqualTo(SlaTimerStatus.BREACHED);
