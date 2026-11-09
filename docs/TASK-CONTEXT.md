@@ -79,6 +79,7 @@
 - `docs/api/openapi.yaml` — контракт API пилота (b2b: меняется только через согласование)
 - `docs/session-2026-11-09/` — **документы сессии реализации**: методика мультиагентной разработки, каталог дефектов, эксплуатация, детальный дальнейший план
 - `docs/plans/web-w1-plan.md` — **план итерации W1** (web/: каркас + аутентификация); шаги W1-1…W1-6 = GitHub issues #2–#7
+- `docs/development-workflow.md` — **проектный flow разработки** (issue → PR → squash-мердж; обязателен для всех изменений)
 - `core/` — **бэк MVP-пилота реализован**: Java 21 / Spring Boot 4.1 / Maven, гексагональный монолит; `core/README.md` — конвенции и quickstart
 - `core/src/main/resources/db/migration/` — Flyway: V1 (DDL) … V130, V200 (демо-сид)
 - `deploy/` — Dockerfile, docker-compose.yml (core + postgres), .env.example
