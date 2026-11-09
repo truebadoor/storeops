@@ -2,27 +2,46 @@
 
 Платформа эксплуатации инфраструктуры магазинов: управление инцидентами, планово-предупредительными работами (ППР), телеметрией оборудования и обслуживанием подрядчиками по трём торговым сетям.
 
-**Статус:** стадия проектирования (System Design v0.3). Код ещё не начат.
+**Статус:** бэк MVP-пилота **реализован и верифицирован** (466 тестов, CI зелёный); web/ и mobile/ — следующие этапы. System Design v0.4.
 
 ## Структура (monorepo)
 
-| Папка | Назначение |
-|---|---|
-| `docs/` | Проектная документация: system design, контекст задачи |
-| `core/` | Бэкенд — модульный монолит (Kotlin + Spring Boot, ADR-1) |
-| `web/` | Веб-кабинеты: диспетчер / сеть / магазин / админ (React + TypeScript) |
-| `mobile/` | Мобильное приложение подрядчика (Flutter, offline-first — после пилота, ADR-4/D1) |
-| `deploy/` | docker-compose (пилот, single-VM), helm/манифесты (целевые конфигурации) |
+| Папка | Назначение | Статус |
+|---|---|---|
+| `core/` | **Бэкенд** — гексагональный модульный монолит (Java 21, Spring Boot 4.1, Maven, PostgreSQL 16). 6 контекстов, все точки замены целевой схемы за портами | ✅ реализован |
+| `web/` | Веб-кабинеты: диспетчер / сеть / магазин / подрядчик / админ (React + TypeScript) | план — `docs/session-2026-11-09/05-next-plan.md` |
+| `mobile/` | Мобильное приложение подрядчика (Flutter, offline-first — после пилота, ADR-4/D1) | план |
+| `deploy/` | Dockerfile + docker-compose пилота (core + postgres:16) | ✅ |
+| `scripts/` | `smoke.sh` — сквозной сценарий 20 шагов по HTTP | ✅ |
+| `docs/` | Проектная документация + отчёты сессий | ✅ |
+
+## Быстрый старт
+
+```bash
+cd deploy && cp .env.example .env   # задать PG_PASSWORD, JWT_SECRET
+docker compose up -d --build
+# swagger: http://localhost:8080/swagger-ui.html  |  health: /actuator/health
+bash ../scripts/smoke.sh            # сквозной happy-path (демо-пароль Demo1234!)
+```
+
+Разработка: [core/README.md](core/README.md) — конвенции (Hexagonal/DDD, TDD-протокол, Boot 4 отличия).
 
 ## Документация
 
-- [System Design v0.3](docs/system-design.md) — архитектура, ADR-1..7, стек, NFR, roadmap, риски
-- [Контекст задачи](docs/TASK-CONTEXT.md) — история решений, открытые вопросы, следующие шаги
+- [System Design v0.4](docs/system-design.md) — архитектура, ADR-1..8 (ADR-8 — реализация пилота и отклонения за портами), NFR, roadmap, риски
+- [API контракт](docs/api/openapi.yaml) — OpenAPI 3.1 всех пилотных эндпоинтов (+ swagger-ui на живом стеке)
+- [Контекст задачи](docs/TASK-CONTEXT.md) — история решений, открытые вопросы Q1–Q6, backlog
+- [Отчёт сессии 2026-11-09](docs/session-2026-11-09/README.md) — как реализован пилот: методика мультиагентной разработки, каталог дефектов, детальный дальнейший план
 
 ## Ключевые решения (кратко)
 
-- **ADR-1:** модульный монолит для операционного ядра + выделенный телеметрический контур
-- **ADR-2:** Temporal для ЖЦ наряда и SLA-таймеров
-- **ADR-3/5:** PostgreSQL + RLS (мультитенантность трёх сетей), VictoriaMetrics для телеметрии
-- **ADR-6:** Kafka как шина (в пилоте — outbox-poller)
+- **ADR-1:** модульный монолит (операционное ядро) + выделенный телеметрический контур (фаза 2)
+- **ADR-2:** Temporal для SLA-таймеров целевой схемы; **в пилоте — встроенный планировщик** за портом `SlaTimerPort` (ADR-8)
+- **ADR-3/5:** PostgreSQL (+ RLS целевой схеме; в пилоте — сервисная изоляция), VictoriaMetrics для телеметрии (фаза 2)
+- **ADR-6:** Kafka как шина; **в пилоте — transactional outbox + poller** (`EVENTS_MODE`)
 - **ADR-7/D1:** пилот = single-VM docker-compose, подрядчик через адаптивный веб, без нативного мобайла
+- **ADR-8:** реализация пилота — отклонения (scheduler/JWT/локальный том) изолированы портами
+
+## CI
+
+GitHub Actions (`.github/workflows/ci.yml`): тесты (Testcontainers PostgreSQL) + сборка Docker-образа — на push/PR в `main`. GitLab CI (`.gitlab-ci.yml`) готов и ждёт решения Q1 (принцип переносимости, system-design раздел 5).
