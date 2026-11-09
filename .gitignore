@@ -1,0 +1,44 @@
+# IDE
+.idea/
+.vscode/
+*.iml
+
+# OS
+Thumbs.db
+.DS_Store
+
+# env / secrets
+.env
+.env.*
+
+# Java / Kotlin (core/)
+.gradle/
+build/
+*.jar
+!core/gradle/wrapper/gradle-wrapper.jar
+
+# Node (web/)
+node_modules/
+web/dist/
+
+# Flutter (mobile/)
+mobile/.dart_tool/
+mobile/.flutter-plugins
+mobile/.flutter-plugins-dependencies
+mobile/build/
+
+# deploy: локальное состояние контейнеров
+deploy/pgdata/
+deploy/miniodata/
+deploy/**/pgdata/
+deploy/**/miniodata/
+
+# logs
+*.log
+
+# ZCode workspace service dir
+.zcode/
+
+# локальные данные хранилища файлов (StoragePort, dev-режим)
+core/data/
+data/

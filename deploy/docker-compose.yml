@@ -1,0 +1,51 @@
+# Пилотная конфигурация MVP: только бэк — core + PostgreSQL (ADR-7, скоуп «app + bd»).
+# Keycloak/Temporal/MinIO/Kafka в пилоте не разворачиваются (замены изолированы портами,
+# см. ADR-8): JWT внутри core, SLA-таймеры — scheduler, фото — локальный том,
+# события — outbox-poller (EVENTS_MODE).
+name: storeops
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: storeops
+      POSTGRES_USER: ${PG_USER:-storeops}
+      POSTGRES_PASSWORD: ${PG_PASSWORD:-storeops}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${PG_USER:-storeops} -d storeops"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    ports:
+      - "${PG_EXPOSE:-127.0.0.1:5432}:5432"
+
+  core:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    image: storeops/core:0.1.0-SNAPSHOT
+    environment:
+      PG_HOST: postgres
+      PG_PORT: "5432"
+      PG_DB: storeops
+      PG_USER: ${PG_USER:-storeops}
+      PG_PASSWORD: ${PG_PASSWORD:-storeops}
+      # Fail fast: пустой секрет недопустим (HS256 требует >= 32 байт после декодирования)
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET не задан — скопируйте deploy/.env.example в .env и сгенерируйте секрет}
+      EVENTS_MODE: outbox-poller        # точка замены на Kafka (ADR-6/7)
+      JOBS_ENABLED: "true"
+      PHOTOS_DIR: /app/data/photos
+      JAVA_OPTS: "-XX:MaxRAMPercentage=70"
+    volumes:
+      - photos:/app/data/photos
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "${CORE_EXPOSE:-0.0.0.0:8080}:8080"
+
+volumes:
+  pgdata:
+  photos:

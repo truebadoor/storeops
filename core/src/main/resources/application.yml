@@ -1,0 +1,75 @@
+spring:
+  application:
+    name: core
+  datasource:
+    url: jdbc:postgresql://${PG_HOST:localhost}:${PG_PORT:5432}/${PG_DB:storeops}
+    username: ${PG_USER:storeops}
+    password: ${PG_PASSWORD:storeops}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate.jdbc.time_zone: UTC
+  flyway:
+    locations: classpath:db/migration
+  jackson:
+    default-property-inclusion: non_null
+  servlet:
+    multipart:
+      # Фото визитов; синхронизировано с storeops.storage.max-upload-mb
+      max-file-size: ${STOREOPS_MAX_UPLOAD_MB:20}MB
+      max-request-size: 25MB
+
+server:
+  port: 8080
+  tomcat:
+    max-http-form-post-size: 20MB
+  max-http-request-header-size: 16KB
+
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+
+storeops:
+  events:
+    # Точка замены outbox-poller на Kafka-публикатор (ADR-6/7); значение изолировано конфигурацией.
+    mode: ${EVENTS_MODE:outbox-poller}
+  jobs:
+    enabled: ${JOBS_ENABLED:true}
+  sla:
+    # Через сколько часов после нарушения SLA выполняется эскалация (уровень 2).
+    escalation-after-hours: ${SLA_ESCALATION_HOURS:2}
+  notifications:
+    # Активные каналы доставки уведомлений (IN_APP | EMAIL | SMS; EMAIL/SMS в пилоте пишутся в лог).
+    channels: ${NOTIFICATION_CHANNELS:IN_APP}
+  pm:
+    # Шедулер генерации нарядов ППР: в пилоте выключен.
+    enabled: ${PM_ENABLED:false}
+    cron: ${PM_CRON:0 0 5 * * *}
+  jwt:
+    # DEV-дефолт; в пилотном compose переопределяется через JWT_SECRET.
+    secret: ${JWT_SECRET:ZGV2LXNlY3JldC1zdG9yZW9wcy1waWxvdC1obzI1Ni1qd3Qtc2lnbmluZy1rZXktMzI=}
+    issuer: https://storeops.core
+    access-token-ttl-minutes: ${JWT_TTL_MINUTES:720}
+  storage:
+    local-dir: ${PHOTOS_DIR:./data/photos}
+    max-upload-mb: 20
+  geo:
+    default-checkin-radius-m: 300
+
+logging:
+  level:
+    ru.storeops: INFO

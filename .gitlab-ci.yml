@@ -1,0 +1,44 @@
+# CI для РФ-сценария (Q1 не решён — system-design, раздел 5: GitLab CE — базовый случай,
+# GitHub Actions равноценен при ином контексте; оба конфига ведутся, лишний удаляется после ответа Q1).
+# Требует runner с executor'ом docker (для Testcontainers).
+
+stages:
+  - test
+  - image
+
+variables:
+  MAVEN_OPTS: "-Dmaven.repo.local=$CI_PROJECT_DIR/.m2/repository"
+  DOCKER_HOST: tcp://docker:2376
+  DOCKER_TLS_CERTDIR: "/certs"
+  DOCKER_TLS_VERIFY: 1
+  DOCKER_CERT_PATH: "/certs/client"
+
+test:
+  stage: test
+  image: maven:3.9-eclipse-temurin-21
+  services:
+    - docker:27-dind
+  script:
+    - cd core
+    - ./mvnw -B test
+  artifacts:
+    when: always
+    paths:
+      - core/target/surefire-reports/
+    reports:
+      junit: core/target/surefire-reports/TEST-*.xml
+    expire_in: 7 days
+  cache:
+    key: maven-$CI_COMMIT_REF_SLUG
+    paths:
+      - .m2/repository
+
+docker-image:
+  stage: image
+  image: docker:27
+  services:
+    - docker:27-dind
+  script:
+    - docker build -f deploy/Dockerfile -t storeops/core:ci .
+  rules:
+    - if: $CI_COMMIT_BRANCH == "main"

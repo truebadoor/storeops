@@ -1,0 +1,21 @@
+spring:
+  jpa:
+    hibernate:
+      ddl-auto: validate
+  flyway:
+    locations: classpath:db/migration
+  datasource:
+    hikari:
+      # ограничиваем пул: в прогоне поднимается много Spring-контекстов на общем контейнере
+      maximum-pool-size: 8
+
+storeops:
+  jobs:
+    enabled: false          # poller'ы в тестах вызываются вручную (tick()) — детерминизм
+  jwt:
+    # фиксированный тестовый секрет (>= 32 байт для HS256)
+    secret: "dGVzdC1zZWNyZXQtZm9yLXN0b3Jlb3BzLWhzMjU2LWp3dC1zaWduaW5nLWF0LWxlYXN0LTMyLWJ5dGVz"
+    issuer: https://storeops.core
+    access-token-ttl-minutes: 60
+  storage:
+    local-dir: target/test-storage
