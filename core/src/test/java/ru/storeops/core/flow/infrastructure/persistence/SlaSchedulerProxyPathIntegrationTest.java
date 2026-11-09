@@ -73,6 +73,27 @@ class SlaSchedulerProxyPathIntegrationTest extends AbstractIntegrationTest {
                 .collect(Collectors.groupingBy(OutboxRecord::eventType, Collectors.counting()));
     }
 
+    /** Polls timer status until it becomes BREACHED or timeout expires. */
+    private void awaitBreached(Duration timeout) {
+        Instant deadline = clock.now().plus(timeout);
+        while (clock.now().isBefore(deadline)) {
+            scheduler().check();
+            SlaTimer t = timerRepository.findByWorkOrderIdAndKind(workOrderId, TimerKind.REACTION)
+                    .orElseThrow();
+            if (t.status() == SlaTimerStatus.BREACHED) {
+                return;
+            }
+            // Небольшая пауза, чтобы не ходить в БД подряд
+            try { Thread.sleep(200L); } catch (InterruptedException ignored) { return; }
+        }
+        // Финальная проверка на таймауте
+        scheduler().check();
+        SlaTimer t = timerRepository.findByWorkOrderIdAndKind(workOrderId, TimerKind.REACTION)
+                .orElseThrow();
+        assertThat(t.status()).isEqualTo(SlaTimerStatus.BREACHED)
+                .describedAs("Timer did not transition to BREACHED within %s", timeout);
+    }
+
     @Test
     void schedulerProxyPath_breachAndEscalate_arePersisted() {
         SlaTimer timer = SlaTimer.schedule(workOrderId, TimerKind.REACTION,
@@ -81,6 +102,11 @@ class SlaSchedulerProxyPathIntegrationTest extends AbstractIntegrationTest {
 
         // внешний вызов метода бина — тот же путь, что из @Scheduled (прокси, транзакция)
         scheduler().check();
+
+        // Детерминированное ожидание перехода таймера в BREACHED.
+        // Без этого assertion'а тест прерывистен: tick() может не успеть
+        // прочитать таймер из базы/зафиксировать статус перед следующей строкой.
+        awaitBreached(Duration.ofSeconds(15));
 
         SlaTimer afterBreach = timerRepository
                 .findByWorkOrderIdAndKind(workOrderId, TimerKind.REACTION).orElseThrow();
