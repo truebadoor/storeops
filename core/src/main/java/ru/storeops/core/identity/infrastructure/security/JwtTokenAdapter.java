@@ -3,7 +3,11 @@ package ru.storeops.core.identity.infrastructure.security;
 
 
 import java.nio.charset.StandardCharsets;
+import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Set;
@@ -18,6 +22,7 @@ import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.security.oauth2.jwt.JwsHeader;
 import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
+import org.springframework.security.oauth2.jwt.JwtTimestampValidator;
 import org.springframework.security.oauth2.jwt.JwtValidationException;
 import org.springframework.security.oauth2.jwt.JwtException;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
@@ -33,6 +38,10 @@ import ru.storeops.core.shared.domain.Role;
  *
  * <p>Claims: {@code sub}=user id, {@code preferred_username}, {@code full_name},
  * {@code roles}, {@code network_id}, {@code store_id}, {@code contractor_id}.
+ *
+ * <p>Выдача и валидация {@code exp}/{@code nbf} используют один источник времени —
+ * {@link ClockPort} (в проде — systemUTC). Системные часы JVM декодером не используются:
+ * иначе тесты с FixedClock и прод расходились бы во времени.
  */
 public class JwtTokenAdapter implements TokenPort {
 
@@ -42,6 +51,9 @@ public class JwtTokenAdapter implements TokenPort {
     private static final String CLAIM_NETWORK_ID = "network_id";
     private static final String CLAIM_STORE_ID = "store_id";
     private static final String CLAIM_CONTRACTOR_ID = "contractor_id";
+
+    /** Допустимое расхождение часов для exp/nbf — как дефолтный валидатор Nimbus. */
+    private static final Duration CLOCK_SKEW = Duration.ofSeconds(60);
 
     private final JwtProperties properties;
     private final ClockPort clock;
@@ -55,7 +67,12 @@ public class JwtTokenAdapter implements TokenPort {
         this.encoder = NimbusJwtEncoder.withSecretKey(secretKey)
                 .algorithm(MacAlgorithm.HS256)
                 .build();
-        this.decoder = NimbusJwtDecoder.withSecretKey(secretKey).build();
+        NimbusJwtDecoder nimbusDecoder = NimbusJwtDecoder.withSecretKey(secretKey).build();
+        // exp/nbf валидируются по ClockPort (единые часы с выдачей), а не по системным часам JVM.
+        JwtTimestampValidator timestampValidator = new JwtTimestampValidator(CLOCK_SKEW);
+        timestampValidator.setClock(new PortClock(clock));
+        nimbusDecoder.setJwtValidator(timestampValidator);
+        this.decoder = nimbusDecoder;
     }
 
     /** Exposes the signature-validating decoder for the resource-server configuration. */
@@ -141,6 +158,31 @@ public class JwtTokenAdapter implements TokenPort {
     private UUID readUuidClaim(Jwt jwt, String claim) {
         String value = jwt.getClaimAsString(claim);
         return value == null ? null : UUID.fromString(value);
+    }
+
+    /** java.time.Clock поверх ClockPort — Nimbus валидирует exp/nbf теми же часами, что выдают токены. */
+    private static final class PortClock extends Clock {
+
+        private final ClockPort port;
+
+        PortClock(ClockPort port) {
+            this.port = port;
+        }
+
+        @Override
+        public ZoneId getZone() {
+            return ZoneOffset.UTC;
+        }
+
+        @Override
+        public Clock withZone(ZoneId zone) {
+            return this;
+        }
+
+        @Override
+        public Instant instant() {
+            return port.now();
+        }
     }
 
     private static SecretKey secretKey(String base64Secret) {
