@@ -29,6 +29,7 @@ bash ../scripts/smoke.sh            # сквозной happy-path (демо-па
 ## Документация
 
 - [System Design v0.4](docs/system-design.md) — архитектура, ADR-1..8 (ADR-8 — реализация пилота и отклонения за портами), NFR, roadmap, риски
+- [Диаграммы (mermaid)](docs/diagrams.md) — as-built ядра (ADR-8), C4 L1/L2 целевой схемы, ЖЦ наряда (flow + sequence), user journey техника
 - [API контракт](docs/api/openapi.yaml) — OpenAPI 3.1 всех пилотных эндпоинтов (+ swagger-ui на живом стеке)
 - [Контекст задачи](docs/TASK-CONTEXT.md) — история решений, открытые вопросы Q1–Q6, backlog
 - [Отчёт сессии 2026-11-09](docs/session-2026-11-09/README.md) — как реализован пилот: методика мультиагентной разработки, каталог дефектов, детальный дальнейший план

@@ -23,6 +23,7 @@
 7. **Решение по пилоту** — весь MVP (без нативного мобайла) на одной ВМ в одном docker-compose; Kafka заменена на outbox-poller (`EVENTS_MODE`).
 8. **Нейминг** — репозиторий `storeops`. Ловушки: не использовать `exploit` (значение «атака»), не сокращать до `eks` (коллизия с AWS EKS).
 9. **Реализация MVP-пилота бэка** (сессия 2026-11-09) — `core/` написан с нуля: гексагональный монолит Java 21/Spring Boot 4.1/Maven, 6 контекстов, 466 тестов, smoke + CI; согласованные отклонения (SLA-планировщик вместо Temporal, JWT вместо Keycloak, локальный том вместо MinIO, Java вместо Kotlin) — **ADR-8** в system-design v0.4. Детали: [`session-2026-11-09/`](session-2026-11-09/README.md).
+10. **Диаграммы архитектуры в mermaid** (сессия 2026-11-09) — [`diagrams.md`](diagrams.md): as-built ядра по ADR-8, C4 L1/L2 целевой схемы, flow и sequence полного ЖЦ наряда (статусы — по фактическому коду, не по эскизу), user journey техника. Все блоки проверены рендером mermaid 11.4.2.
 
 ## 3. Ключевые решения (см. ADR в system-design)
 
@@ -61,7 +62,7 @@
 2. ~~Детализация: DDL доменной модели, дизайн API, структура Temporal-workflow ЖЦ наряда, сценарий демо-данных пилота~~ — **сделано**: `docs/api/openapi.yaml`, DDL в `core/src/main/resources/db/migration/V1__init.sql`; ЖЦ — встроенный планировщик вместо Temporal (см. ADR-8 в system-design v0.4); демо-данные — `V200__demo_seed.sql`.
 3. ~~Каркас `core/`~~ — **сделано**: Java 21 / Spring Boot 4.1 / Maven, гексагональный модульный монолит, 466 тестов зелёные (см. `core/README.md` — конвенции и quickstart). Каркас `web/` (Vite + React + TS) — **не начат** (следующий шаг).
 4. ~~`deploy/docker-compose.yml`~~ — **сделано** (core + postgres:16, healthchecks, тома; без nginx/Keycloak/Temporal/MinIO — см. ADR-8); сквозная верификация `scripts/smoke.sh` пройдена.
-5. git-репозиторий: первый коммит, настройка CI — **не сделано**.
+5. ~~git-репозиторий: первый коммит, настройка CI~~ — **сделано**: первый коммит `01c219f` (core); GitHub Actions — тесты + сборка образа на push/PR в main, зелёный (GitLab CI — параллельно, до решения Q1); CI уже ловил регрессию (`a2db32e`).
 
 ### Backlog после пилота (из реализации, не блокирует демо)
 
