@@ -1,0 +1,12 @@
+{
+  "detail": "Некорректное тело запроса",
+  "instance": "/api/users",
+  "status": 400,
+  "title": "Bad Request",
+  "errors": [
+    "password: Пароль должен быть от 8 до 72 символов",
+    "fullName: ФИО обязательно",
+    "username: Логин обязателен",
+    "roles: Нужна минимум одна роль"
+  ]
+}
