@@ -2,25 +2,19 @@ package ru.storeops.core.flow.infrastructure.persistence;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Map;
 import java.util.UUID;
-import java.util.concurrent.Delayed;
-import java.util.concurrent.ScheduledFuture;
-import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.context.TestConfiguration;
-import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.scheduling.TaskScheduler;
-import org.springframework.scheduling.Trigger;
 import ru.storeops.core.flow.domain.SlaTimer;
 import ru.storeops.core.flow.domain.SlaTimerRepository;
 import ru.storeops.core.flow.domain.SlaTimerStatus;
@@ -29,7 +23,8 @@ import ru.storeops.core.flow.support.FlowTestDataSeeder;
 import ru.storeops.core.shared.application.port.ClockPort;
 import ru.storeops.core.testsupport.AbstractIntegrationTest;
 import ru.storeops.core.testsupport.FixedClock;
-import ru.storeops.core.testsupport.TestClockConfiguration;
+import ru.storeops.core.testsupport.NeverSchedulingScheduler;
+import ru.storeops.core.testsupport.NoopSchedulingConfiguration;
 
 /**
  * Прод-путь SLA-проверки: вызов через ПРОКСИ бина SlaScheduler (тот же путь, что из
@@ -38,14 +33,12 @@ import ru.storeops.core.testsupport.TestClockConfiguration;
  * эскалация + идемпотентность.
  *
  * <p>storeops.jobs.enabled=true регистрирует бины с @Scheduled (SlaScheduler раз в 30с,
- * OutboxScheduler раз в 2с). Раньше фоновый тик конкурировал с тестом: SKIP LOCKED отдавал
- * ему строку таймера, собственный check() пропускал её, а COMMIT фона приходил позже
- * ассерта — флейм «ACTIVE вместо BREACHED» (#9). Гонка теперь невозможна в принципе
- * (ревью #17): в контексте теста TaskScheduler подменён на no-op — @Scheduled-регистрации
- * поглощаются, фоновых исполнений нет. Шедулеры вызываются только вручную через прокси
- * бина: актор в тесте один, тесты друг на друга не влияют.
+ * OutboxScheduler раз в 2с). Фоновый тик не стартует — шедулинг контекста подменён на
+ * no-op ({@link NoopSchedulingConfiguration}): гонка с SKIP LOCKED невозможна в
+ * принципе (#9), шедулеры вызываются только вручную через прокси бина.
  */
 @SpringBootTest(properties = "storeops.jobs.enabled=true")
+@Import(NoopSchedulingConfiguration.class)
 class SlaSchedulerProxyPathIntegrationTest extends AbstractIntegrationTest {
 
     @Autowired
@@ -137,95 +130,5 @@ class SlaSchedulerProxyPathIntegrationTest extends AbstractIntegrationTest {
                 .findByWorkOrderIdAndKind(workOrderId, TimerKind.RESOLUTION).orElseThrow();
         assertThat(after.status()).isEqualTo(SlaTimerStatus.BREACHED);
         assertThat(after.escalatedLevel()).isEqualTo(1);
-    }
-
-    /** Поглощает @Scheduled-регистрации: бин фиксируется, фоновых исполнений нет. */
-    @TestConfiguration
-    static class DeterministicScheduling {
-
-        @Bean
-        TaskScheduler taskScheduler() {
-            return new NeverSchedulingScheduler();
-        }
-    }
-
-    /** No-op TaskScheduler: регистрации принимаются и игнорируются. */
-    static final class NeverSchedulingScheduler implements TaskScheduler {
-
-        private static final ScheduledFuture<?> IGNORED = new NeverScheduledFuture();
-
-        @Override
-        public ScheduledFuture<?> schedule(Runnable task, Trigger trigger) {
-            return IGNORED;
-        }
-
-        @Override
-        public ScheduledFuture<?> schedule(Runnable task, Instant startTime) {
-            return IGNORED;
-        }
-
-        @Override
-        public ScheduledFuture<?> scheduleAtFixedRate(Runnable task, Instant startTime, Duration period) {
-            return IGNORED;
-        }
-
-        @Override
-        public ScheduledFuture<?> scheduleAtFixedRate(Runnable task, Duration period) {
-            return IGNORED;
-        }
-
-        @Override
-        public ScheduledFuture<?> scheduleWithFixedDelay(Runnable task, Instant startTime, Duration period) {
-            return IGNORED;
-        }
-
-        @Override
-        public ScheduledFuture<?> scheduleWithFixedDelay(Runnable task, Duration period) {
-            return IGNORED;
-        }
-
-        @Override
-        public Clock getClock() {
-            return Clock.systemUTC();
-        }
-    }
-
-    /** Future навсегда «отложенной» задачи: регистрации фиктивны, ожидание бессмысленно. */
-    static final class NeverScheduledFuture implements ScheduledFuture<Void> {
-
-        @Override
-        public long getDelay(TimeUnit unit) {
-            return Long.MAX_VALUE;
-        }
-
-        @Override
-        public int compareTo(Delayed other) {
-            return 0;
-        }
-
-        @Override
-        public boolean cancel(boolean mayInterruptIfRunning) {
-            return false;
-        }
-
-        @Override
-        public boolean isCancelled() {
-            return false;
-        }
-
-        @Override
-        public boolean isDone() {
-            return false;
-        }
-
-        @Override
-        public Void get() {
-            throw new IllegalStateException("Фоновое @Scheduled-исполнение запрещено в тестах (#9)");
-        }
-
-        @Override
-        public Void get(long timeout, TimeUnit unit) {
-            throw new IllegalStateException("Фоновое @Scheduled-исполнение запрещено в тестах (#9)");
-        }
     }
 }
