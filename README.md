@@ -2,14 +2,14 @@
 
 Платформа эксплуатации инфраструктуры магазинов: управление инцидентами, планово-предупредительными работами (ППР), телеметрией оборудования и обслуживанием подрядчиками по трём торговым сетям.
 
-**Статус:** бэк MVP-пилота **реализован и верифицирован** (466 тестов, CI зелёный); web/ и mobile/ — следующие этапы. System Design v0.4.
+**Статус:** бэк MVP-пилота **реализован и верифицирован** (466 тестов, CI зелёный); `web/` — **каркас создан (W1-1)**, шаги W1-2…W1-6 по плану; `mobile/` — после пилота. System Design v0.4.
 
 ## Структура (monorepo)
 
 | Папка | Назначение | Статус |
 |---|---|---|
 | `core/` | **Бэкенд** — гексагональный модульный монолит (Java 21, Spring Boot 4.1, Maven, PostgreSQL 16). 6 контекстов, все точки замены целевой схемы за портами | ✅ реализован |
-| `web/` | Веб-кабинеты: диспетчер / сеть / магазин / подрядчик / админ (React + TypeScript) | план W1 — `docs/plans/web-w1-plan.md` (issues #2–#7) |
+| `web/` | Веб-кабинеты: диспетчер / сеть / магазин / подрядчик / админ (Vite + React + TS + AntD 5) | ✅ каркас (W1-1); далее W1-2…W1-6 — план `docs/plans/web-w1-plan.md` (issues #3–#7), quickstart — `web/README.md` |
 | `mobile/` | Мобильное приложение подрядчика (Flutter, offline-first — после пилота, ADR-4/D1) | план |
 | `deploy/` | Dockerfile + docker-compose пилота (core + postgres:16) | ✅ |
 | `scripts/` | `smoke.sh` — сквозной сценарий 20 шагов по HTTP | ✅ |
@@ -35,6 +35,7 @@ bash ../scripts/smoke.sh            # сквозной happy-path (демо-па
 - [Отчёт сессии 2026-11-09](docs/session-2026-11-09/README.md) — как реализован пилот: методика мультиагентной разработки, каталог дефектов, детальный дальнейший план
 - [Flow разработки](docs/development-workflow.md) — **обязателен для всех изменений**: issue → PR → ревью + зелёный CI → Squash and merge
 - [Отчёт сессии 2026-11-09 (вечер)](docs/session-2026-11-09-w1-flow/README.md) — план W1 и введение flow: решения, валидация pr-guard, грабли
+- [Отчёт сессии 2026-11-10 (W1-1)](docs/session-2026-11-10-w1-1/README.md) — каркас web/: хронология, верификация, решения по версиям стека, грабли CI
 
 ## Ключевые решения (кратко)
 
@@ -47,4 +48,4 @@ bash ../scripts/smoke.sh            # сквозной happy-path (демо-па
 
 ## CI
 
-GitHub Actions (`.github/workflows/ci.yml`): тесты (Testcontainers PostgreSQL) + сборка Docker-образа — на push/PR в `main`. GitLab CI (`.gitlab-ci.yml`) готов и ждёт решения Q1 (принцип переносимости, system-design раздел 5).
+GitHub Actions (`.github/workflows/ci.yml`): тесты (Testcontainers PostgreSQL) + сборка Docker-образа — на push/PR в `main`; с W1-1 — job `web` (lint → typecheck → test → build для `web/`, запускается при изменениях `web/**` или workflow) и job `pr-guard` (формат заголовка PR + свежесть ветки). GitLab CI (`.gitlab-ci.yml`) готов и ждёт решения Q1 (принцип переносимости, system-design раздел 5).

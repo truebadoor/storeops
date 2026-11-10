@@ -25,6 +25,7 @@
 9. **Реализация MVP-пилота бэка** (сессия 2026-11-09) — `core/` написан с нуля: гексагональный монолит Java 21/Spring Boot 4.1/Maven, 6 контекстов, 466 тестов, smoke + CI; согласованные отклонения (SLA-планировщик вместо Temporal, JWT вместо Keycloak, локальный том вместо MinIO, Java вместо Kotlin) — **ADR-8** в system-design v0.4. Детали: [`session-2026-11-09/`](session-2026-11-09/README.md).
 11. **План W1 + проектный flow разработки** (сессия 2026-11-09, вечер) — W1 декомпозирован на 6 шагов (issues #2–#7, план `docs/plans/web-w1-plan.md`); введён обязательный flow для всех изменений (`docs/development-workflow.md`): issue → PR (`type(scope): <суть> (#N)`) → ревью + зелёный CI → Squash and merge (1 коммит на задачу); принуждение: squash-only в настройках репо + job `pr-guard` в CI (branch protection недоступен на GitHub Free — payload готов). Детали: [`session-2026-11-09-w1-flow/`](session-2026-11-09-w1-flow/README.md).
 10. **Диаграммы архитектуры в mermaid** (сессия 2026-11-09) — [`diagrams.md`](diagrams.md): as-built ядра по ADR-8, C4 L1/L2 целевой схемы, flow и sequence полного ЖЦ наряда (статусы — по фактическому коду, не по эскизу), user journey техника. Все блоки проверены рендером mermaid 11.4.2.
+12. **Каркас web/ — W1-1 выполнен** (сессия 2026-11-10) — `web/`: Vite 8 + React 19.3 + TypeScript strict + AntD 5.29 (ru-RU) + react-router 8 + axios; ESLint/Prettier/vitest; dev-прокси `/api`,`/auth`,`/photos` → `:8080`; CI-джоба `web` с гейтингом по путям; стек зафиксирован (Node 22, версии в lock-файле). PR #18 (squash `26c8be2`), issue #2 закрыт. Детали: [`session-2026-11-10-w1-1/`](session-2026-11-10-w1-1/README.md).
 
 ## 3. Ключевые решения (см. ADR в system-design)
 
@@ -61,7 +62,7 @@
 
 1. Получить ответы на Q1–Q6 (Q1 — в первую очередь).
 2. ~~Детализация: DDL доменной модели, дизайн API, структура Temporal-workflow ЖЦ наряда, сценарий демо-данных пилота~~ — **сделано**: `docs/api/openapi.yaml`, DDL в `core/src/main/resources/db/migration/V1__init.sql`; ЖЦ — встроенный планировщик вместо Temporal (см. ADR-8 в system-design v0.4); демо-данные — `V200__demo_seed.sql`.
-3. ~~Каркас `core/`~~ — **сделано**: Java 21 / Spring Boot 4.1 / Maven, гексагональный модульный монолит, 466 тестов зелёные (см. `core/README.md` — конвенции и quickstart). Каркас `web/` (Vite + React + TS) — **не начат**: план итерации W1 — `docs/plans/web-w1-plan.md`, задачи W1-1…W1-6 — issues [#2–#7](https://github.com/truebadoor/storeops/issues/2) на GitHub (шаги последовательные, каждый — отдельной сессией с полной верификацией и PR в main).
+3. ~~Каркас `core/`~~ — **сделано**: Java 21 / Spring Boot 4.1 / Maven, гексагональный модульный монолит, 466 тестов зелёные (см. `core/README.md` — конвенции и quickstart). Каркас `web/` — **выполнен (W1-1, 2026-11-10, PR #18)**: Vite + React + TS + AntD, тулинг и CI-джоба `web`; дальше **W1-2…W1-6** — issues [#3–#7](https://github.com/truebadoor/storeops/issues/3) строго последовательно (план — `docs/plans/web-w1-plan.md`, каждый шаг — отдельной сессией с полной верификацией и PR в main). W1-2 требует восстановленный `deploy/.env` (живой бэк для фикстур).
 4. ~~`deploy/docker-compose.yml`~~ — **сделано** (core + postgres:16, healthchecks, тома; без nginx/Keycloak/Temporal/MinIO — см. ADR-8); сквозная верификация `scripts/smoke.sh` пройдена.
 5. ~~git-репозиторий: первый коммит, настройка CI~~ — **сделано**: первый коммит `01c219f` (core); GitHub Actions — тесты + сборка образа на push/PR в main, зелёный (GitLab CI — параллельно, до решения Q1); CI уже ловил регрессию (`a2db32e`).
 
@@ -80,9 +81,11 @@
 - `docs/api/openapi.yaml` — контракт API пилота (b2b: меняется только через согласование)
 - `docs/session-2026-11-09/` — **документы сессии реализации**: методика мультиагентной разработки, каталог дефектов, эксплуатация, детальный дальнейший план
 - `docs/session-2026-11-09-w1-flow/` — **документы сессии планирования W1 и введения flow**: отчёт, решения, грабли
-- `docs/plans/web-w1-plan.md` — **план итерации W1** (web/: каркас + аутентификация); шаги W1-1…W1-6 = GitHub issues #2–#7
+- `docs/session-2026-11-10-w1-1/` — **документы сессии W1-1**: отчёт (каркас web/ + CI), решения по версиям стека, грабли (CI-permissions, скриншоты)
+- `docs/plans/web-w1-plan.md` — **план итерации W1** (web/: каркас + аутентификация); W1-1 выполнен (PR #18), шаги W1-2…W1-6 = GitHub issues #3–#7
 - `docs/development-workflow.md` — **проектный flow разработки** (issue → PR → squash-мердж; обязателен для всех изменений)
 - `core/` — **бэк MVP-пилота реализован**: Java 21 / Spring Boot 4.1 / Maven, гексагональный монолит; `core/README.md` — конвенции и quickstart
+- `web/` — **каркас SPA-кабинетов (W1-1)**: Vite + React + TS + AntD 5, `web/README.md` — quickstart (dev против живого стека)
 - `core/src/main/resources/db/migration/` — Flyway: V1 (DDL) … V130, V200 (демо-сид)
 - `deploy/` — Dockerfile, docker-compose.yml (core + postgres), .env.example
 - `scripts/smoke.sh` — сквозной сценарий 20 шагов по HTTP (`--quick` — только health+login)
