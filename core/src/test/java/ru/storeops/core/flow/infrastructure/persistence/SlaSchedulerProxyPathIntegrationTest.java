@@ -11,25 +11,34 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.scheduling.TaskScheduler;
 import ru.storeops.core.flow.domain.SlaTimer;
 import ru.storeops.core.flow.domain.SlaTimerRepository;
 import ru.storeops.core.flow.domain.SlaTimerStatus;
 import ru.storeops.core.flow.domain.TimerKind;
-import org.springframework.boot.test.context.SpringBootTest;
 import ru.storeops.core.flow.support.FlowTestDataSeeder;
 import ru.storeops.core.shared.application.port.ClockPort;
 import ru.storeops.core.testsupport.AbstractIntegrationTest;
 import ru.storeops.core.testsupport.FixedClock;
-import ru.storeops.core.testsupport.TestClockConfiguration;
+import ru.storeops.core.testsupport.NeverSchedulingScheduler;
+import ru.storeops.core.testsupport.NoopSchedulingConfiguration;
 
 /**
  * Прод-путь SLA-проверки: вызов через ПРОКСИ бина SlaScheduler (тот же путь, что из
  * @Scheduled) — транзакция открывается на check(), блокировки FOR UPDATE держатся на
  * весь цикл, изменения таймеров и события ops фиксируются. Сценарий: нарушение +
  * эскалация + идемпотентность.
+ *
+ * <p>storeops.jobs.enabled=true регистрирует бины с @Scheduled (SlaScheduler раз в 30с,
+ * OutboxScheduler раз в 2с). Фоновый тик не стартует — шедулинг контекста подменён на
+ * no-op ({@link NoopSchedulingConfiguration}): гонка с SKIP LOCKED невозможна в
+ * принципе (#9), шедулеры вызываются только вручную через прокси бина.
  */
 @SpringBootTest(properties = "storeops.jobs.enabled=true")
+@Import(NoopSchedulingConfiguration.class)
 class SlaSchedulerProxyPathIntegrationTest extends AbstractIntegrationTest {
 
     @Autowired
@@ -47,6 +56,9 @@ class SlaSchedulerProxyPathIntegrationTest extends AbstractIntegrationTest {
     @Autowired
     JdbcTemplate jdbc;
 
+    @Autowired
+    TaskScheduler taskScheduler;
+
     UUID workOrderId;
 
     private static final Instant BASE = Instant.parse("2026-11-09T10:00:00Z");
@@ -60,6 +72,9 @@ class SlaSchedulerProxyPathIntegrationTest extends AbstractIntegrationTest {
 
     @BeforeEach
     void setUp() {
+        // инвариант изоляции: шедулинг контекста — no-op, фоновых тиков нет (#9)
+        assertThat(taskScheduler).as("No-op TaskScheduler в контексте теста")
+                .isInstanceOf(NeverSchedulingScheduler.class);
         var data = FlowTestDataSeeder.seed(jdbc);
         workOrderId = data.workOrderId();
         jdbc.update("DELETE FROM sla_timer");
