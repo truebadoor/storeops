@@ -94,7 +94,7 @@
 
 | Шаг | Issue | Ветка | PR | Статус |
 |---|---|---|---|---|
-| W1-1 | #2 | `feat/w1-1-web-scaffold` | [#18](https://github.com/truebadoor/storeops/pull/18) | PR — на ревью |
+| W1-1 | #2 | `feat/w1-1-web-scaffold` | [#18](https://github.com/truebadoor/storeops/pull/18) | **выполнен** — squash `26c8be2`, CI 5/5 (вкл. job `web`) |
 | W1-2 | #3 | — | — | открыт |
 | W1-3 | #4 | — | — | открыт |
 | W1-4 | #5 | — | — | открыт |
