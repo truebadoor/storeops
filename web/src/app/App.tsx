@@ -1,16 +1,29 @@
 import { ConfigProvider } from 'antd';
 import ruRU from 'antd/locale/ru_RU';
 import { Route, Routes } from 'react-router';
+import { AuthProvider } from './AuthProvider';
+import { RouteGuard } from './RouteGuard';
 import { HomePage } from '../pages/HomePage';
+import { LoginPage } from '../pages/LoginPage';
 
 // Корневой компонент приложения: провайдеры + маршруты.
-// W1-3 добавит AuthProvider и RouteGuard, W1-4 — Layout кабинетов.
+// /login публичный; остальное — за RouteGuard. W1-4 добавит Layout кабинетов.
 export function App() {
   return (
     <ConfigProvider locale={ruRU}>
-      <Routes>
-        <Route path="/" element={<HomePage />} />
-      </Routes>
+      <AuthProvider>
+        <Routes>
+          <Route path="/login" element={<LoginPage />} />
+          <Route
+            path="/"
+            element={
+              <RouteGuard>
+                <HomePage />
+              </RouteGuard>
+            }
+          />
+        </Routes>
+      </AuthProvider>
     </ConfigProvider>
   );
 }
