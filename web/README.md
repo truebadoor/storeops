@@ -1,8 +1,8 @@
 # storeops web
 
 SPA-кабинеты платформы storeops (инциденты, ППР, телеметрия, обслуживание подрядчиками).
-Каркас создан в W1-1; план работ — [`docs/plans/web-w1-plan.md`](../docs/plans/web-w1-plan.md),
-архитектура — [`docs/system-design.md`](../docs/system-design.md).
+Каркас — W1-1, HTTP-слой с разбором ошибок API — W1-2; план работ —
+[`docs/plans/web-w1-plan.md`](../docs/plans/web-w1-plan.md), архитектура — [`docs/system-design.md`](../docs/system-design.md).
 
 ## Стек
 
@@ -27,7 +27,9 @@ npm run dev
 
 Dev-сервер проксирует на `http://localhost:8080` пути контракта API:
 `/api`, `/auth`, `/photos` (пути идут от корня, без `/api`-префикса для `/auth/*`).
-Без запущенного бэка UI-каркас работает, API-вызовы вернут сетевую ошибку.
+Без запущенного бэка UI-каркас работает; API-вызовы через прокси получат 502
+от самого прокси (тост «ответ не по контракту»; настоящая network-ветка —
+когда HTTP-ответа нет вообще).
 
 ## Скрипты
 
@@ -45,11 +47,15 @@ Dev-сервер проксирует на `http://localhost:8080` пути ко
 
 | Каталог | Назначение |
 |---|---|
-| `src/api` | HTTP-слой: axios-instance, типы API, разбор RFC 7807 (наполняется в W1-2) |
+| `src/api` | HTTP-слой (W1-2): `http.ts` — axios-instance (timeout 30с; точка настройки для Bearer-интерцептора W1-3), `problem.ts` — `ApiError` + разбор RFC 7807 (`toApiError`: problem+json / иной JSON / HTML / network), `types.ts` — типы из `docs/api/openapi.yaml` 1:1, `fixtures/` — фикстуры ошибок с живого бэка |
 | `src/app` | Роуты, провайдеры, guards, конфиг меню |
 | `src/pages` | Страницы-экраны |
-| `src/components` | Переиспользуемые UI-компоненты |
+| `src/components` | Переиспользуемые UI-компоненты (`notifications.ts` — `showProblem`, тост об ошибке API) |
 | `src/lib` | Чистые утилиты без React и HTTP |
+
+Любая ошибка из `catch` приводится `toApiError` к `ApiError` с готовым русским
+`message`; показ — `showProblem(err)` (AntD notification: заголовок = `status · title`,
+тело = `detail` + ошибки валидации списком).
 
 Токен сессии хранится **только в памяти** (ADR-8: stateless JWT до конца TTL, reload = ре-логин) — W1-3.
 
