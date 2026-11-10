@@ -1,4 +1,5 @@
-// HTTP-слой приложения. Заглушка каркаса (W1-1):
-// axios-instance (`http.ts`), типы API и разбор RFC 7807 появятся в W1-2.
+// Публичный API-слой приложения: HTTP-клиент, ошибки RFC 7807, типы контракта.
 // Весь HTTP-код приложения живёт только здесь — docs/plans/web-w1-plan.md §3.
-export {};
+export { http } from './http';
+export { ApiError, isApiError, toApiError, type ApiErrorKind } from './problem';
+export type { RoleName, CurrentUserView } from './types';
