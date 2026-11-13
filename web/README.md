@@ -16,6 +16,11 @@ Vite + React 19 + TypeScript (strict) + Ant Design 5 (locale ru-RU) + react-rout
 - Живой бэк для dev-режима: стек из `deploy/` на `http://localhost:8080`
   (`docker compose -f deploy/docker-compose.yml up -d`; сид-пользователи и пароль — в плане W1).
 
+Пилотная раздача без Node на хосте — **nginx в compose (W1-5)**:
+`docker compose -f deploy/docker-compose.yml up -d --build` → http://localhost:8081
+(статика из `web/Dockerfile`, reverse-proxy `/api`,`/auth`,`/photos` → core —
+`deploy/nginx/default.conf`). На пилотной ВМ — `WEB_EXPOSE=0.0.0.0:80:80` в `deploy/.env`.
+
 ## Quickstart
 
 ```bash
