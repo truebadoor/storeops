@@ -96,7 +96,7 @@
 |---|---|---|---|---|
 | W1-1 | #2 | `feat/w1-1-web-scaffold` | [#18](https://github.com/truebadoor/storeops/pull/18) | **выполнен** — squash `26c8be2`, CI 5/5 (вкл. job `web`) |
 | W1-2 | #3 | `feat/w1-2-http-client` | [#21](https://github.com/truebadoor/storeops/pull/21) | **выполнен** — squash `76a6bf5`, CI 5/5 |
-| W1-3 | #4 | — | — | открыт |
+| W1-3 | #4 | `feat/w1-3-auth` | PR — на ревью | PR — на ревью |
 | W1-4 | #5 | — | — | открыт |
 | W1-5 | #6 | — | — | открыт |
 | W1-6 | #7 | — | — | открыт |

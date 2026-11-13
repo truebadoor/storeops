@@ -4,16 +4,16 @@ import { MemoryRouter } from 'react-router';
 import { describe, expect, it } from 'vitest';
 import { App } from './App';
 
-// Smoke-тест каркаса (W1-1): маршруты и провайдеры собираются,
-// главная страница-заглушка рендерится.
+// Smoke-тест сборки приложения (W1-1 → W1-3): провайдеры и маршруты собираются;
+// без сессии закрытый «/» уводит на страницу входа (RouteGuard + AuthProvider).
 describe('App', () => {
-  it('renders the W1 placeholder home page at "/"', () => {
+  it('анонимный пользователь с «/» попадает на страницу логина', () => {
     render(
       <MemoryRouter initialEntries={['/']}>
         <App />
       </MemoryRouter>,
     );
 
-    expect(screen.getByRole('heading', { name: 'storeops web — W1' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Вход в storeops' })).toBeInTheDocument();
   });
 });
