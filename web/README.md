@@ -1,7 +1,7 @@
 # storeops web
 
 SPA-кабинеты платформы storeops (инциденты, ППР, телеметрия, обслуживание подрядчиками).
-Каркас — W1-1, HTTP-слой с разбором ошибок API — W1-2; план работ —
+Каркас — W1-1, HTTP-слой с разбором ошибок API — W1-2, аутентификация — W1-3; план работ —
 [`docs/plans/web-w1-plan.md`](../docs/plans/web-w1-plan.md), архитектура — [`docs/system-design.md`](../docs/system-design.md).
 
 ## Стек
@@ -23,7 +23,9 @@ npm ci
 npm run dev
 ```
 
-Открыть http://localhost:5173 — публичная страница-заглушка.
+Открыть http://localhost:5173 — без сессии `RouteGuard` переведёт на `/login`.
+Вход — под любым сид-пользователем (пароль демо-сида — в плане W1); после входа —
+временный защищённый экран (полноценный Layout кабинетов — W1-4).
 
 Dev-сервер проксирует на `http://localhost:8080` пути контракта API:
 `/api`, `/auth`, `/photos` (пути идут от корня, без `/api`-префикса для `/auth/*`).
@@ -47,9 +49,9 @@ Dev-сервер проксирует на `http://localhost:8080` пути ко
 
 | Каталог | Назначение |
 |---|---|
-| `src/api` | HTTP-слой (W1-2): `http.ts` — axios-instance (timeout 30с; точка настройки для Bearer-интерцептора W1-3), `problem.ts` — `ApiError` + разбор RFC 7807 (`toApiError`: problem+json / иной JSON / HTML / network), `types.ts` — типы из `docs/api/openapi.yaml` 1:1, `fixtures/` — фикстуры ошибок с живого бэка |
-| `src/app` | Роуты, провайдеры, guards, конфиг меню |
-| `src/pages` | Страницы-экраны |
+| `src/api` | HTTP-слой (W1-2) + сессия (W1-3): `http.ts` — axios-instance (timeout 30с, Bearer-интерцептор; 401 защищённого запроса → сброс сессии), `token.ts` — хранилище токена в памяти + подписка на принудительный logout, `auth.ts` — `login`/`fetchMe`, `problem.ts` — `ApiError` + разбор RFC 7807 (`toApiError`: problem+json / иной JSON / HTML / network), `types.ts` — типы из `docs/api/openapi.yaml` 1:1, `fixtures/` — фикстуры ошибок с живого бэка |
+| `src/app` | Роуты, провайдеры, guards (W1-3): `AuthProvider` + `useAuth` (статусы anonymous/authenticating/authenticated), `RouteGuard` (редирект на `/login?returnTo=…`), конфиг меню (W1-4) |
+| `src/pages` | Страницы-экраны (`LoginPage`, временный защищённый `HomePage`) |
 | `src/components` | Переиспользуемые UI-компоненты (`notifications.ts` — `showProblem`, тост об ошибке API) |
 | `src/lib` | Чистые утилиты без React и HTTP |
 
@@ -57,7 +59,10 @@ Dev-сервер проксирует на `http://localhost:8080` пути ко
 `message`; показ — `showProblem(err)` (AntD notification: заголовок = `status · title`,
 тело = `detail` + ошибки валидации списком).
 
-Токен сессии хранится **только в памяти** (ADR-8: stateless JWT до конца TTL, reload = ре-логин) — W1-3.
+Токен сессии хранится **только в памяти** (`api/token.ts`, module-scope + React-контекст;
+ADR-8: stateless JWT до конца TTL, refresh-токенов нет) — F5 = ре-логин, осознанное
+поведение; 401 защищённого запроса (истёк TTL/отзыв) → автоматический logout и редирект
+на `/login` с возвратом на исходный путь после повторного входа.
 
 ## CI
 
