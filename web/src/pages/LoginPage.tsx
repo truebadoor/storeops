@@ -23,8 +23,9 @@ export function LoginPage() {
 
   const returnTo = safeReturnTo(params.get('returnTo'));
 
-  // Уже вошли (или вход выполняется) — форма не нужна, на целевой экран.
-  if (status !== 'anonymous') {
+  // Уже вошли — форма не нужна, на целевой экран. Важно: в статусе authenticating
+  // остаёмся на форме (запрос в полёте, кнопка в loading) — редирект только по успеху.
+  if (status === 'authenticated') {
     return <Navigate to={returnTo} replace />;
   }
 
