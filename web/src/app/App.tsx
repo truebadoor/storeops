@@ -1,13 +1,25 @@
 import { ConfigProvider } from 'antd';
 import ruRU from 'antd/locale/ru_RU';
-import { Route, Routes } from 'react-router';
+import { Navigate, Route, Routes } from 'react-router';
 import { AuthProvider } from './AuthProvider';
 import { RouteGuard } from './RouteGuard';
-import { HomePage } from '../pages/HomePage';
+import { AppLayout } from './AppLayout';
+import { defaultCabinet, CABINETS } from './menu';
+import { useAuth } from './authContext';
 import { LoginPage } from '../pages/LoginPage';
+import { CabinetStubPage } from '../pages/CabinetStubPage';
+
+// '/' → дефолтный кабинет (первый по приоритету конфига). Если кабинетов нет —
+// null: layout сам покажет пустое состояние «Нет доступных кабинетов».
+function DefaultCabinetRedirect() {
+  const { user } = useAuth();
+  const first = defaultCabinet(user?.roles ?? []);
+  return first ? <Navigate to={first.path} replace /> : null;
+}
 
 // Корневой компонент приложения: провайдеры + маршруты.
-// /login публичный; остальное — за RouteGuard. W1-4 добавит Layout кабинетов.
+// /login публичный; закрытая зона (layout + кабинеты) — за RouteGuard (W1-3).
+// W1-4: pathless-маршрут с layout, вложенные заглушки кабинетов, catch-all → '/'.
 export function App() {
   return (
     <ConfigProvider locale={ruRU}>
@@ -15,13 +27,18 @@ export function App() {
         <Routes>
           <Route path="/login" element={<LoginPage />} />
           <Route
-            path="/"
             element={
               <RouteGuard>
-                <HomePage />
+                <AppLayout />
               </RouteGuard>
             }
-          />
+          >
+            <Route index element={<DefaultCabinetRedirect />} />
+            {CABINETS.map((cabinet) => (
+              <Route key={cabinet.path} path={cabinet.path} element={<CabinetStubPage />} />
+            ))}
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Route>
         </Routes>
       </AuthProvider>
     </ConfigProvider>

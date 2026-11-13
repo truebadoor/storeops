@@ -1,0 +1,73 @@
+import { Button, Flex, Layout, Menu, Result, Tag, Typography, theme } from 'antd';
+import { useMemo } from 'react';
+import { Outlet, useLocation, useNavigate } from 'react-router';
+import { cabinetsForRoles } from './menu';
+import { useAuth } from './authContext';
+
+const { Sider, Header, Content } = Layout;
+
+// Главный layout кабинета (issue W1-4): Sider с меню, вычисленным из ролей
+// (union по конфигу), Header с профилем и logout, Content с вложенными маршрутами.
+export function AppLayout() {
+  const { user, logout } = useAuth();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const { token } = theme.useToken();
+  const cabinets = useMemo(() => cabinetsForRoles(user?.roles ?? []), [user?.roles]);
+
+  // Пустое состояние: ни одна роль пользователя не даёт кабинета (issue W1-4 п.4).
+  if (cabinets.length === 0) {
+    return (
+      <Flex align="center" justify="center" style={{ minHeight: '100vh' }}>
+        <Result
+          status="info"
+          title="Нет доступных кабинетов"
+          subTitle="Вашим ролям не соответствует ни один кабинет. Обратитесь к администратору."
+          extra={
+            <Button danger onClick={logout}>
+              Выйти
+            </Button>
+          }
+        />
+      </Flex>
+    );
+  }
+
+  return (
+    <Layout style={{ minHeight: '100vh' }}>
+      <Sider collapsible>
+        <Typography.Title
+          level={5}
+          style={{ color: '#fff', margin: 16, textAlign: 'center', whiteSpace: 'nowrap' }}
+        >
+          storeops
+        </Typography.Title>
+        <Menu
+          theme="dark"
+          mode="inline"
+          selectedKeys={[location.pathname]}
+          items={cabinets.map((cabinet) => ({ key: cabinet.path, label: cabinet.label }))}
+          onClick={({ key }) => navigate(String(key))}
+        />
+      </Sider>
+      <Layout>
+        <Header style={{ background: token.colorBgContainer }}>
+          <Flex justify="space-between" align="center" style={{ height: '100%' }}>
+            <Typography.Text strong>{user?.fullName}</Typography.Text>
+            <Flex gap="small" align="center">
+              {user?.roles.map((role) => (
+                <Tag key={role}>{role}</Tag>
+              ))}
+              <Button danger onClick={logout}>
+                Выйти
+              </Button>
+            </Flex>
+          </Flex>
+        </Header>
+        <Content style={{ padding: 24 }}>
+          <Outlet />
+        </Content>
+      </Layout>
+    </Layout>
+  );
+}

@@ -1,0 +1,94 @@
+import { fireEvent, render, screen } from '@testing-library/react';
+import '@testing-library/jest-dom/vitest';
+import { MemoryRouter } from 'react-router';
+import { describe, expect, it, vi } from 'vitest';
+import { AppLayout } from './AppLayout';
+import { AuthContext } from './authContext';
+import type { AuthContextValue } from './authContext';
+import type { CurrentUserView } from '../api/types';
+
+// Юнит-тесты layout кабинета (issue W1-4): меню = union по ролям пользователя,
+// header с профилем и logout, пустое состояние при ролях без кабинетов.
+describe('AppLayout', () => {
+  const dispatcher: CurrentUserView = {
+    id: '80000000-0000-0000-0000-000000000002',
+    username: 'dispatcher',
+    fullName: 'Ирина Смирнова',
+    roles: ['DISPATCHER'],
+  };
+
+  const admin: CurrentUserView = {
+    id: '80000000-0000-0000-0000-000000000001',
+    username: 'admin',
+    fullName: 'Системный администратор',
+    roles: ['ADMIN'],
+  };
+
+  function authValue(partial: Partial<AuthContextValue>): AuthContextValue {
+    return {
+      status: 'authenticated',
+      user: dispatcher,
+      login: () => Promise.resolve(),
+      logout: () => {},
+      ...partial,
+    };
+  }
+
+  function renderLayout(value: AuthContextValue) {
+    return render(
+      <MemoryRouter initialEntries={['/dispatcher']}>
+        <AuthContext.Provider value={value}>
+          <AppLayout />
+        </AuthContext.Provider>
+      </MemoryRouter>,
+    );
+  }
+
+  it('диспетчер: в меню только «Диспетчерская», header с именем, ролями и logout', () => {
+    renderLayout(authValue({ user: dispatcher }));
+
+    expect(screen.getByRole('menuitem', { name: 'Диспетчерская' })).toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: 'Администрирование' })).not.toBeInTheDocument();
+    expect(screen.getByText('Ирина Смирнова')).toBeInTheDocument();
+    expect(screen.getByText('DISPATCHER')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Выйти' })).toBeInTheDocument();
+  });
+
+  it('админ: видит только свой кабинет (union по ролям без чужих пунктов)', () => {
+    renderLayout(authValue({ user: admin }));
+
+    expect(screen.getByRole('menuitem', { name: 'Администрирование' })).toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: 'Диспетчерская' })).not.toBeInTheDocument();
+  });
+
+  it('пользователь с несколькими кабинетами видит их все', () => {
+    const hybrid: CurrentUserView = {
+      ...dispatcher,
+      username: 'hybrid',
+      fullName: 'Смешанные роли',
+      roles: ['DISPATCHER', 'ADMIN'],
+    };
+    renderLayout(authValue({ user: hybrid }));
+
+    expect(screen.getByRole('menuitem', { name: 'Диспетчерская' })).toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: 'Администрирование' })).toBeInTheDocument();
+  });
+
+  it('пустое состояние: роли без кабинетов → «Нет доступных кабинетов» + logout', () => {
+    const noCabinet: CurrentUserView = { ...dispatcher, roles: [] };
+    const logout = vi.fn();
+    renderLayout(authValue({ user: noCabinet, logout }));
+
+    expect(screen.getByText('Нет доступных кабинетов')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Выйти' }));
+    expect(logout).toHaveBeenCalledTimes(1);
+  });
+
+  it('logout из header вызывает logout контекста', () => {
+    const logout = vi.fn();
+    renderLayout(authValue({ logout }));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Выйти' }));
+    expect(logout).toHaveBeenCalledTimes(1);
+  });
+});
