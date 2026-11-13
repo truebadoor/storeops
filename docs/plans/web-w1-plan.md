@@ -99,4 +99,4 @@
 | W1-3 | #4 | `feat/w1-3-auth` | [#24](https://github.com/truebadoor/storeops/pull/24) | **выполнен** — squash `5352af6`, CI 5/5 |
 | W1-4 | #5 | `feat/w1-4-layout` | [#27](https://github.com/truebadoor/storeops/pull/27) | **выполнен** — squash `2de048e`, CI 5/5 |
 | W1-5 | #6 | `feat/w1-5-nginx-compose` | [#30](https://github.com/truebadoor/storeops/pull/30) | **выполнен** — squash `137fd62`, CI 5/5 |
-| W1-6 | #7 | `feat/w1-6-acceptance` | PR — на ревью | PR — на ревью |
+| W1-6 | #7 | `feat/w1-6-acceptance` | [#33](https://github.com/truebadoor/storeops/pull/33) | **выполнен** — squash `0cf2a78`, CI 5/5. **Итерация W1 завершена** (issues #2–#7 закрыты) |
