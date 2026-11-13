@@ -11,7 +11,7 @@
 | `core/` | **Бэкенд** — гексагональный модульный монолит (Java 21, Spring Boot 4.1, Maven, PostgreSQL 16). 6 контекстов, все точки замены целевой схемы за портами | ✅ реализован |
 | `web/` | Веб-кабинеты: диспетчер / сеть / магазин / подрядчик / админ (Vite + React + TS + AntD 5); HTTP-слой — axios + ApiError (RFC 7807) + `showProblem`; аутентификация — логин, JWT в памяти, RouteGuard; layout с меню по ролям | ✅ каркас (W1-1) + HTTP-слой (W1-2) + аутентификация (W1-3) + layout кабинетов (W1-4); далее W1-5…W1-6 — план `docs/plans/web-w1-plan.md` (issues #6–#7), quickstart — `web/README.md` |
 | `mobile/` | Мобильное приложение подрядчика (Flutter, offline-first — после пилота, ADR-4/D1) | план |
-| `deploy/` | Dockerfile + docker-compose пилота (core + postgres:16) | ✅ |
+| `deploy/` | Dockerfile + docker-compose пилота (web/nginx на 8081 + core на 8080 + postgres:16), `nginx/default.conf` — статика SPA + reverse-proxy | ✅ |
 | `scripts/` | `smoke.sh` — сквозной сценарий 20 шагов по HTTP | ✅ |
 | `docs/` | Проектная документация + отчёты сессий | ✅ |
 
@@ -20,10 +20,13 @@
 ```bash
 cd deploy && cp .env.example .env   # задать PG_PASSWORD, JWT_SECRET
 docker compose up -d --build
+# web (SPA): http://localhost:8081  |  core (API): http://localhost:8080
 # swagger: http://localhost:8080/swagger-ui.html  |  health: /actuator/health
 bash ../scripts/smoke.sh            # сквозной happy-path (демо-пароль Demo1234!)
 ```
 
+`smoke.sh` бьёт прямо в `core:8080` и от nginx не зависит; вход в SPA —
+`http://localhost:8081` под сид-пользователем (см. `web/README.md`).
 Разработка: [core/README.md](core/README.md) — конвенции (Hexagonal/DDD, TDD-протокол, Boot 4 отличия).
 
 ## Документация
