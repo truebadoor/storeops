@@ -1,7 +1,8 @@
 # storeops web
 
 SPA-кабинеты платформы storeops (инциденты, ППР, телеметрия, обслуживание подрядчиками).
-Каркас — W1-1, HTTP-слой с разбором ошибок API — W1-2, аутентификация — W1-3; план работ —
+Каркас — W1-1, HTTP-слой с разбором ошибок API — W1-2, аутентификация — W1-3,
+layout кабинетов с меню по ролям — W1-4; план работ —
 [`docs/plans/web-w1-plan.md`](../docs/plans/web-w1-plan.md), архитектура — [`docs/system-design.md`](../docs/system-design.md).
 
 ## Стек
@@ -25,7 +26,9 @@ npm run dev
 
 Открыть http://localhost:5173 — без сессии `RouteGuard` переведёт на `/login`.
 Вход — под любым сид-пользователем (пароль демо-сида — в плане W1); после входа —
-временный защищённый экран (полноценный Layout кабинетов — W1-4).
+layout кабинета с меню по ролям (`src/app/menu.ts`): `dispatcher`/`ophead`/`manager-alpha`
+→ «Диспетчерская», `tech-*` → «Мои наряды», `director-*` → «Мой магазин», `cm-*` →
+«Подрядчик», `admin` → «Администрирование». Кабинеты в W1 — заглушки (наполнение — W2–W8).
 
 Dev-сервер проксирует на `http://localhost:8080` пути контракта API:
 `/api`, `/auth`, `/photos` (пути идут от корня, без `/api`-префикса для `/auth/*`).
@@ -50,8 +53,8 @@ Dev-сервер проксирует на `http://localhost:8080` пути ко
 | Каталог | Назначение |
 |---|---|
 | `src/api` | HTTP-слой (W1-2) + сессия (W1-3): `http.ts` — axios-instance (timeout 30с, Bearer-интерцептор; 401 защищённого запроса → сброс сессии), `token.ts` — хранилище токена в памяти + подписка на принудительный logout, `auth.ts` — `login`/`fetchMe`, `problem.ts` — `ApiError` + разбор RFC 7807 (`toApiError`: problem+json / иной JSON / HTML / network), `types.ts` — типы из `docs/api/openapi.yaml` 1:1, `fixtures/` — фикстуры ошибок с живого бэка |
-| `src/app` | Роуты, провайдеры, guards (W1-3): `AuthProvider` + `useAuth` (статусы anonymous/authenticating/authenticated), `RouteGuard` (редирект на `/login?returnTo=…`), конфиг меню (W1-4) |
-| `src/pages` | Страницы-экраны (`LoginPage`, временный защищённый `HomePage`) |
+| `src/app` | Роуты, провайдеры, guards, layout (W1-3/W1-4): `AuthProvider` + `useAuth` (статусы anonymous/authenticating/authenticated), `RouteGuard` (редирект на `/login?returnTo=…`), `menu.ts` — конфиг «роль → кабинеты» (union по ролям, дефолт — первый по приоритету), `AppLayout` (Sider/Header/Content, пустое состояние без кабинетов) |
+| `src/pages` | Страницы-экраны (`LoginPage`, `CabinetStubPage` — заглушки кабинетов) |
 | `src/components` | Переиспользуемые UI-компоненты (`notifications.ts` — `showProblem`, тост об ошибке API) |
 | `src/lib` | Чистые утилиты без React и HTTP |
 
