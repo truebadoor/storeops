@@ -98,5 +98,5 @@
 | W1-2 | #3 | `feat/w1-2-http-client` | [#21](https://github.com/truebadoor/storeops/pull/21) | **выполнен** — squash `76a6bf5`, CI 5/5 |
 | W1-3 | #4 | `feat/w1-3-auth` | [#24](https://github.com/truebadoor/storeops/pull/24) | **выполнен** — squash `5352af6`, CI 5/5 |
 | W1-4 | #5 | `feat/w1-4-layout` | [#27](https://github.com/truebadoor/storeops/pull/27) | **выполнен** — squash `2de048e`, CI 5/5 |
-| W1-5 | #6 | `feat/w1-5-nginx-compose` | PR — на ревью | PR — на ревью |
+| W1-5 | #6 | `feat/w1-5-nginx-compose` | [#30](https://github.com/truebadoor/storeops/pull/30) | **выполнен** — squash `137fd62`, CI 5/5 |
 | W1-6 | #7 | — | — | открыт |
