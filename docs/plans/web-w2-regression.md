@@ -86,10 +86,13 @@ docker compose -f deploy/docker-compose.yml ps        # все — Healthy
 ### Фаза 3 — подготовка фото-наряда + проверка вложений (закрывает W2-3 «фото»)
 
 ```bash
-BASE_URL=http://localhost:8081 ./scripts/smoke.sh --verbose
+# Прямо на core (:8080): nginx (:8081) /actuator не проксирует сознательно —
+# health-шаг smoke на BASE_URL=8081 получает SPA index.html и падает (issue #62).
+# API-шаги смоука (/api/...) через :8080 идентичны; UI-верификация наряда ниже — на :8081.
+./scripts/smoke.sh --verbose
 ```
 
-Полный smoke (20 шагов, через nginx) создаёт живой наряд полного ЖЦ: инцидент → assign → acknowledge → en-route → check-in (гео магазина) → чек-лист → **2 фото** → запчасть → submit → приёмка ACCEPTED → акт → close. Id созданного наряда — из вывода smoke (или список: `origin=INCIDENT`, статус CLOSED, самый новый). Затем в UI (`dispatcher`): карточка этого наряда — секция вложений рендерится через Bearer→blob→objectURL (AntD Image), подписи `kind` (PHOTO_BEFORE/PHOTO_AFTER), приёмка и акт заполнены, статус CLOSED. Smoke на одной БД можно гонять повторно (уникальные `clientOperationId`).
+Полный smoke (20 шагов, на core :8080) создаёт живой наряд полного ЖЦ: инцидент → assign → acknowledge → en-route → check-in (гео магазина) → чек-лист → **2 фото** → запчасть → submit → приёмка ACCEPTED → акт → close. Id созданного наряда — из вывода smoke (или список на :8081: `origin=INCIDENT`, статус CLOSED, самый новый). Затем в UI (`dispatcher`, :8081): карточка этого наряда — секция вложений рендерится через Bearer→blob→objectURL (AntD Image), подписи `kind` (PHOTO_BEFORE/PHOTO_AFTER), приёмка и акт заполнены, статус CLOSED. Smoke на одной БД можно гонять повторно (уникальные `clientOperationId`).
 
 ### Фаза 4 — мутации: действия диспетчера (чек-лист W2-4, вход `dispatcher`)
 

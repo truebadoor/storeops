@@ -104,7 +104,7 @@
 | W2-0 | #40 | `docs/w2-0-plan` | [#47](https://github.com/truebadoor/storeops/pull/47) | выполнен — этот план (squash-ша в журнал сводит W2-6) |
 | W2-1 | #41 | `feat/w2-1-work-order-api` | [#49](https://github.com/truebadoor/storeops/pull/49) | выполнен — контракт-слой нарядов (типы/функции/фикстуры/тесты); обнаружено расхождение агрегатов WorkOrderView с openapi → issue #48 (блокер W2-3); squash-ша в журнал сводит W2-6 |
 | W2-2 | #42 | `feat/w2-2-work-orders-list` | [#52](https://github.com/truebadoor/storeops/pull/52) | выполнен — экран «Список нарядов» на `/dispatcher` (таблица/8 фильтров/серверная пагинация/URL-sync); AC-чек-лист пройден на чистом томе (`down -v`), DOM-верификация; squash-ша в журнал сводит W2-6 |
-| W2-3 | #43 | `feat/w2-3-work-order-details` | — | в работе |
+| W2-3 | #43 | `feat/w2-3-work-order-details` | [#63](https://github.com/truebadoor/storeops/pull/63) | выполнен — карточка наряда на общем роуте `/work-orders/:id` (шапка/Descriptions/SLA-панель/таймлайн/визиты/запчасти/приёмки/акт/вложения Bearer→blob, 404); оборудование дозапросом `GET /api/equipment/{id}`; подписи списка/карточки вынесены в `components/workOrderUi*`; AC пройден на живом стеке DOM-верификацией (WO-1/WO-2 breach/WO-3/WO-5, фото — полный smoke на :8080, issue #62); 93/93 теста |
 | W2-4 | #44 | `feat/w2-4-dispatcher-actions` | — | не начат |
 | W2-5 | #45 | `feat/w2-5-incident-create` | — | не начат |
 | W2-6 | #46 | `docs/w2-6-acceptance` | — | не начат |
