@@ -116,6 +116,34 @@ export interface AttachmentView {
   downloadUrl?: string;
 }
 
+/** Элемент чек-листа — копия шаблона ППР-плана в наряде (openapi: WorkOrderView.checklistTemplate). */
+export interface ChecklistTemplateItem {
+  id: string;
+  label: string;
+}
+
+/** Вид оборудования (openapi: EquipmentKind). */
+export type EquipmentKind = 'REFRIGERATION' | 'HVAC' | 'ELECTRICAL' | 'SECURITY' | 'OTHER';
+
+/** Статус оборудования (inline-enum openapi в EquipmentView.status). */
+export type EquipmentStatus = 'ACTIVE' | 'UNDER_REPAIR' | 'DECOMMISSIONED' | 'ARCHIVED';
+
+/** Оборудование магазина (openapi: EquipmentView). */
+export interface EquipmentView {
+  id: string;
+  storeId: string;
+  code: string;
+  name: string;
+  kind: EquipmentKind;
+  model?: string | null;
+  serialNumber?: string | null;
+  qrCode?: string | null;
+  /** openapi: format date, nullable — в TS строка ГГГГ-ММ-ДД. */
+  installedAt?: string | null;
+  warrantyUntil?: string | null;
+  status: EquipmentStatus;
+}
+
 /** Израсходованная запчасть по наряду (openapi: PartConsumptionView). */
 export interface PartConsumptionView {
   id: string;
@@ -195,6 +223,8 @@ export interface WorkOrderView {
   createdAt: string;
   acceptedAt?: string | null;
   closedAt?: string | null;
+  /** Чек-лист ППР — копия шаблона плана на момент создания (только origin=PM; nullable). */
+  checklistTemplate?: ChecklistTemplateItem[] | null;
   statusHistory?: StatusHistoryEntry[];
   slaTimers?: SlaTimerView[];
   visits?: VisitView[];

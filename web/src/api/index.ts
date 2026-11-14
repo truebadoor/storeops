@@ -24,6 +24,7 @@ export {
   listStores,
   listContractors,
   listTechnicians,
+  getEquipment,
 } from './directories';
 export type { RoleName, CurrentUserView } from './types';
 export type {
@@ -31,6 +32,7 @@ export type {
   WorkOrderStatus,
   WorkOrderOrigin,
   WorkOrderView,
+  ChecklistTemplateItem,
   StatusHistoryEntry,
   SlaTimerView,
   SlaTimerKind,
@@ -53,6 +55,9 @@ export type {
   StoreView,
   ContractorView,
   UserView,
+  EquipmentView,
+  EquipmentKind,
+  EquipmentStatus,
   DirectoryStatus,
   PageEnvelope,
 } from './types';
