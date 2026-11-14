@@ -1782,10 +1782,10 @@ components:
           type: array
           items:
             type: object
-            required: [id, question]
+            required: [id, label]
             properties:
               id: { type: string }
-              question: { type: string }
+              label: { type: string }
         nextDueAt: { type: string, format: date-time, nullable: true }
 
     PmPlanView:
@@ -1806,7 +1806,7 @@ components:
             type: object
             properties:
               id: { type: string }
-              question: { type: string }
+              label: { type: string }
         isActive: { type: boolean }
         nextDueAt: { type: string, format: date-time, nullable: true }
 
