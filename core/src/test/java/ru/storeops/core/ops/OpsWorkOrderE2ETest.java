@@ -239,6 +239,96 @@ class OpsWorkOrderE2ETest extends OpsE2eBase {
     }
 
     @Test
+    void get_detailReturnsAggregatesAndContractorName() throws Exception {
+        // до назначения: подрядчика нет — ключ contractorName отсутствует, таймеров нет
+        mockMvc.perform(get("/api/work-orders/{id}", woId)
+                        .header("Authorization", "Bearer " + dispatcherToken()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.contractorName").doesNotExist())
+                .andExpect(jsonPath("$.slaTimers.length()").value(0));
+
+        assignViaApi();
+
+        UUID visitId = UUID.randomUUID();
+        jdbc.update("""
+                INSERT INTO sla_timer (id, work_order_id, kind, due_at) VALUES
+                (?, ?, 'REACTION', '2026-11-09T11:00:00Z'),
+                (?, ?, 'ARRIVAL', '2026-11-09T12:00:00Z'),
+                (?, ?, 'RESOLUTION', '2026-11-09T14:00:00Z')
+                """, UUID.randomUUID(), woId, UUID.randomUUID(), woId, UUID.randomUUID(), woId);
+        jdbc.update("""
+                INSERT INTO visit (id, work_order_id, technician_id, checkin_at, checkout_at, latitude,
+                                   longitude, geofence_ok, distance_m, checklist_result, status)
+                VALUES (?, ?, ?, '2026-11-09T11:30:00Z', '2026-11-09T12:30:00Z', 55.751, 37.618,
+                        true, 42,
+                        '[{"id":"step-1","answer":"OK","comment":"в порядке"},{"id":"step-2","answer":"FAIL"}]',
+                        'COMPLETED')
+                """, visitId, woId, d.tech1Id());
+        jdbc.update("""
+                INSERT INTO part_consumption (id, work_order_id, name, part_code, quantity, unit,
+                                              unit_price, recorded_by)
+                VALUES (?, ?, 'Хладагент R-32', 'R32-1кг', 2, 'шт', 3500.00, ?)
+                """, UUID.randomUUID(), woId, d.tech1Id());
+        jdbc.update("""
+                INSERT INTO acceptance (id, work_order_id, decision, comment, decided_by, decided_at)
+                VALUES (?, ?, 'REJECTED', 'не устранено', ?, '2026-11-09T13:00:00Z')
+                """, UUID.randomUUID(), woId, d.dispatcherId());
+        jdbc.update("""
+                INSERT INTO attachment (id, work_order_id, kind, storage_key, content_type,
+                                        size_bytes, original_name)
+                VALUES (?, ?, 'DOCUMENT', 'wo/doc1.pdf', 'application/pdf', 1024, 'акт.pdf')
+                """, UUID.randomUUID(), woId);
+        jdbc.update("""
+                INSERT INTO attachment (id, visit_id, kind, storage_key, content_type,
+                                        size_bytes, original_name)
+                VALUES (?, ?, 'PHOTO_BEFORE', 'visit/photo1.jpg', 'image/jpeg', 2048, 'фото.jpg')
+                """, UUID.randomUUID(), visitId);
+
+        mockMvc.perform(get("/api/work-orders/{id}", woId)
+                        .header("Authorization", "Bearer " + dispatcherToken()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.contractorName").isNotEmpty())
+                .andExpect(jsonPath("$.slaTimers.length()").value(3))
+                .andExpect(jsonPath("$.slaTimers[0].kind").isNotEmpty())
+                .andExpect(jsonPath("$.slaTimers[0].status").value("ACTIVE"))
+                .andExpect(jsonPath("$.visits.length()").value(1))
+                .andExpect(jsonPath("$.visits[0].status").value("COMPLETED"))
+                .andExpect(jsonPath("$.visits[0].geofenceOk").value(true))
+                .andExpect(jsonPath("$.visits[0].checklistResult[0].id").value("step-1"))
+                .andExpect(jsonPath("$.visits[0].checklistResult[0].answer").value("OK"))
+                .andExpect(jsonPath("$.visits[0].checklistResult[1].answer").value("FAIL"))
+                .andExpect(jsonPath("$.visits[0].attachments.length()").value(1))
+                .andExpect(jsonPath("$.visits[0].attachments[0].kind").value("PHOTO_BEFORE"))
+                .andExpect(jsonPath("$.parts.length()").value(1))
+                .andExpect(jsonPath("$.parts[0].name").value("Хладагент R-32"))
+                .andExpect(jsonPath("$.parts[0].quantity").value(2.0))
+                .andExpect(jsonPath("$.acceptances.length()").value(1))
+                .andExpect(jsonPath("$.acceptances[0].decision").value("REJECTED"))
+                .andExpect(jsonPath("$.attachments.length()").value(2))
+                .andExpect(jsonPath("$.attachments[*].downloadUrl").isNotEmpty());
+    }
+
+    @Test
+    void list_itemsOmitAggregates() throws Exception {
+        assignViaApi();
+
+        // фильтр по технику — чтобы выбрать наряд именно этого теста (БД общая для всех классов)
+        mockMvc.perform(get("/api/work-orders").param("technicianId", d.tech1Id().toString())
+                        .header("Authorization", "Bearer " + dispatcherToken()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.content[0].id").value(woId.toString()))
+                .andExpect(jsonPath("$.content[0].contractorName").isNotEmpty())
+                .andExpect(jsonPath("$.content[0].statusHistory").doesNotExist())
+                .andExpect(jsonPath("$.content[0].act").doesNotExist())
+                .andExpect(jsonPath("$.content[0].slaTimers").doesNotExist())
+                .andExpect(jsonPath("$.content[0].visits").doesNotExist())
+                .andExpect(jsonPath("$.content[0].parts").doesNotExist())
+                .andExpect(jsonPath("$.content[0].acceptances").doesNotExist())
+                .andExpect(jsonPath("$.content[0].attachments").doesNotExist());
+    }
+
+    @Test
     void contractorSeesOnlyOwnWorkOrders() throws Exception {
         assignViaApi(); // наряд X назначен подрядчику X
 

@@ -9,19 +9,27 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import ru.storeops.core.contracting.application.dto.SlaPolicySnapshot;
+import ru.storeops.core.contracting.application.port.ContractorLookupPort;
 import ru.storeops.core.contracting.application.port.SlaPolicyLookupPort;
 import ru.storeops.core.directory.application.port.StoreLookupPort;
 import ru.storeops.core.flow.application.port.SlaTimerPort;
 import ru.storeops.core.identity.application.dto.UserSnapshot;
 import ru.storeops.core.identity.application.port.UserLookupPort;
 import ru.storeops.core.ops.application.dto.ActSnapshot;
+import ru.storeops.core.ops.application.dto.AcceptanceSnapshot;
 import ru.storeops.core.ops.application.dto.AssignRequest;
+import ru.storeops.core.ops.application.dto.AttachmentSnapshot;
 import ru.storeops.core.ops.application.dto.CloseRequest;
+import ru.storeops.core.ops.application.dto.PartConsumptionSnapshot;
 import ru.storeops.core.ops.application.dto.ReassignRequest;
+import ru.storeops.core.ops.application.dto.SlaTimerSnapshot;
+import ru.storeops.core.ops.application.dto.VisitSnapshot;
 import ru.storeops.core.ops.application.dto.WorkOrderCreateRequest;
 import ru.storeops.core.ops.application.dto.WorkOrderView;
 import ru.storeops.core.ops.application.port.ActLookupPort;
 import ru.storeops.core.ops.application.port.ContractZoneLookupPort;
+import ru.storeops.core.ops.application.port.SlaTimerLookupPort;
+import ru.storeops.core.ops.application.port.WorkOrderAggregateLookupPort;
 import ru.storeops.core.ops.application.port.WorkOrderNumberPort;
 import ru.storeops.core.ops.domain.Incident;
 import ru.storeops.core.ops.domain.IncidentRepository;
@@ -69,8 +77,11 @@ public class WorkOrderService implements ru.storeops.core.ops.application.port.W
     private final SlaTimerPort slaTimerPort;
     private final ContractZoneLookupPort contractZoneLookupPort;
     private final StoreLookupPort storeLookupPort;
-    // акт — агрегат fulfillment; в ops-тестовых контекстах без fulfillment бина нет
+    // акт и агрегаты — владелец fulfillment/flow; в ops-тестовых контекстах без них бин нет
     private final org.springframework.beans.factory.ObjectProvider<ActLookupPort> actLookupPort;
+    private final org.springframework.beans.factory.ObjectProvider<SlaTimerLookupPort> slaTimerLookupPort;
+    private final org.springframework.beans.factory.ObjectProvider<WorkOrderAggregateLookupPort> aggregateLookupPort;
+    private final org.springframework.beans.factory.ObjectProvider<ContractorLookupPort> contractorLookupPort;
 
     public WorkOrderService(WorkOrderRepository workOrderRepository,
                             IncidentRepository incidentRepository,
@@ -84,7 +95,10 @@ public class WorkOrderService implements ru.storeops.core.ops.application.port.W
                             SlaTimerPort slaTimerPort,
                             ContractZoneLookupPort contractZoneLookupPort,
                             StoreLookupPort storeLookupPort,
-                            org.springframework.beans.factory.ObjectProvider<ActLookupPort> actLookupPort) {
+                            org.springframework.beans.factory.ObjectProvider<ActLookupPort> actLookupPort,
+                            org.springframework.beans.factory.ObjectProvider<SlaTimerLookupPort> slaTimerLookupPort,
+                            org.springframework.beans.factory.ObjectProvider<WorkOrderAggregateLookupPort> aggregateLookupPort,
+                            org.springframework.beans.factory.ObjectProvider<ContractorLookupPort> contractorLookupPort) {
         this.workOrderRepository = workOrderRepository;
         this.incidentRepository = incidentRepository;
         this.pmPlanRepository = pmPlanRepository;
@@ -98,6 +112,9 @@ public class WorkOrderService implements ru.storeops.core.ops.application.port.W
         this.contractZoneLookupPort = contractZoneLookupPort;
         this.storeLookupPort = storeLookupPort;
         this.actLookupPort = actLookupPort;
+        this.slaTimerLookupPort = slaTimerLookupPort;
+        this.aggregateLookupPort = aggregateLookupPort;
+        this.contractorLookupPort = contractorLookupPort;
     }
 
     // ============================ команды ============================
@@ -489,22 +506,48 @@ public class WorkOrderService implements ru.storeops.core.ops.application.port.W
         String storeName = storeLookupPort.findById(wo.storeId()).map(s -> s.name()).orElse(null);
         String technicianName = wo.technicianId() == null ? null
                 : userLookupPort.findById(wo.technicianId()).map(u -> u.fullName()).orElse(null);
-        // акт — агрегат fulfillment; в детальном виде отдаётся через порт (может отсутствовать
-        // в контекстах без fulfillment, например ops-тестовых)
-        ActSnapshot act = history != null
+        // имя подрядчика — published-language порт contracting (может отсутствовать в ops-тестах)
+        String contractorName = wo.contractorId() == null ? null
+                : contractorLookupPort.stream()
+                        .findFirst()
+                        .flatMap(port -> port.findNameById(wo.contractorId()))
+                        .orElse(null);
+        // акт и агрегаты соседних контекстов отдаются только в детальном виде (history != null)
+        // через порты; в контекстах без fulfillment/flow порта нет — поля останутся null
+        boolean detail = history != null;
+        ActSnapshot act = detail
                 ? actLookupPort.stream()
                         .findFirst()
                         .flatMap(port -> port.findByWorkOrderId(wo.id()))
                         .orElse(null)
                 : null;
+        List<SlaTimerSnapshot> slaTimers = detail
+                ? slaTimerLookupPort.stream()
+                        .findFirst()
+                        .map(port -> port.findByWorkOrderId(wo.id()))
+                        .orElse(null)
+                : null;
+        List<VisitSnapshot> visits = null;
+        List<PartConsumptionSnapshot> parts = null;
+        List<AcceptanceSnapshot> acceptances = null;
+        List<AttachmentSnapshot> attachments = null;
+        if (detail) {
+            WorkOrderAggregateLookupPort port = aggregateLookupPort.stream().findFirst().orElse(null);
+            if (port != null) {
+                visits = port.visits(wo.id());
+                parts = port.parts(wo.id());
+                acceptances = port.acceptances(wo.id());
+                attachments = port.attachments(wo.id());
+            }
+        }
         return new WorkOrderView(wo.id(), wo.number(), wo.networkId(), wo.storeId(), storeName,
                 wo.equipmentId(), wo.origin().name(), wo.incidentId(), wo.pmPlanId(), wo.title(),
                 wo.description(), wo.priority().name(), wo.slaPolicyId(), wo.status().name(),
-                wo.contractorId(), null, wo.technicianId(), technicianName,
+                wo.contractorId(), contractorName, wo.technicianId(), technicianName,
                 wo.plannedWindowFrom(), wo.plannedWindowTo(), wo.reactionDeadline(), wo.arrivalDeadline(),
                 wo.resolutionDeadline(), wo.reactionBreached(), wo.arrivalBreached(), wo.resolutionBreached(),
                 wo.cancelReason(), wo.createdBy(), wo.createdAt(), wo.acceptedAt(), wo.closedAt(),
-                wo.checklistTemplate(), history, act);
+                wo.checklistTemplate(), history, act, slaTimers, visits, parts, acceptances, attachments);
     }
 
     private record Deadlines(Instant reaction, Instant arrival, Instant resolution) {

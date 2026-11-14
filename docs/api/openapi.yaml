@@ -1859,6 +1859,16 @@ components:
         createdAt: { type: string, format: date-time }
         acceptedAt: { type: string, format: date-time, nullable: true }
         closedAt: { type: string, format: date-time, nullable: true }
+        checklistTemplate:
+          type: array
+          nullable: true
+          description: Чек-лист ППР (копия шаблона плана на момент создания; только origin=PM)
+          items:
+            type: object
+            required: [id, label]
+            properties:
+              id: { type: string }
+              label: { type: string }
         statusHistory:
           type: array
           items: { $ref: '#/components/schemas/StatusHistoryEntry' }

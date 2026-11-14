@@ -230,6 +230,6 @@ public class PmPlanService implements PmGenerationPort {
                 wo.plannedWindowFrom(), wo.plannedWindowTo(), wo.reactionDeadline(), wo.arrivalDeadline(),
                 wo.resolutionDeadline(), wo.reactionBreached(), wo.arrivalBreached(), wo.resolutionBreached(),
                 wo.cancelReason(), wo.createdBy(), wo.createdAt(), wo.acceptedAt(), wo.closedAt(),
-                wo.checklistTemplate(), null, null);
+                wo.checklistTemplate(), null, null, null, null, null, null, null);
     }
 }
