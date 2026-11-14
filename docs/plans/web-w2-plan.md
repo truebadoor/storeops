@@ -102,7 +102,7 @@
 | Шаг | Issue | Ветка | PR | Статус |
 |---|---|---|---|---|
 | W2-0 | #40 | `docs/w2-0-plan` | [#47](https://github.com/truebadoor/storeops/pull/47) | выполнен — этот план (squash-ша в журнал сводит W2-6) |
-| W2-1 | #41 | `feat/w2-1-work-order-api` | — | не начат |
+| W2-1 | #41 | `feat/w2-1-work-order-api` | [#49](https://github.com/truebadoor/storeops/pull/49) | выполнен — контракт-слой нарядов (типы/функции/фикстуры/тесты); обнаружено расхождение агрегатов WorkOrderView с openapi → issue #48 (блокер W2-3); squash-ша в журнал сводит W2-6 |
 | W2-2 | #42 | `feat/w2-2-work-orders-list` | — | не начат |
 | W2-3 | #43 | `feat/w2-3-work-order-details` | — | не начат |
 | W2-4 | #44 | `feat/w2-4-dispatcher-actions` | — | не начат |
