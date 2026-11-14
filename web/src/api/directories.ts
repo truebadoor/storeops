@@ -5,6 +5,7 @@ import { http } from './http';
 import { omitEmptyQuery } from './query';
 import type {
   ContractorView,
+  EquipmentView,
   NetworkView,
   PageEnvelope,
   StoreView,
@@ -44,5 +45,12 @@ export async function listTechnicians(contractorId: string): Promise<PageEnvelop
   const { data } = await http.get<PageEnvelope<UserView>>('/api/users', {
     params: omitEmptyQuery({ role: 'TECHNICIAN', contractorId, page: 0, size: DIRECTORY_PAGE_SIZE }),
   });
+  return data;
+}
+
+/** Оборудование по id (GET /api/equipment/{id}) — имя/код оборудования в карточке наряда
+ *  (WorkOrderView несёт только equipmentId). */
+export async function getEquipment(id: string): Promise<EquipmentView> {
+  const { data } = await http.get<EquipmentView>(`/api/equipment/${id}`);
   return data;
 }

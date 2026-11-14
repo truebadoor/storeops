@@ -3,9 +3,8 @@
 // пагинация 20/50 и URL-sync фильтров/страницы через useSearchParams — deep-link и
 // F5 (ре-логин по ADR-8) возвращают список в то же состояние. Сортировка колонок не
 // включается: sort в контракте не экспонирован, бэк отдаёт жёсткий createdAt DESC
-// (решение плана W2). Ссылка на карточку в колонке «Номер» появится в W2-3.
+// (решение плана W2). Номер — ссылка на карточку наряда /work-orders/:id (W2-3).
 import {
-  Badge,
   Button,
   Empty,
   Flex,
@@ -19,11 +18,9 @@ import {
   Tooltip,
   Typography,
 } from 'antd';
-import type { BadgeProps } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
-import dayjs from 'dayjs';
 import { useEffect, useMemo, useState } from 'react';
-import { useSearchParams } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import {
   listContractors,
   listNetworks,
@@ -41,46 +38,21 @@ import type {
   WorkOrderStatus,
   WorkOrderView,
 } from '../api';
-import { showProblem } from '../components';
+import {
+  OriginTag,
+  PriorityTag,
+  StatusBadge,
+  formatDateTime,
+  ORIGIN_TAGS,
+  PRIORITY_TAGS,
+  STATUS_BADGES,
+  showProblem,
+} from '../components';
 
-const DATE_TIME_FORMAT = 'DD.MM.YYYY HH:mm';
 const DEFAULT_PAGE_SIZE = 20;
 const PAGE_SIZE_OPTIONS = [20, 50];
 /** Верхний предел size из URL: deep-link с мусором не уходит гигантской страницей на бэк. */
 const MAX_PAGE_SIZE = 100;
-
-interface StatusBadgeConfig {
-  label: string;
-  /** Семантический статус AntD (пульс processing, success, error…). */
-  status?: NonNullable<BadgeProps['status']>;
-  /** Цвет из палитры AntD — если семантического статуса нет. */
-  color?: BadgeProps['color'];
-}
-
-const STATUS_BADGES: Record<WorkOrderStatus, StatusBadgeConfig> = {
-  NEW: { label: 'Новый', status: 'processing' },
-  ASSIGNED: { label: 'Назначен', color: 'cyan' },
-  ACKNOWLEDGED: { label: 'Подтверждён', color: 'geekblue' },
-  EN_ROUTE: { label: 'В пути', color: 'blue' },
-  IN_PROGRESS: { label: 'В работе', status: 'processing' },
-  SUBMITTED: { label: 'На приёмке', color: 'purple' },
-  ACCEPTED: { label: 'Принят', color: 'lime' },
-  CLOSED: { label: 'Закрыт', status: 'success' },
-  REOPENED: { label: 'Переоткрыт', status: 'error' },
-  CANCELLED: { label: 'Отменён', status: 'default' },
-};
-
-const PRIORITY_TAGS: Record<Priority, { label: string; color: string }> = {
-  LOW: { label: 'Низкий', color: 'default' },
-  MEDIUM: { label: 'Средний', color: 'blue' },
-  HIGH: { label: 'Высокий', color: 'orange' },
-  CRITICAL: { label: 'Критический', color: 'red' },
-};
-
-const ORIGIN_TAGS: Record<WorkOrderOrigin, { label: string; color: string }> = {
-  INCIDENT: { label: 'Инцидент', color: 'volcano' },
-  PM: { label: 'ППР', color: 'geekblue' },
-};
 
 // Списки для валидации URL и опций селектов — порядок = конвейер.
 const STATUS_VALUES = [
@@ -169,10 +141,6 @@ function serializeListViewState(state: ListViewState): URLSearchParams {
   return params;
 }
 
-function formatDateTime(iso: string | null | undefined): string {
-  return iso ? dayjs(iso).format(DATE_TIME_FORMAT) : '—';
-}
-
 /** Красная метка SLA в колонке «Срок решения» — при нарушении любого из трёх таймеров
  *  (issue W2-2); в подсказке — какие именно (reactionBreached/arrivalBreached/resolutionBreached). */
 function SlaBreachedMark({ order }: { order: WorkOrderView }) {
@@ -192,33 +160,29 @@ function SlaBreachedMark({ order }: { order: WorkOrderView }) {
   );
 }
 
-/** Бейдж статуса: семантические статусы AntD для ключевых состояний, цветные — для остальных. */
-function StatusBadge({ status }: { status: WorkOrderStatus }) {
-  const config = STATUS_BADGES[status];
-  return config.status ? (
-    <Badge status={config.status} text={config.label} />
-  ) : (
-    <Badge color={config.color} text={config.label} />
-  );
-}
-
 // Колонки статичны — вне компонента (пересоздание на каждый рендер не нужно).
 const columns: ColumnsType<WorkOrderView> = [
-  { title: 'Номер', dataIndex: 'number', key: 'number', width: 150 },
+  {
+    title: 'Номер',
+    dataIndex: 'number',
+    key: 'number',
+    width: 150,
+    render: (number: string, order) => <Link to={`/work-orders/${order.id}`}>{number}</Link>,
+  },
   { title: 'Название', dataIndex: 'title', key: 'title', ellipsis: true },
   {
     title: 'Происхождение',
     dataIndex: 'origin',
     key: 'origin',
     width: 125,
-    render: (origin: WorkOrderOrigin) => <Tag color={ORIGIN_TAGS[origin].color}>{ORIGIN_TAGS[origin].label}</Tag>,
+    render: (origin: WorkOrderOrigin) => <OriginTag origin={origin} />,
   },
   {
     title: 'Приоритет',
     dataIndex: 'priority',
     key: 'priority',
     width: 125,
-    render: (priority: Priority) => <Tag color={PRIORITY_TAGS[priority].color}>{PRIORITY_TAGS[priority].label}</Tag>,
+    render: (priority: Priority) => <PriorityTag priority={priority} />,
   },
   {
     title: 'Статус',

@@ -8,6 +8,7 @@ import { defaultCabinet, CABINETS } from './menu';
 import { useAuth } from './authContext';
 import { LoginPage } from '../pages/LoginPage';
 import { WorkOrdersPage } from '../pages/WorkOrdersPage';
+import { WorkOrderDetailsPage } from '../pages/WorkOrderDetailsPage';
 import { CabinetStubPage } from '../pages/CabinetStubPage';
 import { CabinetRouteGate } from './CabinetRouteGate';
 
@@ -50,6 +51,9 @@ export function App() {
                 }
               />
             ))}
+            {/* W2-3: карточка наряда — общий роут без пункта меню (переиспользуется
+                кабинетами W4/W5/W6); гейт по ролям не нужен — скоупинг данных делает бэк. */}
+            <Route path="work-orders/:id" element={<WorkOrderDetailsPage />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Route>
         </Routes>

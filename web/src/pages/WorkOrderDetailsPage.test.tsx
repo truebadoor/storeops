@@ -1,0 +1,282 @@
+// Юнит-тесты карточки наряда (issue W2-3): рендер всех секций по живым фикстурам
+// W2-1 (WO-3 SUBMITTED — визит/чек-лист/запчасть, WO-4 ACCEPTED — приёмка/акт),
+// BREACHED-таймеры, миним-наряд (пустые секции как у сида WO-1), 404-ветка и
+// ошибка загрузки → «Повторить». Сеть не используется — адаптер axios маршрутизирует
+// по URL (карточка — по очереди ответов, справочники/оборудование — конверты).
+import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent } from '@testing-library/react';
+import '@testing-library/jest-dom/vitest';
+import { notification } from 'antd';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { AxiosResponse, InternalAxiosRequestConfig } from 'axios';
+import { AxiosError } from 'axios';
+import { http } from '../api/http';
+import { clearToken } from '../api/token';
+import { WorkOrderDetailsPage } from './WorkOrderDetailsPage';
+import wo3 from '../api/fixtures/work-order-200-details.json';
+import wo4 from '../api/fixtures/work-order-200-accepted.json';
+import problem404 from '../api/fixtures/work-order-404.json';
+import type { SlaTimerView, WorkOrderView } from '../api';
+
+// showProblem зовёт статический notification.error — рендер тостов в тестах не нужен.
+vi.spyOn(notification, 'error').mockImplementation(() => undefined);
+
+type DetailsResponse =
+  | { ok: true; data: unknown }
+  | { ok: false; status: number; body: unknown };
+
+// Справочники/оборудование — минимальные ответы для секций карточки.
+const NETWORKS_PAGE = {
+  content: [
+    { id: '10000000-0000-0000-0000-000000000001', code: 'ALFA', name: 'Альфа Ритейл', status: 'ACTIVE', createdAt: '2026-11-01T00:00:00Z' },
+  ],
+  page: 0,
+  size: 200,
+  totalElements: 1,
+  totalPages: 1,
+};
+const EQUIPMENT = {
+  id: '40000000-0000-0000-0000-000000000005',
+  storeId: '30000000-0000-0000-0000-000000000003',
+  code: 'ALFA-002-RF-01',
+  name: 'Холодильная камера',
+  kind: 'REFRIGERATION',
+  status: 'ACTIVE',
+};
+
+let seen: string[] = [];
+
+/** Адаптер: справочники и оборудование отвечают всегда, /api/work-orders/{id} —
+ *  по очереди ответов (последний повторяется), что даёт сценарий «ошибка → повтор». */
+function installAdapter(detailsResponses: DetailsResponse[]): void {
+  let detailsCall = 0;
+  http.defaults.adapter = (config: InternalAxiosRequestConfig) => {
+    seen.push(`${config.method ?? 'get'} ${config.url}`);
+    const url = config.url ?? '';
+    if (url.startsWith('/api/networks')) {
+      return resolveWith(config, NETWORKS_PAGE);
+    }
+    if (url.startsWith('/api/equipment/')) {
+      return resolveWith(config, EQUIPMENT);
+    }
+    if (url.startsWith('/api/work-orders/')) {
+      const response = detailsResponses[Math.min(detailsCall, detailsResponses.length - 1)];
+      detailsCall += 1;
+      if (response.ok) {
+        return resolveWith(config, response.data);
+      }
+      return Promise.reject(
+        new AxiosError(
+          `Request failed with status code ${response.status}`,
+          AxiosError.ERR_BAD_RESPONSE,
+          config,
+          undefined,
+          {
+            status: response.status,
+            statusText: '',
+            headers: { 'content-type': 'application/problem+json' },
+            data: response.body,
+            config,
+          } as AxiosResponse,
+        ),
+      );
+    }
+    return Promise.reject(new AxiosError('unexpected request', AxiosError.ERR_BAD_REQUEST, config));
+  };
+}
+
+function resolveWith(
+  config: InternalAxiosRequestConfig | undefined,
+  data: unknown,
+): Promise<AxiosResponse> {
+  return Promise.resolve({ status: 200, statusText: '', headers: {}, data, config } as AxiosResponse);
+}
+
+/** WO-3 фикстура с подменой: breached-таймеры с breachedAt (красная ветка SLA-панели). */
+function withBreachedTimers(order: WorkOrderView): WorkOrderView {
+  const breached: SlaTimerView[] = (order.slaTimers ?? []).map((timer) => ({
+    ...timer,
+    status: 'BREACHED',
+    breachedAt: '2026-11-10T12:00:00Z',
+  }));
+  return { ...order, slaTimers: breached };
+}
+
+/** Миним-наряд — форма сида WO-1: NEW без исполнителя, без таймеров/визитов/акта. */
+const MINIMAL_ORDER: WorkOrderView = {
+  id: 'a0000000-0000-0000-0000-000000000001',
+  number: 'WO-2026-000001',
+  networkId: '10000000-0000-0000-0000-000000000001',
+  storeId: '30000000-0000-0000-0000-000000000001',
+  storeName: 'Альфа Ритейл — Химки',
+  equipmentId: null,
+  origin: 'INCIDENT',
+  incidentId: '90000000-0000-0000-0000-000000000001',
+  title: 'Ремонт морозильного ларя — ALFA-001 (Химки)',
+  priority: 'HIGH',
+  status: 'NEW',
+  createdAt: '2026-11-08T22:45:50Z',
+  createdBy: '80000000-0000-0000-0000-000000000002',
+  checklistTemplate: [],
+  statusHistory: [{ id: 1, fromStatus: null, toStatus: 'NEW', occurredAt: '2026-11-08T22:45:50Z', comment: 'Наряд создан из инцидента' }],
+  slaTimers: [],
+  visits: [],
+  parts: [],
+  acceptances: [],
+  attachments: [],
+};
+
+// Зонд адреса: возврат к списку проверяется по pathname.
+let lastPathname = '';
+function LocationProbe(): null {
+  const { pathname } = useLocation();
+  lastPathname = pathname;
+  return null;
+}
+
+function renderPage(id = 'a0000000-0000-0000-0000-000000000003'): void {
+  render(
+    <MemoryRouter initialEntries={[`/work-orders/${id}`]}>
+      {/* Route обязателен: useParams читает id только из совпавшего паттерна. */}
+      <Routes>
+        <Route path="/work-orders/:id" element={<WorkOrderDetailsPage />} />
+      </Routes>
+      <LocationProbe />
+    </MemoryRouter>,
+  );
+}
+
+beforeEach(() => {
+  seen = [];
+  lastPathname = '';
+});
+
+afterEach(() => {
+  http.defaults.adapter = undefined;
+  clearToken();
+});
+
+describe('WorkOrderDetailsPage: рендер секций по фикстурам W2-1', () => {
+  it('WO-3: шапка, Descriptions, SLA MET, таймлайн, визит с чек-листом, запчасть; пустые приёмки/акт/вложения', async () => {
+    installAdapter([{ ok: true, data: wo3 }]);
+
+    renderPage();
+
+    // Шапка: номер, статус «На приёмке» (SUBMITTED), приоритет «Средний», origin «ППР»
+    expect(await screen.findByText('WO-2026-000003')).toBeInTheDocument();
+    expect(screen.getByText('На приёмке')).toBeInTheDocument();
+    expect(screen.getByText('Средний')).toBeInTheDocument();
+    expect(screen.getByText('ППР')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Назад к списку' })).toBeInTheDocument();
+
+    // Descriptions: магазин, сеть по справочнику, оборудование дозапрошено, исполнители
+    expect(screen.getByText('Альфа Ритейл — Мытищи')).toBeInTheDocument();
+    expect(screen.getByText('Альфа Ритейл')).toBeInTheDocument();
+    expect(screen.getByText('Холодильная камера (ALFA-002-RF-01)')).toBeInTheDocument();
+    expect(screen.getByText('ООО «СервисПро»')).toBeInTheDocument();
+    expect(screen.getByText('Алексей Морозов')).toBeInTheDocument();
+
+    // SLA-панель: три таймера MET «Выполнен» + метки вида
+    expect(screen.getByText('Реакция')).toBeInTheDocument();
+    expect(screen.getByText('Прибытие')).toBeInTheDocument();
+    expect(screen.getByText('Решение')).toBeInTheDocument();
+    expect(screen.getAllByText('Выполнен')).toHaveLength(3);
+
+    // Таймлайн: комментарии переходов из сида
+    expect(screen.getByText('Принято в работу')).toBeInTheDocument();
+    expect(screen.getByText('Чек-ин на объекте')).toBeInTheDocument();
+    expect(screen.getByText('Работы выполнены, сдано на приёмку')).toBeInTheDocument();
+
+    // Визит: гео-бейдж, дистанция, пункты чек-листа подписями шаблона + комментарий
+    expect(screen.getByText('Гео OK')).toBeInTheDocument();
+    expect(screen.getByText('12 м от объекта')).toBeInTheDocument();
+    expect(screen.getByText('Чистка конденсатора')).toBeInTheDocument();
+    expect(screen.getByText('Контроль температуры')).toBeInTheDocument();
+    expect(screen.getByText('Температура камеры -18.2°C')).toBeInTheDocument();
+
+    // Запчасть: таблица с полями сида
+    expect(screen.getByText('Фильтр-осушитель 12 мм')).toBeInTheDocument();
+    expect(screen.getByText('FD-12')).toBeInTheDocument();
+
+    // Пустые секции WO-3
+    expect(screen.getByText('Приёмок нет')).toBeInTheDocument();
+    expect(screen.getByText('Акт ещё не сформирован')).toBeInTheDocument();
+    expect(screen.getByText('Вложений нет')).toBeInTheDocument();
+  });
+
+  it('BREACHED-таймеры: красные метки «Нарушен» и момент нарушения', async () => {
+    installAdapter([{ ok: true, data: withBreachedTimers(wo3 as unknown as WorkOrderView) }]);
+
+    renderPage();
+
+    expect(await screen.findByText('WO-2026-000003')).toBeInTheDocument();
+    expect(await screen.findAllByText('Нарушен')).toHaveLength(3);
+    expect(screen.getAllByText('Нарушен в')).toHaveLength(3);
+  });
+
+  it('WO-4: приёмка (решение/комментарий) и акт DRAFT с суммой', async () => {
+    installAdapter([{ ok: true, data: wo4 }]);
+
+    renderPage('a0000000-0000-0000-0000-000000000004');
+
+    expect(await screen.findByText('WO-2026-000004')).toBeInTheDocument();
+    // «Принят» трижды: бейдж статуса ACCEPTED, итог последнего перехода таймлайна,
+    // тег решения приёмки
+    expect(screen.getAllByText('Принят')).toHaveLength(3);
+    expect(screen.getByText('Работы выполнены в полном объёме')).toBeInTheDocument();
+    expect(screen.getByText('ACT-2026-000001')).toBeInTheDocument();
+    expect(screen.getByText('Черновик — на подтверждении')).toBeInTheDocument();
+    expect(screen.getByText('0 RUB')).toBeInTheDocument();
+  });
+
+  it('миним-наряд WO-1: пустые исполнители/таймеры/визиты/запчасти, таймлайн из одной записи', async () => {
+    installAdapter([{ ok: true, data: MINIMAL_ORDER }]);
+
+    renderPage('a0000000-0000-0000-0000-000000000001');
+
+    expect(await screen.findByText('WO-2026-000001')).toBeInTheDocument();
+    // «Новый» дважды: бейдж статуса и итог первого перехода в таймлайне
+    expect(screen.getAllByText('Новый')).toHaveLength(2);
+    expect(screen.getByText('Высокий')).toBeInTheDocument();
+    expect(screen.getByText('Инцидент')).toBeInTheDocument();
+    // без исполнителя и оборудования: прочерки в Descriptions
+    expect(screen.getAllByText('—').length).toBeGreaterThanOrEqual(4);
+    expect(screen.getByText('SLA-таймеры не заведены — дедлайны появятся после назначения исполнителя')).toBeInTheDocument();
+    expect(screen.getByText('Визитов нет')).toBeInTheDocument();
+    expect(screen.getByText('Запчасти не зафиксированы')).toBeInTheDocument();
+    // единственная запись истории «→ Новый»
+    expect(screen.getByText('Наряд создан из инцидента')).toBeInTheDocument();
+  });
+});
+
+describe('WorkOrderDetailsPage: ошибки', () => {
+  it('404 → Result «Наряд не найден», возврат к списку', async () => {
+    installAdapter([{ ok: false, status: 404, body: problem404 }]);
+
+    renderPage('00000000-0000-0000-0000-00000000dead');
+
+    expect(await screen.findByText('Наряд не найден')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'К списку нарядов' }));
+    await waitFor(() => {
+      expect(lastPathname).toBe('/dispatcher');
+    });
+  });
+
+  it('500 → Result «Повторить»; повтор выдаёт новый запрос и рендерит карточку', async () => {
+    installAdapter([
+      { ok: false, status: 500, body: { title: 'Internal Server Error', status: 500, detail: 'boom' } },
+      { ok: true, data: wo3 },
+    ]);
+
+    renderPage();
+
+    expect(await screen.findByText('Не удалось загрузить наряд')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Повторить' }));
+
+    expect(await screen.findByText('WO-2026-000003')).toBeInTheDocument();
+    expect(seen.filter((url) => url.includes('/api/work-orders/'))).toHaveLength(2);
+  });
+});
