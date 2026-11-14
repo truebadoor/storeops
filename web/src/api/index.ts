@@ -25,6 +25,7 @@ export {
   listContractors,
   listTechnicians,
   getEquipment,
+  listEquipment,
 } from './directories';
 export type { RoleName, CurrentUserView } from './types';
 export type {

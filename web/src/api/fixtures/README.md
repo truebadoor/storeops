@@ -18,6 +18,7 @@
 | `work-order-200-accepted.json` | `GET /api/work-orders/a0000000-…-0004` (диспетчер) → 200, агрегат WO-4 ACCEPTED: приёмка, акт DRAFT, визит | `curl -s http://localhost:8081/api/work-orders/a0000000-0000-0000-0000-000000000004 -H "Authorization: Bearer <dispatcher-token>"` |
 | `work-order-404.json` | `GET /api/work-orders/00000000-…-dead` → 404 | `curl -s http://localhost:8080/api/work-orders/00000000-0000-0000-0000-00000000dead -H "Authorization: Bearer <dispatcher-token>"` |
 | `work-order-409-invalid-transition.json` | `POST /api/work-orders/{NEW-id}/close` → 409 (невалидный переход, мутации нет) | `curl -s -X POST http://localhost:8080/api/work-orders/a0000000-0000-0000-0000-000000000001/close -H "Authorization: Bearer <dispatcher-token>" -H "Content-Type: application/json" -d '{}'` |
+| `incident-400-validation.json` | `POST /api/incidents` с пустым телом (диспетчер) → 400, `errors` «поле: сообщение» по 4 полям | `curl -s -X POST http://localhost:8081/api/incidents -H "Authorization: Bearer <dispatcher-token>" -H "Content-Type: application/json" -d '{}'` |
 
 Про `work-orders-200.json`: стек на момент съёма жил с 2026-11-09, в БД 13 нарядов
 (5 сид + остатки smoke-прогонов W1). Страница `page=4&size=2` выбрана как последняя
