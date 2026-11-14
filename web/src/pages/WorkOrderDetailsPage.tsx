@@ -43,6 +43,7 @@ import {
   type WorkOrderStatus,
   type WorkOrderView,
 } from '../api';
+import { WorkOrderActionsPanel } from './WorkOrderActionsPanel';
 import {
   OriginTag,
   PriorityTag,
@@ -475,6 +476,14 @@ export function WorkOrderDetailsPage() {
         <PriorityTag priority={order.priority} />
         <OriginTag origin={order.origin} />
       </Space>
+
+      {/* W2-4: панель действий диспетчера — гейтинг по статусу. Ответ действия не
+          содержит агрегатов (их отдаёт только GET /{id}) — после успеха перечитываем
+          карточку целиком (живая верификация: assign вернул view без истории/SLA). */}
+      <WorkOrderActionsPanel
+        order={order}
+        onUpdated={() => setReloadKey((key) => key + 1)}
+      />
 
       <Card size="small" title="Карточка наряда">
         <Descriptions bordered column={{ xs: 1, sm: 2 }}>

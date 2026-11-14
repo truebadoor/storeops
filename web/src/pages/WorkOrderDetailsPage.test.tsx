@@ -36,6 +36,13 @@ const NETWORKS_PAGE = {
   totalElements: 1,
   totalPages: 1,
 };
+const CONTRACTORS_PAGE = {
+  content: [{ id: 'c-1', name: 'ХолодСервис', status: 'ACTIVE' }],
+  page: 0,
+  size: 200,
+  totalElements: 1,
+  totalPages: 1,
+};
 const EQUIPMENT = {
   id: '40000000-0000-0000-0000-000000000005',
   storeId: '30000000-0000-0000-0000-000000000003',
@@ -56,6 +63,9 @@ function installAdapter(detailsResponses: DetailsResponse[]): void {
     const url = config.url ?? '';
     if (url.startsWith('/api/networks')) {
       return resolveWith(config, NETWORKS_PAGE);
+    }
+    if (url.startsWith('/api/contractors')) {
+      return resolveWith(config, CONTRACTORS_PAGE);
     }
     if (url.startsWith('/api/equipment/')) {
       return resolveWith(config, EQUIPMENT);
