@@ -216,8 +216,12 @@ describe('IncidentCreateModal: 400 от бэка', () => {
     await waitFor(() => {
       expect(incidentCalls()).toHaveLength(1);
     });
-    // инлайн-ошибки из problem+json: «поле: сообщение» → под полем
-    expect(await screen.findAllByText('must not be blank')).toHaveLength(3);
+    // инлайн-ошибки из problem+json: «поле: сообщение» → под полем.
+    // Не findOne: findAllByText резолвится по первому матчу, а AntD рендерит
+    // ошибки не атомарно (гонка CI, issue #70) — полный набор ждём через waitFor.
+    await waitFor(() => {
+      expect(screen.getAllByText('must not be blank')).toHaveLength(3);
+    });
     expect(await screen.findByText('must not be null')).toBeInTheDocument();
     // форма не очищена: категория на месте, перехода не было
     expect(within(dialog).getByPlaceholderText('Например: Холодильное оборудование')).toHaveValue(VALID_VALUES.category);
