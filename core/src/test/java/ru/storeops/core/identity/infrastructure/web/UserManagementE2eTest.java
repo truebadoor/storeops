@@ -155,16 +155,30 @@ class UserManagementE2eTest extends IdentityE2eSupport {
     void dispatcher_readsUserListAndById_butCannotWrite() throws Exception {
         var admin = seedAdmin();
         String adminToken = tokenOf(admin, ADMIN_PASSWORD);
+        var dispatcherNetwork = newNetwork();
         var dispatcher = seedUser("disp-" + suffix(), "disp-pass-123", Set.of(Role.DISPATCHER),
-                newNetwork(), null, null);
+                dispatcherNetwork, null, null);
         String dispatcherToken = tokenOf(dispatcher, "disp-pass-123");
+        var technicianContractor = newContractor();
         var technician = seedUser("tech-r-" + suffix(), TECH_PASSWORD, Set.of(Role.TECHNICIAN),
-                null, null, newContractor());
+                null, null, technicianContractor);
 
-        // чтение списка — 200
-        var list = parseBody(perform(get("/api/users", dispatcherToken)));
-        assertThat(usernamesOf(list))
-                .contains(dispatcher.username(), technician.username());
+        // чтение списка — 200; скоуп по свежим networkId/contractorId: общая
+        // Testcontainers-БД копит пользователей других классов, а список
+        // пагинирован (default size 20) — unscoped-чтение вымывает сид
+        // с первой страницы (issue #57, по образцу a2db32e)
+        var ownNetwork = parseBody(perform(get(
+                "/api/users?role=DISPATCHER&networkId=" + dispatcherNetwork + "&size=100",
+                dispatcherToken)));
+        var networkUsernames = usernamesOf(ownNetwork);
+        assertThat(networkUsernames).hasSize(1);
+        assertThat(networkUsernames.getFirst()).isEqualTo(dispatcher.username());
+
+        var ownContractor = parseBody(perform(get(
+                "/api/users?contractorId=" + technicianContractor + "&size=100",
+                dispatcherToken)));
+        assertThat(usernamesOf(ownContractor))
+                .containsExactly(technician.username());
 
         // чтение по id — 200
         mockMvc.perform(get("/api/users/" + technician.id(), dispatcherToken))
