@@ -9,6 +9,7 @@ import { useAuth } from './authContext';
 import { LoginPage } from '../pages/LoginPage';
 import { WorkOrdersPage } from '../pages/WorkOrdersPage';
 import { CabinetStubPage } from '../pages/CabinetStubPage';
+import { CabinetRouteGate } from './CabinetRouteGate';
 
 // '/' → дефолтный кабинет (первый по приоритету конфига). Если кабинетов нет —
 // null: layout сам покажет пустое состояние «Нет доступных кабинетов».
@@ -40,8 +41,13 @@ export function App() {
                 key={cabinet.path}
                 path={cabinet.path}
                 // W2-2: «Диспетчерская» — реальный экран списка нарядов; остальные
-                // кабинеты остаются заглушками до своих итераций (W3–W8).
-                element={cabinet.path === '/dispatcher' ? <WorkOrdersPage /> : <CabinetStubPage />}
+                // кабинеты остаются заглушками до своих итераций (W3–W8). Кабинет
+                // гейтится по ролям конфига (issue #53): чужой путь — на дефолтный.
+                element={
+                  <CabinetRouteGate path={cabinet.path}>
+                    {cabinet.path === '/dispatcher' ? <WorkOrdersPage /> : <CabinetStubPage />}
+                  </CabinetRouteGate>
+                }
               />
             ))}
             <Route path="*" element={<Navigate to="/" replace />} />
