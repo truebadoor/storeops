@@ -5,11 +5,10 @@ import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.Size;
 import java.util.List;
 
-/** PUT /api/visits/{visitId}/checklist request. */
-public record ChecklistUpdateRequest(
-        @NotEmpty(message = "Чек-лист не может быть пустым")
-        @Valid
-        List<Item> items) {
+    /** PUT /api/visits/{visitId}/checklist request. */
+    public record ChecklistUpdateRequest(
+            @NotEmpty(message = "Чек-лист не может быть пустым")
+            List<@Valid Item> items) {
 
     /** One checklist answer. */
     public record Item(
