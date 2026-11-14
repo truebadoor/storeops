@@ -58,10 +58,10 @@ Dev-сервер проксирует на `http://localhost:8080` пути ко
 
 | Каталог | Назначение |
 |---|---|
-| `src/api` | HTTP-слой (W1-2) + сессия (W1-3): `http.ts` — axios-instance (timeout 30с, Bearer-интерцептор; 401 защищённого запроса → сброс сессии), `token.ts` — хранилище токена в памяти + подписка на принудительный logout, `auth.ts` — `login`/`fetchMe`, `problem.ts` — `ApiError` + разбор RFC 7807 (`toApiError`: problem+json / иной JSON / HTML / network), `types.ts` — типы из `docs/api/openapi.yaml` 1:1, `fixtures/` — фикстуры ошибок с живого бэка |
-| `src/app` | Роуты, провайдеры, guards, layout (W1-3/W1-4): `AuthProvider` + `useAuth` (статусы anonymous/authenticating/authenticated), `RouteGuard` (редирект на `/login?returnTo=…`), `menu.ts` — конфиг «роль → кабинеты» (union по ролям, дефолт — первый по приоритету), `AppLayout` (Sider/Header/Content, пустое состояние без кабинетов) |
-| `src/pages` | Страницы-экраны (`LoginPage`, `CabinetStubPage` — заглушки кабинетов) |
-| `src/components` | Переиспользуемые UI-компоненты (`notifications.ts` — `showProblem`, тост об ошибке API) |
+| `src/api` | HTTP-слой (W1-2) + сессия (W1-3) + контракт-слой нарядов (W2-1): `http.ts` — axios-instance (timeout 30с, Bearer-интерцептор; 401 защищённого запроса → сброс сессии), `token.ts` — хранилище токена в памяти + подписка на принудительный logout, `auth.ts` — `login`/`fetchMe`, `problem.ts` — `ApiError` + разбор RFC 7807 (`toApiError`: problem+json / иной JSON / HTML / network), `workOrders.ts` — list/get/assign/reassign/cancel/close/createIncident, `directories.ts` — сети/магазины/подрядчики/техники/оборудование, `types.ts` — типы из `docs/api/openapi.yaml` 1:1, `fixtures/` — фикстуры ошибок и живых ответов с бэка |
+| `src/app` | Роуты, провайдеры, guards, layout (W1-3/W1-4): `AuthProvider` + `useAuth` (статусы anonymous/authenticating/authenticated), `RouteGuard` (редирект на `/login?returnTo=…`), `CabinetRouteGate` (кабинет не своей роли → дефолтный, #53), `menu.ts` — конфиг «роль → кабинеты» (union по ролям, дефолт — первый по приоритету), `AppLayout` (Sider/Header/Content, пустое состояние без кабинетов) |
+| `src/pages` | Страницы-экраны: `LoginPage`, `WorkOrdersPage` — список нарядов на `/dispatcher` (W2-2: фильтры/пагинация/URL-sync), `WorkOrderDetailsPage` — карточка `/work-orders/:id` (W2-3: все агрегаты + вложения), `WorkOrderActionsPanel` (W2-4: assign/reassign/cancel/close), `IncidentCreateModal` (W2-5), `CabinetStubPage` — заглушки остальных кабинетов |
+| `src/components` | Переиспользуемые UI-компоненты (`notifications.ts` — `showProblem`, тост об ошибке API; `workOrderUiData.ts`/`workOrderUi.tsx` — словари подписей и метки нарядов: статусы/приоритеты/origin/SLA) |
 | `src/lib` | Чистые утилиты без React и HTTP |
 
 Любая ошибка из `catch` приводится `toApiError` к `ApiError` с готовым русским
@@ -90,6 +90,25 @@ ADR-8: stateless JWT до конца TTL, refresh-токенов нет) — F5 
 Сид-пользователи: `admin`, `dispatcher`, `ophead`, `manager-alpha` (Диспетчерская),
 `director-alfa-001` (Мой магазин), `cm-servis` (Подрядчик), `tech-servis-1` (Мои наряды)
 — пароль у всех `Demo1234!` (демо-сид `V200`).
+
+## Что уже работает в «Диспетчерской» (W2, в работе)
+
+Под `dispatcher` на http://localhost:8081 (шаги W2-1…W2-5 смержены; полный сквозной
+демо-сценарий конвейера — по итогам W2-6, рансбук [`../docs/plans/web-w2-regression.md`](../docs/plans/web-w2-regression.md)):
+
+- **Список нарядов** `/dispatcher`: 8 фильтров + «Только просроченные», серверная
+  пагинация 20/50, URL-sync (deep-link и F5 → re-login → возврат в то же состояние),
+  SLA-метка breach в колонке «Срок решения»; номер — ссылка на карточку.
+- **Карточка наряда** `/work-orders/:id`: Descriptions, SLA-панель трёх таймеров
+  (BREACHED — красным), таймлайн статусов, визиты (гео, чек-лист), запчасти,
+  приёмки, акт, фото-вложения (Bearer→blob). Роут общий — без пункта меню.
+- **Действия диспетчера**: Назначить/Переназначить (подрядчик → техник каскадом,
+  плановое окно), Отменить (причина обязательна), Закрыть — доступность кнопок по
+  статусу наряда; ошибки переходов — человекочитаемый тост из problem+json.
+- **«+ Инцидент»**: регистрация с авто-нарядом (магазин → оборудование каскадом,
+  категория ≤64, приоритет, описание) → тост с номером → карточка авто-наряда.
+- Проверки через nginx `:8081`; API-скрипты (`scripts/smoke.sh`) — на core `:8080`
+  (nginx `/actuator` сознательно не проксирует).
 
 ## CI
 
