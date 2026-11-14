@@ -22,3 +22,285 @@ export interface CurrentUserView {
   storeId?: string | null;
   contractorId?: string | null;
 }
+
+// =========================== Наряды и инциденты (W2-1) ==========================
+
+/** Приоритет (openapi: Priority). */
+export type Priority = 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL';
+
+/** Статус наряда (openapi: WorkOrderStatus). */
+export type WorkOrderStatus =
+  | 'NEW'
+  | 'ASSIGNED'
+  | 'ACKNOWLEDGED'
+  | 'EN_ROUTE'
+  | 'IN_PROGRESS'
+  | 'SUBMITTED'
+  | 'ACCEPTED'
+  | 'CLOSED'
+  | 'REOPENED'
+  | 'CANCELLED';
+
+/** Происхождение наряда: инцидент или ППР (openapi: WorkOrderOrigin). */
+export type WorkOrderOrigin = 'INCIDENT' | 'PM';
+
+/** Вид SLA-таймера (inline-enum openapi в SlaTimerView.kind). */
+export type SlaTimerKind = 'REACTION' | 'ARRIVAL' | 'RESOLUTION';
+
+/** Состояние SLA-таймера (inline-enum openapi в SlaTimerView.status). */
+export type SlaTimerStatus = 'ACTIVE' | 'MET' | 'BREACHED' | 'CANCELLED';
+
+/** SLA-таймер наряда (openapi: SlaTimerView). */
+export interface SlaTimerView {
+  id: string;
+  kind: SlaTimerKind;
+  dueAt: string;
+  status: SlaTimerStatus;
+  escalatedLevel?: number;
+  breachedAt?: string | null;
+}
+
+/** Запись истории статусов наряда (openapi: StatusHistoryEntry). */
+export interface StatusHistoryEntry {
+  /** openapi: integer int64 — в TS число. */
+  id?: number;
+  fromStatus?: WorkOrderStatus | null;
+  toStatus: WorkOrderStatus;
+  actorUserId?: string | null;
+  comment?: string | null;
+  occurredAt: string;
+}
+
+/** Ответ пункта чек-листа визита (inline-схема openapi в VisitView.checklistResult). */
+export interface VisitChecklistItem {
+  id?: string;
+  answer?: 'OK' | 'FAIL' | 'NA';
+  comment?: string;
+}
+
+/** Статус визита техника (inline-enum openapi в VisitView.status). */
+export type VisitStatus = 'IN_PROGRESS' | 'COMPLETED';
+
+/** Визит техника по наряду (openapi: VisitView). */
+export interface VisitView {
+  id: string;
+  workOrderId: string;
+  technicianId: string;
+  clientOperationId?: string | null;
+  checkinAt: string;
+  checkoutAt?: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
+  geofenceOk: boolean;
+  distanceM?: number | null;
+  checklistResult?: VisitChecklistItem[];
+  status: VisitStatus;
+  attachments?: AttachmentView[];
+}
+
+/** Тип вложения (inline-enum openapi в AttachmentView.kind). */
+export type AttachmentKind = 'PHOTO_BEFORE' | 'PHOTO_AFTER' | 'DOCUMENT' | 'CHECKLIST_PHOTO';
+
+/** Вложение (фото/документ) наряда или визита (openapi: AttachmentView). */
+export interface AttachmentView {
+  id: string;
+  kind: AttachmentKind;
+  contentType: string;
+  /** openapi: integer int64 — в TS число. */
+  sizeBytes: number;
+  workOrderId?: string | null;
+  visitId?: string | null;
+  originalName?: string | null;
+  uploadedBy?: string | null;
+  uploadedAt: string;
+  downloadUrl?: string;
+}
+
+/** Израсходованная запчасть по наряду (openapi: PartConsumptionView). */
+export interface PartConsumptionView {
+  id: string;
+  workOrderId: string;
+  name: string;
+  partCode?: string | null;
+  quantity: number;
+  unit: string;
+  unitPrice?: number | null;
+  comment?: string | null;
+  recordedBy?: string | null;
+  createdAt: string;
+}
+
+/** Решение приёмки магазином (inline-enum openapi в AcceptanceView.decision). */
+export type AcceptanceDecision = 'ACCEPTED' | 'REJECTED';
+
+/** Приёмка наряда магазином (openapi: AcceptanceView). */
+export interface AcceptanceView {
+  id: string;
+  workOrderId: string;
+  decision: AcceptanceDecision;
+  comment?: string | null;
+  decidedBy: string;
+  decidedAt: string;
+}
+
+/** Статус акта (inline-enum openapi в ActView.status). */
+export type ActStatus = 'DRAFT' | 'CONFIRMED' | 'CANCELLED';
+
+/** Акт выполненных работ по наряду (openapi: ActView). */
+export interface ActView {
+  id: string;
+  workOrderId: string;
+  number: string;
+  amount: number;
+  currency: string;
+  status: ActStatus;
+  payload?: Record<string, unknown> | null;
+  createdAt: string;
+  confirmedAt?: string | null;
+  confirmedBy?: string | null;
+}
+
+/** Наряд — единая сущность инцидентов и ППР (различие через origin; openapi: WorkOrderView).
+ *  Обязательные поля — по required схемы; агрегаты (history/timers/visits/parts/…)
+ *  заполняет только GET /api/work-orders/{id} — элементы списка отдают их без них. */
+export interface WorkOrderView {
+  id: string;
+  number: string;
+  networkId: string;
+  storeId: string;
+  storeName?: string;
+  equipmentId?: string | null;
+  origin: WorkOrderOrigin;
+  incidentId?: string | null;
+  pmPlanId?: string | null;
+  title: string;
+  description?: string | null;
+  priority: Priority;
+  slaPolicyId?: string | null;
+  status: WorkOrderStatus;
+  contractorId?: string | null;
+  contractorName?: string | null;
+  technicianId?: string | null;
+  technicianName?: string | null;
+  plannedWindowFrom?: string | null;
+  plannedWindowTo?: string | null;
+  reactionDeadline?: string | null;
+  arrivalDeadline?: string | null;
+  resolutionDeadline?: string | null;
+  reactionBreached?: boolean;
+  arrivalBreached?: boolean;
+  resolutionBreached?: boolean;
+  cancelReason?: string | null;
+  createdBy?: string | null;
+  createdAt: string;
+  acceptedAt?: string | null;
+  closedAt?: string | null;
+  statusHistory?: StatusHistoryEntry[];
+  slaTimers?: SlaTimerView[];
+  visits?: VisitView[];
+  parts?: PartConsumptionView[];
+  acceptances?: AcceptanceView[];
+  act?: ActView;
+  attachments?: AttachmentView[];
+}
+
+/** Источник инцидента (openapi: IncidentSource). */
+export type IncidentSource = 'MANUAL' | 'TELEMETRY' | 'PM';
+
+/** Статус инцидента (openapi: IncidentStatus). */
+export type IncidentStatus = 'REGISTERED' | 'IN_PROGRESS' | 'RESOLVED' | 'CANCELLED';
+
+/** Инцидент (openapi: IncidentView). */
+export interface IncidentView {
+  id: string;
+  networkId: string;
+  storeId: string;
+  equipmentId?: string | null;
+  sensorId?: string | null;
+  source: IncidentSource;
+  category: string;
+  priority: Priority;
+  description: string;
+  status: IncidentStatus;
+  /** id авто-наряда, созданного бэком вместе с инцидентом (origin=INCIDENT). */
+  workOrderId?: string | null;
+  registeredBy?: string | null;
+  registeredAt: string;
+  resolvedAt?: string | null;
+}
+
+/** Тело регистрации инцидента (openapi: IncidentCreate); бэк создаёт наряд автоматически. */
+export interface IncidentCreate {
+  storeId: string;
+  equipmentId?: string | null;
+  /** Категория до 64 символов (maxLength в openapi). */
+  category: string;
+  priority: Priority;
+  description: string;
+}
+
+// ======================== Справочники для селектов (W2-1) ========================
+
+/** Статус записи справочника (inline-enum openapi в NetworkView/StoreView/ContractorView). */
+export type DirectoryStatus = 'ACTIVE' | 'ARCHIVED';
+
+/** Торговая сеть (openapi: NetworkView). */
+export interface NetworkView {
+  id: string;
+  code: string;
+  name: string;
+  status: DirectoryStatus;
+  createdAt: string;
+}
+
+/** Магазин (openapi: StoreView). */
+export interface StoreView {
+  id: string;
+  networkId: string;
+  serviceZoneId?: string | null;
+  code: string;
+  name: string;
+  address?: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
+  timezone: string;
+  status: DirectoryStatus;
+}
+
+/** Подрядчик (openapi: ContractorView). */
+export interface ContractorView {
+  id: string;
+  name: string;
+  inn?: string | null;
+  phone?: string | null;
+  email?: string | null;
+  contactPerson?: string | null;
+  status: DirectoryStatus;
+}
+
+/** Пользователь (openapi: UserView); из справочников нужны техники. */
+export interface UserView {
+  id: string;
+  username: string;
+  fullName: string;
+  email?: string | null;
+  phone?: string | null;
+  roles: RoleName[];
+  networkId?: string | null;
+  storeId?: string | null;
+  contractorId?: string | null;
+  isActive: boolean;
+}
+
+// ================================ Пагинация =====================================
+
+/** Конверт страницы списка (openapi: PageEnvelope + content из PageResponse_<T>).
+ *  OpenAPI собирает ответ allOf-ом из PageEnvelope и content: T[] — здесь склеены
+ *  в один generic. totalElements — int64, в TS число. */
+export interface PageEnvelope<T> {
+  content: T[];
+  page: number;
+  size: number;
+  totalElements: number;
+  totalPages: number;
+}

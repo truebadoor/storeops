@@ -1,0 +1,1 @@
+{"detail":"Закрытие недоступно: наряд в статусе NEW (ожидается ACCEPTED)","instance":"/api/work-orders/a0000000-0000-0000-0000-000000000001/close","status":409,"title":"Conflict"}

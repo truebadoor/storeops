@@ -1,0 +1,317 @@
+// Юнит-тесты API-модуля нарядов (issue W2-1): сборка query (пустые фильтры не
+// отправляются), разбор PageEnvelope по живой фикстуре, ветки ошибок 404/409
+// по problem+json-фикстурам. Сеть не используется — адаптер axios подменяется.
+import { afterEach, describe, expect, it } from 'vitest';
+import type { AxiosResponse } from 'axios';
+import { AxiosError } from 'axios';
+import { http } from './http';
+import { ApiError } from './problem';
+import { clearToken } from './token';
+import {
+  assignWorkOrder,
+  cancelWorkOrder,
+  closeWorkOrder,
+  createIncident,
+  getWorkOrder,
+  listWorkOrders,
+  reassignWorkOrder,
+} from './workOrders';
+import type { PageEnvelope, WorkOrderView } from './types';
+import list200 from './fixtures/work-orders-200.json';
+import order404 from './fixtures/work-order-404.json';
+import close409 from './fixtures/work-order-409-invalid-transition.json';
+
+interface CapturedRequest {
+  method?: string;
+  url?: string;
+  params: unknown;
+  data: unknown;
+}
+
+function adapterCapturing(response: Partial<AxiosResponse>): CapturedRequest[] {
+  const seen: CapturedRequest[] = [];
+  http.defaults.adapter = (config) => {
+    seen.push({ method: config.method, url: config.url, params: config.params, data: config.data });
+    const res = { status: 200, statusText: '', headers: {}, ...response, config } as AxiosResponse;
+    if (config.validateStatus && !config.validateStatus(res.status)) {
+      return Promise.reject(
+        new AxiosError(
+          `Request failed with status code ${res.status}`,
+          AxiosError.ERR_BAD_REQUEST,
+          config,
+          undefined,
+          res,
+        ),
+      );
+    }
+    return Promise.resolve(res);
+  };
+  return seen;
+}
+
+async function rejectionOf(promise: Promise<unknown>): Promise<unknown> {
+  try {
+    await promise;
+  } catch (e) {
+    return e;
+  }
+  throw new Error('ожидалось отклонение, а промис разрешился');
+}
+
+// К адаптеру transformRequest уже применён: тело POST — JSON-строка.
+function bodyOf(request: CapturedRequest): unknown {
+  return JSON.parse(request.data as string);
+}
+
+afterEach(() => {
+  http.defaults.adapter = undefined;
+  clearToken();
+});
+
+describe('listWorkOrders: сборка query', () => {
+  it('без параметров — GET /api/work-orders с пустым query', async () => {
+    const seen = adapterCapturing({ data: list200 });
+
+    const page = await listWorkOrders();
+
+    expect(seen[0].method).toBe('get');
+    expect(seen[0].url).toBe('/api/work-orders');
+    expect(seen[0].params).toEqual({});
+    expect(page.totalElements).toBe(list200.totalElements);
+  });
+
+  it('все заполненные фильтры и страница уходят в query', async () => {
+    const seen = adapterCapturing({ data: list200 });
+
+    await listWorkOrders({
+      status: 'NEW',
+      origin: 'INCIDENT',
+      networkId: 'n-1',
+      storeId: 's-1',
+      equipmentId: 'e-1',
+      contractorId: 'c-1',
+      technicianId: 't-1',
+      priority: 'HIGH',
+      overdueOnly: true,
+      q: 'ВО-2026',
+      page: 2,
+      size: 50,
+    });
+
+    expect(seen[0].params).toEqual({
+      status: 'NEW',
+      origin: 'INCIDENT',
+      networkId: 'n-1',
+      storeId: 's-1',
+      equipmentId: 'e-1',
+      contractorId: 'c-1',
+      technicianId: 't-1',
+      priority: 'HIGH',
+      overdueOnly: true,
+      q: 'ВО-2026',
+      page: 2,
+      size: 50,
+    });
+  });
+
+  it('пустые фильтры среди заполненных не отправляются', async () => {
+    const seen = adapterCapturing({ data: list200 });
+
+    await listWorkOrders({
+      status: 'ASSIGNED',
+      networkId: undefined,
+      storeId: null as unknown as undefined,
+      q: '  ',
+      priority: 'MEDIUM',
+    });
+
+    expect(seen[0].params).toEqual({ status: 'ASSIGNED', priority: 'MEDIUM' });
+  });
+});
+
+describe('listWorkOrders: разбор PageEnvelope по живой фикстуре', () => {
+  it('конверт страницы разобран 1:1 (page/size/totalElements/totalPages/content)', async () => {
+    adapterCapturing({ data: list200 });
+
+    const page = await listWorkOrders({ size: 2 });
+
+    const envelope = page as PageEnvelope<WorkOrderView>;
+    expect(envelope.page).toBe(4);
+    expect(envelope.size).toBe(2);
+    expect(envelope.totalElements).toBe(13);
+    expect(envelope.totalPages).toBe(7);
+    expect(envelope.content).toHaveLength(2);
+    // Элементы списка — WorkOrderView без агрегатов (опциональные поля контракта).
+    expect(envelope.content[0].number).toBe('WO-2026-000002');
+    expect(envelope.content[0].status).toBe('ASSIGNED');
+    expect(envelope.content[0].origin).toBe('PM');
+    expect(envelope.content[0].storeName).toBe('Альфа Ритейл — Тверская');
+    expect(envelope.content[0].technicianName).toBe('Алексей Морозов');
+    expect(envelope.content[0].statusHistory).toBeUndefined();
+    expect(envelope.content[0].slaTimers).toBeUndefined();
+  });
+
+  it('breach-метки элементов списка разобраны (зелёная/красная метка W2-2)', async () => {
+    adapterCapturing({ data: list200 });
+
+    const page = await listWorkOrders({ page: 4, size: 2 });
+
+    expect(page.content[0].reactionBreached).toBe(true);
+    expect(page.content[0].resolutionBreached).toBe(true);
+  });
+});
+
+describe('getWorkOrder', () => {
+  it('GET /api/work-orders/{id}, наряд возвращается', async () => {
+    const view: WorkOrderView = {
+      id: 'wo-1',
+      number: 'WO-2026-000001',
+      networkId: 'n-1',
+      storeId: 's-1',
+      origin: 'INCIDENT',
+      title: 'Инцидент: REFRIGERATION',
+      priority: 'HIGH',
+      status: 'NEW',
+      createdAt: '2026-11-14T09:00:00Z',
+    };
+    const seen = adapterCapturing({ data: view });
+
+    const order = await getWorkOrder('wo-1');
+
+    expect(seen[0].url).toBe('/api/work-orders/wo-1');
+    expect(order).toEqual(view);
+  });
+
+  it('404 по фикстуре живого бэка — ApiError с problem+json полями', async () => {
+    adapterCapturing({
+      data: order404,
+      status: 404,
+      headers: { 'content-type': 'application/problem+json' },
+    });
+
+    const err = (await rejectionOf(getWorkOrder('00000000-0000-0000-0000-00000000dead'))) as ApiError;
+
+    expect(err).toBeInstanceOf(ApiError);
+    expect(err.kind).toBe('problem');
+    expect(err.status).toBe(404);
+    expect(err.detail).toBe('Наряд 00000000-0000-0000-0000-00000000dead не найден');
+    expect(err.message).toBe('Наряд 00000000-0000-0000-0000-00000000dead не найден');
+  });
+});
+
+describe('действия диспетчера: пути и тела запросов', () => {
+  it('assignWorkOrder — POST …/assign с телом контракта', async () => {
+    const view = { status: 'ASSIGNED' } as WorkOrderView;
+    const seen = adapterCapturing({ data: view });
+    const request = {
+      contractorId: 'c-1',
+      technicianId: 't-1',
+      plannedWindowFrom: '2026-11-15T10:00:00Z',
+      plannedWindowTo: '2026-11-15T12:00:00Z',
+      comment: 'окно согласовано с магазином',
+    };
+
+    const order = await assignWorkOrder('wo-9', request);
+
+    expect(seen[0].method).toBe('post');
+    expect(seen[0].url).toBe('/api/work-orders/wo-9/assign');
+    expect(bodyOf(seen[0])).toEqual(request);
+    expect(order).toEqual(view);
+  });
+
+  it('reassignWorkOrder — POST …/reassign', async () => {
+    const seen = adapterCapturing({ data: { status: 'ASSIGNED' } as WorkOrderView });
+
+    await reassignWorkOrder('wo-9', { contractorId: 'c-2', technicianId: 't-2' });
+
+    expect(seen[0].url).toBe('/api/work-orders/wo-9/reassign');
+    expect(bodyOf(seen[0])).toEqual({ contractorId: 'c-2', technicianId: 't-2' });
+  });
+
+  it('cancelWorkOrder — POST …/cancel, reason обязателен', async () => {
+    const seen = adapterCapturing({ data: { status: 'CANCELLED' } as WorkOrderView });
+
+    await cancelWorkOrder('wo-9', { reason: 'дубль заявки' });
+
+    expect(seen[0].url).toBe('/api/work-orders/wo-9/cancel');
+    expect(bodyOf(seen[0])).toEqual({ reason: 'дубль заявки' });
+  });
+
+  it('closeWorkOrder без аргументов — POST …/close с пустым телом', async () => {
+    const seen = adapterCapturing({ data: { status: 'CLOSED' } as WorkOrderView });
+
+    await closeWorkOrder('wo-9');
+
+    expect(seen[0].url).toBe('/api/work-orders/wo-9/close');
+    expect(JSON.parse(seen[0].data as string)).toEqual({});
+  });
+
+  it('409 невалидного перехода по фикстуре живого бэка — ApiError с detail бэка', async () => {
+    adapterCapturing({
+      data: close409,
+      status: 409,
+      headers: { 'content-type': 'application/problem+json' },
+    });
+
+    const err = (await rejectionOf(closeWorkOrder('wo-1'))) as ApiError;
+
+    expect(err).toBeInstanceOf(ApiError);
+    expect(err.kind).toBe('problem');
+    expect(err.status).toBe(409);
+    expect(err.detail).toBe('Закрытие недоступно: наряд в статусе NEW (ожидается ACCEPTED)');
+  });
+});
+
+describe('createIncident', () => {
+  it('POST /api/incidents, 201 → IncidentView c workOrderId авто-наряда', async () => {
+    const incident = {
+      id: 'i-1',
+      networkId: 'n-1',
+      storeId: 's-1',
+      source: 'MANUAL',
+      category: 'Холодильное оборудование',
+      priority: 'HIGH',
+      description: 'витрина не держит температуру',
+      status: 'REGISTERED',
+      workOrderId: 'wo-auto',
+      registeredAt: '2026-11-14T10:00:00Z',
+    };
+    const seen = adapterCapturing({ data: incident, status: 201 });
+    const request = {
+      storeId: 's-1',
+      equipmentId: 'e-1',
+      category: 'Холодильное оборудование',
+      priority: 'HIGH' as const,
+      description: 'витрина не держит температуру',
+    };
+
+    const created = await createIncident(request);
+
+    expect(seen[0].method).toBe('post');
+    expect(seen[0].url).toBe('/api/incidents');
+    expect(bodyOf(seen[0])).toEqual(request);
+    expect(created.workOrderId).toBe('wo-auto');
+    expect(created.source).toBe('MANUAL');
+  });
+
+  it('400 валидации (problem+json) — ApiError с errors', async () => {
+    adapterCapturing({
+      data: {
+        title: 'Bad Request',
+        status: 400,
+        detail: 'Запрос содержит некорректные данные',
+        errors: ['storeId: не должен быть пустым'],
+      },
+      status: 400,
+      headers: { 'content-type': 'application/problem+json' },
+    });
+
+    const err = (await rejectionOf(
+      createIncident({ storeId: '', category: '', priority: 'LOW', description: '' }),
+    )) as ApiError;
+
+    expect(err.kind).toBe('problem');
+    expect(err.status).toBe(400);
+    expect(err.errors).toEqual(['storeId: не должен быть пустым']);
+  });
+});

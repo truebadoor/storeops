@@ -4,4 +4,55 @@ export { http } from './http';
 export { ApiError, isApiError, toApiError, type ApiErrorKind } from './problem';
 export { clearToken, getToken, setToken, subscribeUnauthorized } from './token';
 export { fetchMe, login, type LoginResponse } from './auth';
+export {
+  listWorkOrders,
+  getWorkOrder,
+  assignWorkOrder,
+  reassignWorkOrder,
+  cancelWorkOrder,
+  closeWorkOrder,
+  createIncident,
+  type WorkOrderListParams,
+  type AssignWorkOrderRequest,
+  type ReassignWorkOrderRequest,
+  type CancelWorkOrderRequest,
+  type CloseWorkOrderRequest,
+} from './workOrders';
+export {
+  DIRECTORY_PAGE_SIZE,
+  listNetworks,
+  listStores,
+  listContractors,
+  listTechnicians,
+} from './directories';
 export type { RoleName, CurrentUserView } from './types';
+export type {
+  Priority,
+  WorkOrderStatus,
+  WorkOrderOrigin,
+  WorkOrderView,
+  StatusHistoryEntry,
+  SlaTimerView,
+  SlaTimerKind,
+  SlaTimerStatus,
+  VisitView,
+  VisitStatus,
+  VisitChecklistItem,
+  AttachmentView,
+  AttachmentKind,
+  PartConsumptionView,
+  AcceptanceView,
+  AcceptanceDecision,
+  ActView,
+  ActStatus,
+  IncidentView,
+  IncidentCreate,
+  IncidentSource,
+  IncidentStatus,
+  NetworkView,
+  StoreView,
+  ContractorView,
+  UserView,
+  DirectoryStatus,
+  PageEnvelope,
+} from './types';
