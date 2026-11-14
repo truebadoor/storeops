@@ -50,7 +50,7 @@
 - `POST /api/incidents` (`IncidentCreate`: `storeId`, `category` ≤64, `priority`, `description`, `equipmentId?`) → 201 c `workOrderId` авто-наряда (origin=INCIDENT, NEW, SLA-дедлайны по политике приоритета).
 - Справочники для селектов (только чтение): `GET /api/networks`, `GET /api/stores`, `GET /api/contractors`, `GET /api/users?role=TECHNICIAN&contractorId=<id>` (техники каскадом по подрядчику), `GET /api/equipment?storeId=<id>` (каскадом по магазину).
 - Кабинет «Диспетчерская» (`/dispatcher`) — роли DISPATCHER, OPERATIONS_HEAD, NETWORK_MANAGER (конфиг `web/src/app/menu.ts` из W1-4, не меняется).
-- Демо-сид `V200__demo_seed.sql`: 5 нарядов `a0000000-…-0001..0005` (NEW/ASSIGNED/SUBMITTED/ACCEPTED/CLOSED по трём сетям, есть SLA-breach; пагинацию проверять при `size=2`); **вложений в сиде нет** — фото для приёмки W2-3 подкладывается curl-ом на сид-визит.
+- Демо-сид `V200__demo_seed.sql`: 5 нарядов `a0000000-…-0001..0005` (NEW/ASSIGNED/SUBMITTED/ACCEPTED/CLOSED по трём сетям; breach-флаги в сиде false — SLA-breach появляется после протухания таймеров WO-2 (~50 мин на свежом томе, ставит flow-поллер; ожидания overdueOnly — в рансбуке §4, issue #54); пагинацию проверять при `size=2`); **вложений в сиде нет** — фото для приёмки W2-3 подкладывается curl-ом на сид-визит.
 
 ## 4. Схема шагов
 
