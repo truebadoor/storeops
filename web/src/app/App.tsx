@@ -7,6 +7,7 @@ import { AppLayout } from './AppLayout';
 import { defaultCabinet, CABINETS } from './menu';
 import { useAuth } from './authContext';
 import { LoginPage } from '../pages/LoginPage';
+import { WorkOrdersPage } from '../pages/WorkOrdersPage';
 import { CabinetStubPage } from '../pages/CabinetStubPage';
 
 // '/' → дефолтный кабинет (первый по приоритету конфига). Если кабинетов нет —
@@ -35,7 +36,13 @@ export function App() {
           >
             <Route index element={<DefaultCabinetRedirect />} />
             {CABINETS.map((cabinet) => (
-              <Route key={cabinet.path} path={cabinet.path} element={<CabinetStubPage />} />
+              <Route
+                key={cabinet.path}
+                path={cabinet.path}
+                // W2-2: «Диспетчерская» — реальный экран списка нарядов; остальные
+                // кабинеты остаются заглушками до своих итераций (W3–W8).
+                element={cabinet.path === '/dispatcher' ? <WorkOrdersPage /> : <CabinetStubPage />}
+              />
             ))}
             <Route path="*" element={<Navigate to="/" replace />} />
           </Route>
