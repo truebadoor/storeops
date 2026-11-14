@@ -646,13 +646,32 @@ At minimum, run the checks applicable to the project:
 
 The exact commands are defined by the project tooling and CI configuration.
 
-### 6.1. Implementation Plan Checklist
+### 6.1. Clean Local Stack for Live Verification
+
+Live-stack verification of a task (acceptance-checklist runs against the running stack) MUST start from a clean database and initialization:
+
+```bash
+docker compose -f deploy/docker-compose.yml down -v
+docker compose -f deploy/docker-compose.yml up -d --build
+./scripts/smoke.sh --quick
+```
+
+`down -v` removes the data volume; `up -d --build` recreates the stack and Flyway re-applies migrations and the demo seed (`V200`); `--quick` confirms the stack is alive and a seed user can log in.
+
+Rationale and rules:
+
+- Mutations produced by one task's verification (work-order actions, incident creation, smoke full runs) MUST NOT leak into the next task's checks: seed state at task start is identical for every task.
+- Task-boundary rule: each new task recreates the stack with a clean volume before its first live check.
+- Exception: fixes and follow-ups of the SAME issue within one session may reuse the running stack, provided the remaining checks do not depend on mutated data. When in doubt — recreate.
+- A clean volume is also required before a final end-to-end demo run, even within a task (mutations are irreversible; e.g. an `ACCEPTED` seed order can be closed only once per volume lifetime).
+
+### 6.2. Implementation Plan Checklist
 
 When an issue belongs to an implementation plan, its checklist items are part of the acceptance criteria.
 
 A task MUST NOT be considered complete while any required checklist item remains unfinished.
 
-### 6.2. Definition of Done
+### 6.3. Definition of Done
 
 An issue is complete only when:
 
