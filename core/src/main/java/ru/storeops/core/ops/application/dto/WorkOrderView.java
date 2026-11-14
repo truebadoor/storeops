@@ -41,14 +41,20 @@ public record WorkOrderView(
         Instant closedAt,
         List<Map<String, Object>> checklistTemplate,
         List<StatusHistoryEntry> statusHistory,
-        ActSnapshot act) {
+        ActSnapshot act,
+        List<SlaTimerSnapshot> slaTimers,
+        List<VisitSnapshot> visits,
+        List<PartConsumptionSnapshot> parts,
+        List<AcceptanceSnapshot> acceptances,
+        List<AttachmentSnapshot> attachments) {
 
-    /** Краткое представление для списков (без истории и акта). */
+    /** Краткое представление для списков (без истории, акта и агрегатов). */
     public WorkOrderView withoutHistory() {
         return new WorkOrderView(id, number, networkId, storeId, storeName, equipmentId, origin, incidentId,
                 pmPlanId, title, description, priority, slaPolicyId, status, contractorId, contractorName,
                 technicianId, technicianName, plannedWindowFrom, plannedWindowTo, reactionDeadline,
                 arrivalDeadline, resolutionDeadline, reactionBreached, arrivalBreached, resolutionBreached,
-                cancelReason, createdBy, createdAt, acceptedAt, closedAt, checklistTemplate, null, null);
+                cancelReason, createdBy, createdAt, acceptedAt, closedAt, checklistTemplate,
+                null, null, null, null, null, null, null);
     }
 }
