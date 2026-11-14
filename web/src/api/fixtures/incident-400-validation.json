@@ -1,0 +1,1 @@
+{"detail":"Некорректное тело запроса","instance":"/api/incidents","status":400,"title":"Bad Request","errors":["description: must not be blank","category: must not be blank","priority: must not be blank","storeId: must not be null"]}

@@ -54,3 +54,12 @@ export async function getEquipment(id: string): Promise<EquipmentView> {
   const { data } = await http.get<EquipmentView>(`/api/equipment/${id}`);
   return data;
 }
+
+/** Оборудование магазина (GET /api/equipment?storeId=<id>) — каскад для формы инцидента
+ *  (W2-5): у магазина своё оборудование. */
+export async function listEquipment(storeId?: string): Promise<PageEnvelope<EquipmentView>> {
+  const { data } = await http.get<PageEnvelope<EquipmentView>>('/api/equipment', {
+    params: omitEmptyQuery({ storeId, page: 0, size: DIRECTORY_PAGE_SIZE }),
+  });
+  return data;
+}

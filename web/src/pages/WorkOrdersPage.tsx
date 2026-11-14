@@ -20,7 +20,7 @@ import {
 } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import { useEffect, useMemo, useState } from 'react';
-import { Link, useSearchParams } from 'react-router';
+import { Link, useNavigate, useSearchParams } from 'react-router';
 import {
   listContractors,
   listNetworks,
@@ -48,6 +48,7 @@ import {
   STATUS_BADGES,
   showProblem,
 } from '../components';
+import { IncidentCreateModal } from './IncidentCreateModal';
 
 const DEFAULT_PAGE_SIZE = 20;
 const PAGE_SIZE_OPTIONS = [20, 50];
@@ -235,6 +236,7 @@ const columns: ColumnsType<WorkOrderView> = [
 
 export function WorkOrdersPage() {
   const [params, setParams] = useSearchParams();
+  const navigate = useNavigate();
   // URL — единственный источник состояния экрана: изменение параметров = новый запрос.
   const viewState = useMemo(() => parseListViewState(params), [params]);
 
@@ -242,6 +244,8 @@ export function WorkOrdersPage() {
   const [loading, setLoading] = useState(true);
   const [loadFailed, setLoadFailed] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
+  // W2-5: модал регистрации инцидента; 201 → переход на карточку авто-наряда.
+  const [incidentOpen, setIncidentOpen] = useState(false);
 
   // Справочники для селектов — одна страница на весь пилот (решение W2-1), грузятся один раз.
   const [networks, setNetworks] = useState<NetworkView[]>([]);
@@ -338,6 +342,10 @@ export function WorkOrdersPage() {
       </Typography.Title>
 
       <Flex gap={12} wrap="wrap" align="center">
+        {/* W2-5: триггер конвейера — регистрация инцидента с авто-нарядом. */}
+        <Button type="primary" onClick={() => setIncidentOpen(true)}>
+          + Инцидент
+        </Button>
         {/* virtual={false}: объёмы справочников пилота малы, виртуализация не нужна;
             в виртуальном режиме реальные опции не получают role=option (их несёт
             скрытый a11y-дубль), что ломает доступность и тесты/DOM-верификацию. */}
@@ -443,6 +451,16 @@ export function WorkOrdersPage() {
               applyState({ filters: viewState.filters, page: page1 - 1, size: pageSize }),
           }}
           locale={{ emptyText: <Empty description="Наряды не найдены" /> }}
+        />
+      )}
+
+      {incidentOpen && (
+        <IncidentCreateModal
+          onClose={() => setIncidentOpen(false)}
+          onCreated={(workOrderId) => {
+            setIncidentOpen(false);
+            navigate(`/work-orders/${workOrderId}`);
+          }}
         />
       )}
     </Flex>
