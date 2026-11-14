@@ -477,11 +477,12 @@ export function WorkOrderDetailsPage() {
         <OriginTag origin={order.origin} />
       </Space>
 
-      {/* W2-4: панель действий диспетчера — гейтинг по статусу; обновлённый
-          агрегат возвращается ответом действия и кладётся в карточку. */}
+      {/* W2-4: панель действий диспетчера — гейтинг по статусу. Ответ действия не
+          содержит агрегатов (их отдаёт только GET /{id}) — после успеха перечитываем
+          карточку целиком (живая верификация: assign вернул view без истории/SLA). */}
       <WorkOrderActionsPanel
         order={order}
-        onUpdated={(updated) => setOrder(updated)}
+        onUpdated={() => setReloadKey((key) => key + 1)}
       />
 
       <Card size="small" title="Карточка наряда">
