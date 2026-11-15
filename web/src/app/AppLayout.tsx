@@ -1,5 +1,5 @@
 import { Button, Flex, Layout, Menu, Result, Tag, Typography, theme } from 'antd';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router';
 import { cabinetsForRoles } from './menu';
 import { useAuth } from './authContext';
@@ -14,6 +14,7 @@ export function AppLayout() {
   const location = useLocation();
   const { token } = theme.useToken();
   const cabinets = useMemo(() => cabinetsForRoles(user?.roles ?? []), [user?.roles]);
+  const [collapsed, setCollapsed] = useState(false);
 
   // Пустое состояние: ни одна роль пользователя не даёт кабинета (issue W1-4 п.4).
   if (cabinets.length === 0) {
@@ -35,18 +36,26 @@ export function AppLayout() {
 
   return (
     <Layout style={{ minHeight: '100vh' }}>
-      <Sider collapsible>
-        <Typography.Title
-          level={5}
-          style={{ color: '#fff', margin: 16, textAlign: 'center', whiteSpace: 'nowrap' }}
-        >
-          storeops
-        </Typography.Title>
+      {/* #100: controlled collapsed — заголовок «storeops» скрывается в свёрнутом виде
+          (nowrap не влезает в 80px), пункты меню показывают иконки, а не первые буквы. */}
+      <Sider collapsible collapsed={collapsed} onCollapse={setCollapsed}>
+        {!collapsed && (
+          <Typography.Title
+            level={5}
+            style={{ color: '#fff', margin: 16, textAlign: 'center', whiteSpace: 'nowrap' }}
+          >
+            storeops
+          </Typography.Title>
+        )}
         <Menu
           theme="dark"
           mode="inline"
           selectedKeys={[location.pathname]}
-          items={cabinets.map((cabinet) => ({ key: cabinet.path, label: cabinet.label }))}
+          items={cabinets.map((cabinet) => ({
+            key: cabinet.path,
+            icon: cabinet.icon,
+            label: cabinet.label,
+          }))}
           onClick={({ key }) => navigate(String(key))}
         />
       </Sider>
