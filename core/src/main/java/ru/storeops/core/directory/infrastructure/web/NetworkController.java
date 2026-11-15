@@ -33,10 +33,11 @@ public class NetworkController {
     @GetMapping
     PageResponse<NetworkView> list(
             @RequestParam(required = false) EntityStatus status,
+            @RequestParam(required = false) String q,
             @RequestParam(required = false) Integer page,
             @RequestParam(required = false) Integer size,
             @RequestParam(required = false) List<String> sort) {
-        return service.list(status, WebPageRequests.parse(page, size, sort));
+        return service.list(status, q, WebPageRequests.parse(page, size, sort));
     }
 
     @PostMapping

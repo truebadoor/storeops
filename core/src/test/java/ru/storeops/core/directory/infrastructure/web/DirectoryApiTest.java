@@ -86,8 +86,12 @@ class DirectoryApiTest extends AbstractIntegrationTest {
     }
 
     private UUID createNetwork(String token, String code) throws Exception {
+        return createNetwork(token, code, "Сеть " + code);
+    }
+
+    private UUID createNetwork(String token, String code, String name) throws Exception {
         String response = postJson("/api/networks", token,
-                "{\"code\":\"%s\",\"name\":\"Сеть %s\"}".formatted(code, code));
+                "{\"code\":\"%s\",\"name\":\"%s\"}".formatted(code, name));
         return UUID.fromString(objectMapper.readTree(response).get("id").asString());
     }
 
@@ -215,6 +219,48 @@ class DirectoryApiTest extends AbstractIntegrationTest {
                 .andReturn();
         assertThat(objectMapper.readTree(result.getResponse().getContentAsString()).get("totalElements").asLong())
                 .isZero();
+    }
+
+    @Test
+    void listNetworks_qFiltersByCodeAndNameCaseInsensitively() throws Exception {
+        String admin = adminToken();
+        String codeMarker = uniq("qnet");
+        String nameMarker = uniq("qname");
+        UUID byCode = createNetwork(admin, codeMarker);
+        UUID byName = createNetwork(admin, uniq("net"), "Сеть " + nameMarker);
+
+        // q по коду, без учёта регистра
+        MvcResult result = mockMvc.perform(get("/api/networks")
+                        .header("Authorization", "Bearer " + admin)
+                        .param("q", codeMarker.toUpperCase())
+                        .param("size", "200"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content.length()").value(1))
+                .andReturn();
+        assertThat(firstId(result)).isEqualTo(byCode);
+
+        // q по части имени
+        result = mockMvc.perform(get("/api/networks")
+                        .header("Authorization", "Bearer " + admin)
+                        .param("q", nameMarker)
+                        .param("size", "200"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content.length()").value(1))
+                .andReturn();
+        assertThat(firstId(result)).isEqualTo(byName);
+
+        // q без совпадений → пустая страница
+        mockMvc.perform(get("/api/networks")
+                        .header("Authorization", "Bearer " + admin)
+                        .param("q", "нет-такой-сети-XYZ"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(0));
+    }
+
+    private UUID firstId(MvcResult result) throws Exception {
+        var content = objectMapper.readTree(result.getResponse().getContentAsString()).get("content");
+        assertThat(content.size()).isEqualTo(1);
+        return UUID.fromString(content.get(0).get("id").asString());
     }
 
     @Test

@@ -7,6 +7,7 @@ import ru.storeops.core.directory.application.dto.NetworkUpsert;
 import ru.storeops.core.directory.application.dto.NetworkView;
 import ru.storeops.core.directory.domain.EntityStatus;
 import ru.storeops.core.directory.domain.Network;
+import ru.storeops.core.directory.domain.NetworkCriteria;
 import ru.storeops.core.directory.domain.NetworkRepository;
 import ru.storeops.core.directory.domain.PageSlice;
 import ru.storeops.core.directory.domain.StoreRepository;
@@ -70,13 +71,14 @@ public class NetworkService {
     }
 
     @Transactional(readOnly = true)
-    public PageResponse<NetworkView> list(EntityStatus status, PageRequest pageRequest) {
+    public PageResponse<NetworkView> list(EntityStatus status, String q, PageRequest pageRequest) {
         CurrentUser user = currentUser.require();
         // Скоупинг по роли (#86): claim network_id != null — пользователь привязан к сети
         // (сегодня это NETWORK_MANAGER) и видит только её; прочие роли — все сети.
         UUID scopedNetworkId = user.networkId();
-        return PageResponses.from(networks.search(status, scopedNetworkId, pageRequest), pageRequest,
-                NetworkService::toView);
+        return PageResponses.from(
+                networks.search(new NetworkCriteria(status, scopedNetworkId, q), pageRequest),
+                pageRequest, NetworkService::toView);
     }
 
     /** Архивация сети. Повторная архивация идемпотентна (200). */

@@ -1,6 +1,5 @@
 package ru.storeops.core.directory.infrastructure.persistence;
 
-import jakarta.persistence.criteria.Predicate;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -9,10 +8,12 @@ import java.util.UUID;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 import ru.storeops.core.directory.domain.EntityStatus;
 import ru.storeops.core.directory.domain.Network;
+import ru.storeops.core.directory.domain.NetworkCriteria;
 import ru.storeops.core.directory.domain.NetworkRepository;
 import ru.storeops.core.directory.domain.PageSlice;
 import ru.storeops.core.shared.application.PageRequest;
@@ -63,22 +64,28 @@ public class NetworkRepositoryAdapter implements NetworkRepository {
     }
 
     @Override
-    public PageSlice<Network> search(EntityStatus status, UUID scopedNetworkId, PageRequest pageRequest) {
+    public PageSlice<Network> search(NetworkCriteria criteria, PageRequest pageRequest) {
         Pageable pageable = Pageables.of(pageRequest);
-        Page<NetworkEntity> page = jpa.findAll((root, query, cb) -> {
-            List<Predicate> predicates = new ArrayList<>();
-            if (status != null) {
-                predicates.add(cb.equal(root.get("status"), status.name()));
-            }
-            if (scopedNetworkId != null) {
-                predicates.add(cb.equal(root.get("id"), scopedNetworkId));
-            }
-            return predicates.isEmpty()
-                    ? cb.conjunction()
-                    : cb.and(predicates.toArray(new Predicate[0]));
-        }, pageable);
+        Page<NetworkEntity> page = jpa.findAll(spec(criteria), pageable);
         return new PageSlice<>(page.getContent().stream().map(NetworkRepositoryAdapter::toDomain).toList(),
                 page.getTotalElements());
+    }
+
+    static Specification<NetworkEntity> spec(NetworkCriteria criteria) {
+        List<Specification<NetworkEntity>> parts = new ArrayList<>();
+        if (criteria.status() != null) {
+            parts.add((root, query, cb) -> cb.equal(root.get("status"), criteria.status().name()));
+        }
+        if (criteria.scopedNetworkId() != null) {
+            parts.add((root, query, cb) -> cb.equal(root.get("id"), criteria.scopedNetworkId()));
+        }
+        if (criteria.q() != null && !criteria.q().isBlank()) {
+            String like = "%" + criteria.q().toLowerCase() + "%";
+            parts.add((root, query, cb) -> cb.or(
+                    cb.like(cb.lower(root.get("code")), like),
+                    cb.like(cb.lower(root.get("name")), like)));
+        }
+        return Specification.allOf(parts);
     }
 
     static Network toDomain(NetworkEntity entity) {
