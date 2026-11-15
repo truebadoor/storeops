@@ -238,15 +238,19 @@ class ContractingApiTest extends AbstractIntegrationTest {
     @Test
     void archiveContractor_withActiveContractsConflicts_thenAfterTerminateSucceeds() throws Exception {
         String admin = adminToken();
-        UUID contractor = createContractor(admin, uniq("ООО"), null);
+        String name = uniq("ООО");
+        UUID contractor = createContractor(admin, name, null);
         UUID network = createNetwork();
         UUID zone = createZone(uniq("Зона"));
         createContract(contractor, network, uniq("Д-"), "[\"%s\"]".formatted(zone));
 
-        // есть договор → 409
-        mockMvc.perform(post("/api/contractors/{id}/archive", contractor)
+        // есть договор → 409; detail — имя подрядчика + согласованный счётчик (issue #134)
+        MvcResult conflict = mockMvc.perform(post("/api/contractors/{id}/archive", contractor)
                         .header("Authorization", "Bearer " + admin))
-                .andExpect(status().isConflict());
+                .andExpect(status().isConflict())
+                .andReturn();
+        assertThat(objectMapper.readTree(conflict.getResponse().getContentAsString()).get("detail").asString())
+                .isEqualTo("%s: 1 незавершённый договор — архивация невозможна".formatted(name));
 
         // расторгаем все договоры подрядчика — архивация проходит
         mockMvc.perform(post("/api/contracts/{id}/terminate", findSingleContractId(contractor))
