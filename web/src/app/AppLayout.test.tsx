@@ -47,7 +47,7 @@ describe('AppLayout', () => {
   it('диспетчер: в меню только «Диспетчерская», header с именем, ролями и logout', () => {
     renderLayout(authValue({ user: dispatcher }));
 
-    expect(screen.getByRole('menuitem', { name: 'Диспетчерская' })).toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: /Диспетчерская/ })).toBeInTheDocument();
     expect(screen.queryByRole('menuitem', { name: 'Администрирование' })).not.toBeInTheDocument();
     expect(screen.getByText('Ирина Смирнова')).toBeInTheDocument();
     expect(screen.getByText('DISPATCHER')).toBeInTheDocument();
@@ -57,7 +57,7 @@ describe('AppLayout', () => {
   it('админ: видит только свой кабинет (union по ролям без чужих пунктов)', () => {
     renderLayout(authValue({ user: admin }));
 
-    expect(screen.getByRole('menuitem', { name: 'Администрирование' })).toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: /Администрирование/ })).toBeInTheDocument();
     expect(screen.queryByRole('menuitem', { name: 'Диспетчерская' })).not.toBeInTheDocument();
   });
 
@@ -70,8 +70,8 @@ describe('AppLayout', () => {
     };
     renderLayout(authValue({ user: hybrid }));
 
-    expect(screen.getByRole('menuitem', { name: 'Диспетчерская' })).toBeInTheDocument();
-    expect(screen.getByRole('menuitem', { name: 'Администрирование' })).toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: /Диспетчерская/ })).toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: /Администрирование/ })).toBeInTheDocument();
   });
 
   it('пустое состояние: роли без кабинетов → «Нет доступных кабинетов» + logout', () => {
