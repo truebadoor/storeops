@@ -400,6 +400,10 @@ export interface PmPlanView {
   isActive: boolean;
   /** openapi: format date-time. */
   nextDueAt?: string | null;
+  /** Автор плана (openapi: nullable uuid); null — не задан. */
+  createdBy?: string | null;
+  /** openapi: format date-time. */
+  createdAt: string;
 }
 
 /** Создание/изменение сети (openapi: NetworkUpsert). */
