@@ -72,6 +72,18 @@ describe('ППР-планы: список и CRUD', () => {
     expect(plan.nextDueAt).toBe('2026-12-05T19:00:18.014729Z');
   });
 
+  // #132: createdBy/createdAt бэк отдаёт с сида, но в схеме PmPlanView их не было —
+  // контракт дополнен (вариант 1, решение владельца), тип PmPlanView обязан их нести.
+  it('createdBy/createdAt — поля контракта PmPlanView из живого ответа', async () => {
+    adapterCapturing({ data: pmPlans200 });
+
+    const page = await listPmPlansPage();
+
+    expect(page.content[0].createdBy).toBe('80000000-0000-0000-0000-000000000004');
+    expect(page.content[0].createdAt).toBe('2026-11-15T19:00:18.014729Z');
+    expect(page.content[1].createdBy).toBe('80000000-0000-0000-0000-000000000005');
+  });
+
   it('get/create/update/archive — пути и методы', async () => {
     const seen = adapterCapturing({ data: pmPlans200.content[0] });
     const request = {
