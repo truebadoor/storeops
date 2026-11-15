@@ -440,7 +440,7 @@ paths:
       - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
     get:
       tags: [directory]
-      summary: Оборудование по id (включая историю нарядов: см. /api/work-orders?equipmentId=)
+      summary: "Оборудование по id (включая историю нарядов: см. /api/work-orders?equipmentId=)"
       responses:
         '200':
           description: OK
@@ -779,7 +779,7 @@ paths:
   /api/incidents:
     get:
       tags: [incidents]
-      summary: Список инцидентов (скоуп: сеть/магазин/подрядчик по зонам)
+      summary: "Список инцидентов (скоуп: сеть/магазин/подрядчик по зонам)"
       parameters:
         - { name: networkId, in: query, schema: { type: string, format: uuid } }
         - { name: storeId, in: query, schema: { type: string, format: uuid } }
@@ -1211,7 +1211,7 @@ paths:
       - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
     get:
       tags: [visits]
-      summary: Скачать вложение (ACL: участники наряда; подрядчик — свой; фото/документы наряда)
+      summary: "Скачать вложение (ACL: участники наряда; подрядчик — свой; фото/документы наряда)"
       responses:
         '200':
           description: Бинарное содержимое
@@ -1351,7 +1351,7 @@ paths:
   /api/acts:
     get:
       tags: [acts]
-      summary: Список актов (скоуп: подрядчик — свои; сеть/руководство — по сети)
+      summary: "Список актов (скоуп: подрядчик — свои; сеть/руководство — по сети)"
       parameters:
         - { name: status, in: query, schema: { type: string, enum: [DRAFT, CONFIRMED, CANCELLED] } }
         - { name: contractorId, in: query, schema: { type: string, format: uuid } }
@@ -2055,7 +2055,7 @@ components:
         originalName: { type: string, nullable: true }
         uploadedBy: { type: string, format: uuid, nullable: true }
         uploadedAt: { type: string, format: date-time }
-        downloadUrl: { type: string, example: /api/attachments/{id} }
+        downloadUrl: { type: string, example: "/api/attachments/{id}" }
 
     NotificationView:
       type: object
