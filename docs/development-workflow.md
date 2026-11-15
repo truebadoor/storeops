@@ -10,6 +10,7 @@ The following principles are mandatory:
 
 - **Issue is the unit of work.** Every code change must be associated with an issue.
 - **Branch is the unit of isolation.** Every issue is implemented in its own branch.
+- **Worktree is the unit of workspace.** Every task runs in its own `git worktree` checkout (§3.4); the primary clone is never shared between concurrent tasks or agents.
 - **Pull Request (PR) is the unit of review.** All changes must be reviewed before entering `main`.
 - **Squash commit is the unit of delivery.** Each issue produces exactly one commit in `main`.
 - **main is the source of truth.** Direct changes and direct pushes to `main` are prohibited.
@@ -71,12 +72,11 @@ Every issue MUST have its own branch.
 
 All feature branches MUST be created from the latest `origin/main`.
 
-Before creating a branch:
+The branch MUST be created in the task's own `git worktree`, not by switching the primary clone (§3.4):
 
 ```bash
 git fetch origin
-git switch main
-git pull --ff-only origin main
+git worktree add -b <type>/<slug> ../storeops-<slug> origin/main
 ```
 
 Do not create a branch from another feature branch.
@@ -141,6 +141,23 @@ git push --force-with-lease
 ```
 
 Never force-push to `main`.
+
+### 3.4. Git Worktree Isolation
+
+All changes MUST be developed in a dedicated `git worktree` checkout, not in the primary clone. The primary checkout is shared state: any concurrent process (another agent session, the owner's terminal) may switch its branch or reset its tree mid-task, silently destroying uncommitted work or replacing files under a running change. A per-task worktree makes the branch, the working tree and the task's verification immune to that.
+
+Branch creation in a worktree is described in §3.1. Rules:
+
+- One worktree per task. A branch MUST be checked out in exactly one worktree.
+- Copy git-ignored local files the stack needs into the new worktree (e.g. `cp deploy/.env ../storeops-<slug>/deploy/.env`) — untracked files do not travel with the branch.
+- Commit, rebase (§3.3) and run verification inside the worktree; worktree-relative paths replace paths in the primary clone.
+- Parallel tasks are safe: each worktree has its own branch and tree. Combine with a per-task stand (§6.1) for full isolation (workspace + stack).
+- After the PR is merged and the work is delivered, remove the worktree and the local branch:
+
+```bash
+git worktree remove ../storeops-<slug>
+git branch -d <type>/<slug>
+```
 
 ## 4. Commit Convention
 
@@ -307,7 +324,7 @@ Rationale and rules:
 
 - Mutations produced by one task's verification (work-order actions, incident creation, smoke full runs) MUST NOT leak into the next task's checks: seed state at task start is identical for every task.
 - Task-boundary rule: each new task recreates the stack with a clean volume before its first live check. With `stand.sh up --fresh` this holds automatically (fresh project + fresh volume + fresh ports).
-- Isolation rule: stands of different tasks (and different parallel sessions/branches) do not conflict — each has its own compose project name and free ports. Two tasks may run side by side; each keeps its own stand.
+- Isolation rule: stands of different tasks (and different parallel sessions/branches) do not conflict — each has its own compose project name and free ports. Two tasks may run side by side; each keeps its own stand. Full task isolation = separate worktree (§3.4) + per-task stand: workspace and stack never collide.
 - Exception: fixes and follow-ups of the SAME issue within one session may reuse the running stack, provided the remaining checks do not depend on mutated data. When in doubt — recreate.
 - A clean volume is also required before a final end-to-end demo run, even within a task (mutations are irreversible; e.g. an `ACCEPTED` seed order can be closed only once per volume lifetime).
 
@@ -468,7 +485,7 @@ An agent MUST:
 
 1. Identify the relevant issue before modifying code.
 2. Inspect the repository instructions and existing implementation.
-3. Create or use a dedicated feature branch.
+3. Create or use a dedicated feature branch in its own `git worktree` (§3.4).
 4. Keep changes within the issue scope.
 5. Follow the commit convention.
 6. Run relevant tests and verification.
@@ -496,7 +513,7 @@ The mandatory development lifecycle is:
 1. Create or identify an issue.
 2. Define scope and acceptance criteria.
 3. Synchronize local `main` with `origin/main`.
-4. Create a dedicated feature branch.
+4. Create a dedicated feature branch in its own `git worktree` (§3.4).
 5. Implement the changes using atomic Conventional Commits.
 6. Run all applicable local verification.
 7. Rebase the feature branch onto the latest `origin/main`.
