@@ -116,7 +116,7 @@
 |---|---|---|---|---|
 | W3-0 | #115 | `docs/w3-0-plan` | — | запланирован |
 | W3-1 | #116 | `feat/w3-1-directory-archive` | [#128](https://github.com/truebadoor/storeops/pull/128) | выполнен — archive зон/датчиков/SLA-политик (идемпотентно, 404, RBAC; 409: зона — активные магазины, SLA — активные ППР-плана); `V140` — статус у `sla_policy` (единственный справочник без статуса); `PmPlanUsagePort` (contracting → ops); openapi + types.ts; TDD 485/485 + 18/18 curl на живом ядре |
-| W3-2 | #117 | `feat/w3-2-directory-api-shell` | — | запланирован |
+| W3-2 | #117 | `feat/w3-2-directory-api-shell` | [#131](https://github.com/truebadoor/storeops/pull/131) | выполнен — контракт-слой 9 сущностей (types.ts: ContractView/PmPlanView + 9 Upsert-схем; `list*Page` + get/create/update/archive в directories.ts, новые contracting.ts и pmPlans.ts; `generatePmPlanWorkOrders`); каркас раздела: меню «Справочники» (8 пунктов) + «ППР-планы» в `/dispatcher`, роуты-заглушки `SectionStubPage` под CabinetRouteGate; 15 фикстуров с живого стенда (9 конвертов + 400/403/409) с provenance; TDD 155/155 web-тестов (+39), lint/typecheck/build зелёные, DOM-верификация живого стенда (dispatcher: меню/заглушки/клики; tech-servis-1 → гвард на свой кабинет) |
 | W3-3 | #118 | `feat/w3-3-networks-zones` | — | запланирован |
 | W3-4 | #119 | `feat/w3-4-stores` | — | запланирован |
 | W3-5 | #120 | `feat/w3-5-equipment-sensors` | — | запланирован |
