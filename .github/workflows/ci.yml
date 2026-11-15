@@ -82,6 +82,25 @@ jobs:
       - name: Build image (без публикации)
         run: docker build -f deploy/Dockerfile -t storeops/core:ci .
 
+  # Контракт (docs/api/openapi.yaml) — источник правды; битый YAML ломает
+  # swagger/redoc и генерацию по контракту. Проверка идёт на каждом PR, включая
+  # правки только в docs/** (issue #129).
+  openapi:
+    name: Validate OpenAPI contract
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install PyYAML
+        run: python3 -m pip install --quiet pyyaml
+
+      - name: Validate docs/api/openapi.yaml
+        run: python3 scripts/validate-openapi.py
+
   # W1-1 (#2): job web запускается только при изменениях в web/** или в самом workflow —
   # чтобы PR по бэку/докам не гоняли фронтовый тулинг. Остальные jobs без изменений.
   changes:
