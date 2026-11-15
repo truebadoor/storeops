@@ -50,10 +50,9 @@ Issue #134 (UX): `detail` 409 при архивации подрядчика с 
   `./scripts/stand.sh` → Permission denied; `bash scripts/stand.sh` →
   smoke-шаг внутри падает (Permission denied), хотя контейнеры healthy.
   Обход: `bash scripts/stand.sh` + `chmod +x` только локально, режим не
-  коммитить (git-diff показывает mode-change). См. память
-  `scripts-not-executable`.
+  коммитить (git-diff показывает mode-change).
 - Docker-registry периодически таймаутится (TLS handshake timeout к
-  registry-1.docker.io при pull nginx/node) — повizing `stand.sh up`
+  registry-1.docker.io при pull nginx/node) — повторный запуск `stand.sh up`
   с build с первого раза не проходит; лечится повтором.
 - Живой ответ даёт `ООО «СервисПро»: …` (имя как есть), а не
   `Подрядчик «ООО «СервисПро»»: …` — эвристика кавычек при подготовке
