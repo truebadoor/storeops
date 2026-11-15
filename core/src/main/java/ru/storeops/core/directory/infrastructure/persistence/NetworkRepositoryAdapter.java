@@ -1,6 +1,8 @@
 package ru.storeops.core.directory.infrastructure.persistence;
 
+import jakarta.persistence.criteria.Predicate;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -61,11 +63,20 @@ public class NetworkRepositoryAdapter implements NetworkRepository {
     }
 
     @Override
-    public PageSlice<Network> search(EntityStatus status, PageRequest pageRequest) {
+    public PageSlice<Network> search(EntityStatus status, UUID scopedNetworkId, PageRequest pageRequest) {
         Pageable pageable = Pageables.of(pageRequest);
-        Page<NetworkEntity> page = (status == null)
-                ? jpa.findAll(pageable)
-                : jpa.findAll((root, query, cb) -> cb.equal(root.get("status"), status.name()), pageable);
+        Page<NetworkEntity> page = jpa.findAll((root, query, cb) -> {
+            List<Predicate> predicates = new ArrayList<>();
+            if (status != null) {
+                predicates.add(cb.equal(root.get("status"), status.name()));
+            }
+            if (scopedNetworkId != null) {
+                predicates.add(cb.equal(root.get("id"), scopedNetworkId));
+            }
+            return predicates.isEmpty()
+                    ? cb.conjunction()
+                    : cb.and(predicates.toArray(new Predicate[0]));
+        }, pageable);
         return new PageSlice<>(page.getContent().stream().map(NetworkRepositoryAdapter::toDomain).toList(),
                 page.getTotalElements());
     }

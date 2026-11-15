@@ -162,7 +162,13 @@ paths:
         - { name: size, in: query, schema: { type: integer, default: 20 } }
       responses:
         '200':
-          description: OK
+          description: |-
+            OK.
+
+            Скоупинг результата по роли (#86): пользователь с сетевым скоупом (claim `network_id`
+            в JWT — сегодня роль NETWORK_MANAGER) получает только свою сеть; пользователи без
+            claim `network_id` (DISPATCHER, OPERATIONS_HEAD, ADMIN и прочие) — все сети,
+            удовлетворяющие фильтрам запроса. Поля ответа не зависят от роли.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/PageResponse_NetworkView' }

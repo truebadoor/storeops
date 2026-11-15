@@ -13,6 +13,7 @@ import ru.storeops.core.directory.domain.StoreRepository;
 import ru.storeops.core.shared.application.PageRequest;
 import ru.storeops.core.shared.application.PageResponse;
 import ru.storeops.core.shared.application.port.ClockPort;
+import ru.storeops.core.shared.application.port.CurrentUser;
 import ru.storeops.core.shared.application.port.CurrentUserPort;
 import ru.storeops.core.shared.domain.DomainRuleViolationException;
 import ru.storeops.core.shared.domain.NotFoundException;
@@ -21,6 +22,8 @@ import ru.storeops.core.shared.domain.Role;
 /**
  * Use cases торговых сетей. Запись — только ADMIN; чтение — любой аутентифицированный
  * (справочники нужны диспетчерам/руководству/подрядчикам для работы с нарядами).
+ * Скоупинг чтения списка (#86): пользователь с сетевым скоупом (claim {@code network_id}
+ * в JWT, сегодня — NETWORK_MANAGER) видит только свою сеть; прочие роли — все сети.
  * Правило архивации: сеть с активными магазинами не архивируется (409).
  */
 @Service
@@ -68,8 +71,12 @@ public class NetworkService {
 
     @Transactional(readOnly = true)
     public PageResponse<NetworkView> list(EntityStatus status, PageRequest pageRequest) {
-        currentUser.require();
-        return PageResponses.from(networks.search(status, pageRequest), pageRequest, NetworkService::toView);
+        CurrentUser user = currentUser.require();
+        // Скоупинг по роли (#86): claim network_id != null — пользователь привязан к сети
+        // (сегодня это NETWORK_MANAGER) и видит только её; прочие роли — все сети.
+        UUID scopedNetworkId = user.networkId();
+        return PageResponses.from(networks.search(status, scopedNetworkId, pageRequest), pageRequest,
+                NetworkService::toView);
     }
 
     /** Архивация сети. Повторная архивация идемпотентна (200). */

@@ -7,6 +7,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.util.HashSet;
 import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -200,6 +201,38 @@ class DirectoryApiTest extends AbstractIntegrationTest {
                 .andReturn();
         assertThat(objectMapper.readTree(result.getResponse().getContentAsString()).get("totalElements").asLong())
                 .isZero();
+    }
+
+    @Test
+    void listNetworks_networkManagerScopedToOwnNetwork_dispatcherSeesAll() throws Exception {
+        String admin = adminToken();
+        UUID ownNetwork = createNetwork(admin, uniq("net"));
+        UUID otherNetwork = createNetwork(admin, uniq("net"));
+
+        // NETWORK_MANAGER с claim network_id → только своя сеть (#86),
+        // остальные сети из БД не попадают в ответ
+        mockMvc.perform(get("/api/networks")
+                        .header("Authorization", "Bearer " + networkManagerToken(ownNetwork))
+                        .param("status", "ACTIVE"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.content.length()").value(1))
+                .andExpect(jsonPath("$.content[0].id").value(ownNetwork.toString()));
+
+        // DISPATCHER без network_id → без скоупинга: все ACTIVE, включая чужие сети
+        // (size с запасом — в общей БД тестов сетей больше одной страницы)
+        MvcResult result = mockMvc.perform(get("/api/networks")
+                        .header("Authorization", "Bearer " + dispatcherToken())
+                        .param("status", "ACTIVE")
+                        .param("size", "200"))
+                .andExpect(status().isOk())
+                .andReturn();
+        Set<UUID> ids = new HashSet<>();
+        var content = objectMapper.readTree(result.getResponse().getContentAsString()).get("content");
+        for (int i = 0; i < content.size(); i++) {
+            ids.add(UUID.fromString(content.get(i).get("id").asString()));
+        }
+        assertThat(ids).contains(ownNetwork, otherNetwork);
     }
 
     @Test

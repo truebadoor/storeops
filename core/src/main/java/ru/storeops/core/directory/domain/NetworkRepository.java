@@ -14,5 +14,9 @@ public interface NetworkRepository {
     /** Занят ли код сети (с исключением проверяемой записи при обновлении). */
     boolean existsByCode(String code, UUID excludeId);
 
-    PageSlice<Network> search(EntityStatus status, PageRequest pageRequest);
+    /**
+     * Поиск сетей. {@code scopedNetworkId} — скоуп пользователя (claim {@code network_id});
+     * {@code null} — без скоупа (все сети, удовлетворяющие остальным фильтрам).
+     */
+    PageSlice<Network> search(EntityStatus status, UUID scopedNetworkId, PageRequest pageRequest);
 }
