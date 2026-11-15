@@ -263,4 +263,26 @@ describe('WorkOrdersPage: ошибка загрузки', () => {
     expect(listCalls()).toHaveLength(2);
     expect(listCalls()[1].params).toEqual({ page: 0, size: 20 });
   });
+
+  it('#83: кнопка «Обновить» и возврат на вкладку перезапрашивают список', async () => {
+    installAdapter([
+      { ok: true, data: list200 },
+      { ok: true, data: list200 },
+      { ok: true, data: list200 },
+    ]);
+
+    renderPage();
+    expect(await screen.findByText('WO-2026-000002')).toBeInTheDocument();
+    expect(listCalls()).toHaveLength(1);
+
+    // «Обновить» — ручной повторный запрос того же URL-состояния
+    fireEvent.click(screen.getByRole('button', { name: 'Обновить' }));
+    await waitFor(() => expect(listCalls()).toHaveLength(2));
+    expect(listCalls()[1].params).toEqual({ page: 0, size: 20 });
+
+    // возврат на вкладку (visibilitychange → visible) — refetch по фокусу
+    fireEvent(document, new Event('visibilitychange'));
+    await waitFor(() => expect(listCalls()).toHaveLength(3));
+    expect(listCalls()[2].params).toEqual({ page: 0, size: 20 });
+  });
 });

@@ -19,7 +19,7 @@ import {
   Typography,
 } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import {
   listContractors,
@@ -315,6 +315,25 @@ export function WorkOrdersPage() {
     };
   }, [viewState, reloadKey]);
 
+  // #83: возврат на вкладку → обновление списка (наряды создаются/меняются и мимо этого
+  // экрана: smoke, другие операторы). Троттлинг 5с, чтобы серия событий focus не сыпала запросами.
+  const lastFocusReloadRef = useRef(0);
+  useEffect(() => {
+    const onVisibility = () => {
+      if (document.visibilityState !== 'visible') {
+        return;
+      }
+      const now = Date.now();
+      if (now - lastFocusReloadRef.current < 5000) {
+        return;
+      }
+      lastFocusReloadRef.current = now;
+      setReloadKey((k) => k + 1);
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => document.removeEventListener('visibilitychange', onVisibility);
+  }, []);
+
   const applyState = (next: ListViewState) => setParams(serializeListViewState(next));
 
   /** Любое изменение фильтра сбрасывает на первую страницу (классика серверной пагинации). */
@@ -420,6 +439,9 @@ export function WorkOrdersPage() {
           <Typography.Text>Только просроченные</Typography.Text>
         </Space>
         <Button onClick={() => setParams(new URLSearchParams())}>Сбросить</Button>
+        <Button onClick={() => setReloadKey((k) => k + 1)} disabled={loading}>
+          Обновить
+        </Button>
       </Flex>
 
       {loadFailed ? (
