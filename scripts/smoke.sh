@@ -188,7 +188,7 @@ process.stdin.on("end", () => {
   esac
 }
 
-# --- минимальные валидные PNG (1x1) для загрузки фото -----------------
+# --- PNG 480x320 (сплошная заливка) для загрузки фото ------------------
 # Путь для нативных утилит на Windows (curl file=@): cygpath, иначе как есть.
 winpath() {
   if command -v cygpath >/dev/null 2>&1; then cygpath -w "$1"; else printf '%s' "$1"; fi
@@ -199,11 +199,13 @@ make_png() { # make_png <путь> <R> <G> <B>
       "$JBIN" - "$1" "$2" "$3" "$4" <<'PYEOF'
 import struct, sys, zlib
 path, r, g, b = sys.argv[1], int(sys.argv[2]), int(sys.argv[3]), int(sys.argv[4])
+W, H = 480, 320
 def chunk(typ, data):
     return struct.pack(">I", len(data)) + typ + data + struct.pack(">I", zlib.crc32(typ + data) & 0xFFFFFFFF)
+row = b"\x00" + bytes([r, g, b]) * W
 png = (b"\x89PNG\r\n\x1a\n"
-       + chunk(b"IHDR", struct.pack(">IIBBBBB", 1, 1, 8, 2, 0, 0, 0))
-       + chunk(b"IDAT", zlib.compress(b"\x00" + bytes([r, g, b])))
+       + chunk(b"IHDR", struct.pack(">IIBBBBB", W, H, 8, 2, 0, 0, 0))
+       + chunk(b"IDAT", zlib.compress(row * H))
        + chunk(b"IEND", b""))
 open(path, "wb").write(png)
 PYEOF
@@ -213,6 +215,7 @@ PYEOF
       "$JBIN" - "$1" "$2" "$3" "$4" <<'NODEEOF'
 const fs = require("fs"), zlib = require("zlib");
 const [path, r, g, b] = process.argv.slice(2);
+const W = 480, H = 320;
 function chunk(typ, data) {
   const len = Buffer.alloc(4); len.writeUInt32BE(data.length);
   let v = 0xFFFFFFFF;
@@ -225,12 +228,18 @@ function chunk(typ, data) {
   return Buffer.concat([len, Buffer.from(typ), data, crc]);
 }
 const ihdr = Buffer.alloc(13);
-ihdr.writeUInt32BE(1, 0); ihdr.writeUInt32BE(1, 4);
+ihdr.writeUInt32BE(W, 0); ihdr.writeUInt32BE(H, 4);
 ihdr[8] = 8; ihdr[9] = 2;
+const row = Buffer.alloc(1 + W * 3);
+for (let i = 0; i < W; i++) {
+  row[1 + i * 3] = Number(r); row[2 + i * 3] = Number(g); row[3 + i * 3] = Number(b);
+}
+const raw = Buffer.alloc(H * row.length);
+for (let y = 0; y < H; y++) row.copy(raw, y * row.length);
 const png = Buffer.concat([
   Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
   chunk("IHDR", ihdr),
-  chunk("IDAT", zlib.deflateSync(Buffer.from([0, Number(r), Number(g), Number(b)]))),
+  chunk("IDAT", zlib.deflateSync(raw)),
   chunk("IEND", Buffer.alloc(0)),
 ]);
 fs.writeFileSync(path, png);
@@ -336,7 +345,7 @@ req PUT "/api/visits/$VISIT_ID/checklist" "$TECH_TOKEN" '{"items":[{"id":"visual
 expect 200 'checklist'
 
 # =====================================================================
-# 10-11. Фото ДО и ПОСЛЕ (генерируем минимальные PNG)
+# 10-11. Фото ДО и ПОСЛЕ (генерируем PNG 480x320)
 # =====================================================================
 PHOTO_BEFORE="$TMPDIR_SMOKE/photo_before.png"
 PHOTO_AFTER="$TMPDIR_SMOKE/photo_after.png"
