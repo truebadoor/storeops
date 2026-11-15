@@ -199,7 +199,7 @@ class WorkOrderDomainTest {
     @Test
     void reassign_fromActiveStatesToAssigned() {
         for (WorkOrder wo : List.of(assigned(), acknowledged(), enRoute(), inProgress())) {
-            wo.reassign(contractorId, otherTechnicianId, NOW, NOW, NOW, dispatcherId, "замена", NOW);
+            wo.reassign(contractorId, otherTechnicianId, null, null, NOW, NOW, NOW, dispatcherId, "замена", NOW);
             assertThat(wo.status()).isEqualTo(WorkOrderStatus.ASSIGNED);
             assertThat(wo.technicianId()).isEqualTo(otherTechnicianId);
             assertThat(wo.pullDomainEvents()).extracting(e -> e.type().toString())
@@ -208,18 +208,32 @@ class WorkOrderDomainTest {
     }
 
     @Test
+    void reassign_withWindowOverwrites_keepsWindowWhenAbsent() {
+        // #81: явная пара окно → перезапись
+        WorkOrder wo = assigned();
+        wo.reassign(contractorId, otherTechnicianId,
+                NOW.plusSeconds(3600), NOW.plusSeconds(7200), NOW, NOW, NOW, dispatcherId, "окно задано", NOW);
+        assertThat(wo.plannedWindowFrom()).isEqualTo(NOW.plusSeconds(3600));
+        assertThat(wo.plannedWindowTo()).isEqualTo(NOW.plusSeconds(7200));
+        // #81: окно не задано → прежнее сохраняется (никаких дефолтов «сейчас..+4ч»)
+        wo.reassign(contractorId, otherTechnicianId, null, null, NOW, NOW, NOW, dispatcherId, "без окна", NOW);
+        assertThat(wo.plannedWindowFrom()).isEqualTo(NOW.plusSeconds(3600));
+        assertThat(wo.plannedWindowTo()).isEqualTo(NOW.plusSeconds(7200));
+    }
+
+    @Test
     void reassign_fromInactiveStatesConflicts() {
-        assertThatThrownBy(() -> newWorkOrder().reassign(contractorId, technicianId, NOW, NOW, NOW, dispatcherId, null, NOW))
+        assertThatThrownBy(() -> newWorkOrder().reassign(contractorId, technicianId, null, null, NOW, NOW, NOW, dispatcherId, null, NOW))
                 .isInstanceOf(DomainRuleViolationException.class);
-        assertThatThrownBy(() -> reopened().reassign(contractorId, technicianId, NOW, NOW, NOW, dispatcherId, null, NOW))
+        assertThatThrownBy(() -> reopened().reassign(contractorId, technicianId, null, null, NOW, NOW, NOW, dispatcherId, null, NOW))
                 .isInstanceOf(DomainRuleViolationException.class);
-        assertThatThrownBy(() -> submitted().reassign(contractorId, technicianId, NOW, NOW, NOW, dispatcherId, null, NOW))
+        assertThatThrownBy(() -> submitted().reassign(contractorId, technicianId, null, null, NOW, NOW, NOW, dispatcherId, null, NOW))
                 .isInstanceOf(DomainRuleViolationException.class);
-        assertThatThrownBy(() -> accepted().reassign(contractorId, technicianId, NOW, NOW, NOW, dispatcherId, null, NOW))
+        assertThatThrownBy(() -> accepted().reassign(contractorId, technicianId, null, null, NOW, NOW, NOW, dispatcherId, null, NOW))
                 .isInstanceOf(DomainRuleViolationException.class);
-        assertThatThrownBy(() -> closed().reassign(contractorId, technicianId, NOW, NOW, NOW, dispatcherId, null, NOW))
+        assertThatThrownBy(() -> closed().reassign(contractorId, technicianId, null, null, NOW, NOW, NOW, dispatcherId, null, NOW))
                 .isInstanceOf(DomainRuleViolationException.class);
-        assertThatThrownBy(() -> cancelled().reassign(contractorId, technicianId, NOW, NOW, NOW, dispatcherId, null, NOW))
+        assertThatThrownBy(() -> cancelled().reassign(contractorId, technicianId, null, null, NOW, NOW, NOW, dispatcherId, null, NOW))
                 .isInstanceOf(DomainRuleViolationException.class);
     }
 

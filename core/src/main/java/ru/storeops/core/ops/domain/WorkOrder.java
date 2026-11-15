@@ -125,6 +125,7 @@ public class WorkOrder extends AggregateRoot {
 
     /** ASSIGNED|ACKNOWLEDGED|EN_ROUTE|IN_PROGRESS → ASSIGNED (новый исполнитель). */
     public void reassign(UUID contractorId, UUID technicianId,
+                         Instant plannedWindowFrom, Instant plannedWindowTo,
                          Instant reactionDeadline, Instant arrivalDeadline, Instant resolutionDeadline,
                          UUID actorUserId, String comment, Instant now) {
         if (status != WorkOrderStatus.ASSIGNED && status != WorkOrderStatus.ACKNOWLEDGED
@@ -135,6 +136,11 @@ public class WorkOrder extends AggregateRoot {
         this.status = WorkOrderStatus.ASSIGNED;
         this.contractorId = contractorId;
         this.technicianId = technicianId;
+        // плановое окно: пара задана целиком — перезапись; иначе прежнее окно сохраняется (#81)
+        if (plannedWindowFrom != null && plannedWindowTo != null) {
+            this.plannedWindowFrom = plannedWindowFrom;
+            this.plannedWindowTo = plannedWindowTo;
+        }
         this.reactionDeadline = reactionDeadline;
         this.arrivalDeadline = arrivalDeadline;
         this.resolutionDeadline = resolutionDeadline;

@@ -148,6 +148,47 @@ class OpsWorkOrderE2ETest extends OpsE2eBase {
     }
 
     @Test
+    void reassign_withExplicitWindowApplies_withoutWindowKeepsPrevious() throws Exception {
+        // #81: assign с окном → reassign с ЯВНЫМ окном перезаписывает; reassign без окна сохраняет
+        mockMvc.perform(post("/api/work-orders/{id}/assign", woId)
+                        .header("Authorization", "Bearer " + dispatcherToken())
+                        .contentType("application/json")
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "contractorId", d.contractorXId().toString(),
+                                "technicianId", d.tech1Id().toString(),
+                                "plannedWindowFrom", "2026-11-09T10:00:00Z",
+                                "plannedWindowTo", "2026-11-09T12:00:00Z"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.plannedWindowFrom").value("2026-11-09T10:00:00Z"));
+
+        mockMvc.perform(post("/api/work-orders/{id}/reassign", woId)
+                        .header("Authorization", "Bearer " + dispatcherToken())
+                        .contentType("application/json")
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "contractorId", d.contractorXId().toString(),
+                                "technicianId", d.techOtherId().toString(),
+                                "plannedWindowFrom", "2026-11-20T08:00:00Z",
+                                "plannedWindowTo", "2026-11-20T10:00:00Z"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.plannedWindowFrom").value("2026-11-20T08:00:00Z"))
+                .andExpect(jsonPath("$.plannedWindowTo").value("2026-11-20T10:00:00Z"));
+
+        mockMvc.perform(post("/api/work-orders/{id}/reassign", woId)
+                        .header("Authorization", "Bearer " + dispatcherToken())
+                        .contentType("application/json")
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "contractorId", d.contractorXId().toString(),
+                                "technicianId", d.tech1Id().toString()))))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(get("/api/work-orders/{id}", woId)
+                        .header("Authorization", "Bearer " + dispatcherToken()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.plannedWindowFrom").value("2026-11-20T08:00:00Z"))
+                .andExpect(jsonPath("$.plannedWindowTo").value("2026-11-20T10:00:00Z"));
+    }
+
+    @Test
     void acknowledge_byAssignedTechnician() throws Exception {
         assignViaApi();
 
