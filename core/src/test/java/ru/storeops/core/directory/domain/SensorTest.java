@@ -41,4 +41,17 @@ class SensorTest {
                 .isInstanceOf(DomainRuleViolationException.class)
                 .hasMessageContaining("Тип датчика");
     }
+
+    @Test
+    void archive_isIdempotent() {
+        var sensor = Sensor.create(UUID.randomUUID(), EQUIPMENT_ID, STORE_ID, "T-1", "TEMPERATURE",
+                "°C", null, null, NOW);
+        var later = NOW.plusSeconds(60);
+
+        sensor.archive(later);
+        sensor.archive(later.plusSeconds(60));
+
+        assertThat(sensor.status()).isEqualTo(EntityStatus.ARCHIVED);
+        assertThat(sensor.updatedAt()).isEqualTo(later);
+    }
 }

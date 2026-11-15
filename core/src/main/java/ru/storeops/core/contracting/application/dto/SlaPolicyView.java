@@ -13,5 +13,6 @@ public record SlaPolicyView(
         long reactionMinutes,
         long arrivalMinutes,
         long resolutionMinutes,
-        Map<String, Object> workingHours) {
+        Map<String, Object> workingHours,
+        String status) {
 }

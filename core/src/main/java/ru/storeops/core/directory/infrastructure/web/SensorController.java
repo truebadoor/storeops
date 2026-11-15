@@ -53,4 +53,10 @@ public class SensorController {
     SensorView update(@PathVariable UUID id, @Valid @RequestBody SensorUpsert request) {
         return service.update(id, request);
     }
+
+    /** Архивация датчика (ADMIN или NETWORK_MANAGER своей сети); идемпотентна. */
+    @PostMapping("/{id}/archive")
+    SensorView archive(@PathVariable UUID id) {
+        return service.archive(id);
+    }
 }

@@ -41,6 +41,9 @@ public class SlaPolicyEntity {
     @Column(name = "working_hours", columnDefinition = "jsonb")
     private Map<String, Object> workingHours;
 
+    @Column(name = "status", nullable = false, length = 16)
+    private String status;
+
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
 
@@ -52,7 +55,7 @@ public class SlaPolicyEntity {
 
     public SlaPolicyEntity(UUID id, String code, String name, String priority, int reactionMinutes,
                            int arrivalMinutes, int resolutionMinutes, Map<String, Object> workingHours,
-                           Instant createdAt, Instant updatedAt) {
+                           String status, Instant createdAt, Instant updatedAt) {
         this.id = id;
         this.code = code;
         this.name = name;
@@ -61,6 +64,7 @@ public class SlaPolicyEntity {
         this.arrivalMinutes = arrivalMinutes;
         this.resolutionMinutes = resolutionMinutes;
         this.workingHours = workingHours;
+        this.status = status;
         this.createdAt = createdAt;
         this.updatedAt = updatedAt;
     }
@@ -97,6 +101,10 @@ public class SlaPolicyEntity {
         return workingHours;
     }
 
+    public String status() {
+        return status;
+    }
+
     public Instant createdAt() {
         return createdAt;
     }
@@ -106,7 +114,8 @@ public class SlaPolicyEntity {
     }
 
     public void update(String code, String name, String priority, int reactionMinutes, int arrivalMinutes,
-                       int resolutionMinutes, Map<String, Object> workingHours, Instant updatedAt) {
+                       int resolutionMinutes, Map<String, Object> workingHours, String status,
+                       Instant updatedAt) {
         this.code = code;
         this.name = name;
         this.priority = priority;
@@ -114,6 +123,7 @@ public class SlaPolicyEntity {
         this.arrivalMinutes = arrivalMinutes;
         this.resolutionMinutes = resolutionMinutes;
         this.workingHours = workingHours;
+        this.status = status;
         this.updatedAt = updatedAt;
     }
 }

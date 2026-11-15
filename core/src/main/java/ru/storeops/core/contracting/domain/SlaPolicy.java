@@ -20,12 +20,13 @@ public class SlaPolicy extends AggregateRoot {
     private long arrivalMinutes;
     private long resolutionMinutes;
     private Map<String, Object> workingHours;
+    private EntityStatus status;
     private final Instant createdAt;
     private Instant updatedAt;
 
     private SlaPolicy(UUID id, String code, String name, Priority priority, long reactionMinutes,
                       long arrivalMinutes, long resolutionMinutes, Map<String, Object> workingHours,
-                      Instant createdAt, Instant updatedAt) {
+                      EntityStatus status, Instant createdAt, Instant updatedAt) {
         this.id = id;
         this.code = code;
         this.name = name;
@@ -34,6 +35,7 @@ public class SlaPolicy extends AggregateRoot {
         this.arrivalMinutes = arrivalMinutes;
         this.resolutionMinutes = resolutionMinutes;
         this.workingHours = workingHours;
+        this.status = status;
         this.createdAt = createdAt;
         this.updatedAt = updatedAt;
     }
@@ -43,14 +45,16 @@ public class SlaPolicy extends AggregateRoot {
                                    Map<String, Object> workingHours, Instant now) {
         validate(code, name, priority, reactionMinutes, arrivalMinutes, resolutionMinutes);
         return new SlaPolicy(id, code.trim(), name.trim(), priority,
-                reactionMinutes, arrivalMinutes, resolutionMinutes, workingHours, now, now);
+                reactionMinutes, arrivalMinutes, resolutionMinutes, workingHours,
+                EntityStatus.ACTIVE, now, now);
     }
 
     public static SlaPolicy rehydrate(UUID id, String code, String name, Priority priority,
                                       long reactionMinutes, long arrivalMinutes, long resolutionMinutes,
-                                      Map<String, Object> workingHours, Instant createdAt, Instant updatedAt) {
+                                      Map<String, Object> workingHours, EntityStatus status,
+                                      Instant createdAt, Instant updatedAt) {
         return new SlaPolicy(id, code, name, priority, reactionMinutes, arrivalMinutes,
-                resolutionMinutes, workingHours, createdAt, updatedAt);
+                resolutionMinutes, workingHours, status, createdAt, updatedAt);
     }
 
     public void update(String newCode, String newName, Priority newPriority, long newReactionMinutes,
@@ -64,6 +68,15 @@ public class SlaPolicy extends AggregateRoot {
         this.arrivalMinutes = newArrivalMinutes;
         this.resolutionMinutes = newResolutionMinutes;
         this.workingHours = newWorkingHours;
+        this.updatedAt = now;
+    }
+
+    /** Идемпотентна: повторная архивация не меняет состояние (включая updatedAt). */
+    public void archive(Instant now) {
+        if (this.status == EntityStatus.ARCHIVED) {
+            return;
+        }
+        this.status = EntityStatus.ARCHIVED;
         this.updatedAt = now;
     }
 
@@ -120,6 +133,10 @@ public class SlaPolicy extends AggregateRoot {
 
     public Map<String, Object> workingHours() {
         return workingHours;
+    }
+
+    public EntityStatus status() {
+        return status;
     }
 
     public Instant createdAt() {

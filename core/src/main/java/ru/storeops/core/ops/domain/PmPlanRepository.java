@@ -16,6 +16,9 @@ public interface PmPlanRepository {
 
     Page<PmPlan> search(PmPlanFilter filter, Pageable pageable);
 
+    /** Количество активных (isActive) планов со ссылкой на SLA-политику (правило её архивации). */
+    long countActiveBySlaPolicy(UUID slaPolicyId);
+
     /** Активные планы с наступившим окном генерации (для flow-шедулера). */
     List<PmPlan> findDue(Instant now);
 }

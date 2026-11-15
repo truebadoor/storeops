@@ -277,7 +277,7 @@ export interface IncidentCreate {
 
 // ======================== Справочники для селектов (W2-1) ========================
 
-/** Статус записи справочника (inline-enum openapi в NetworkView/StoreView/ContractorView). */
+/** Статус записи справочника (inline-enum openapi в *View справочников). */
 export type DirectoryStatus = 'ACTIVE' | 'ARCHIVED';
 
 /** Торговая сеть (openapi: NetworkView). */
@@ -311,6 +311,40 @@ export interface ContractorView {
   phone?: string | null;
   email?: string | null;
   contactPerson?: string | null;
+  status: DirectoryStatus;
+}
+
+/** Сервисная зона (openapi: ServiceZoneView). */
+export interface ServiceZoneView {
+  id: string;
+  name: string;
+  description?: string | null;
+  status: DirectoryStatus;
+}
+
+/** Датчик (openapi: SensorView); kind — свободная строка, не enum. */
+export interface SensorView {
+  id: string;
+  equipmentId: string;
+  storeId: string;
+  code: string;
+  kind: string;
+  unit?: string | null;
+  minValue?: number | null;
+  maxValue?: number | null;
+  status: DirectoryStatus;
+}
+
+/** SLA-политика (openapi: SlaPolicyView). */
+export interface SlaPolicyView {
+  id: string;
+  code: string;
+  name: string;
+  priority: Priority;
+  reactionMinutes: number;
+  arrivalMinutes: number;
+  resolutionMinutes: number;
+  workingHours?: Record<string, unknown> | null;
   status: DirectoryStatus;
 }
 

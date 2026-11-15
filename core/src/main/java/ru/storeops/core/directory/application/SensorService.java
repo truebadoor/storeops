@@ -90,6 +90,22 @@ public class SensorService {
         return PageResponses.from(slice, pageRequest, SensorService::toView);
     }
 
+    /**
+     * Архивация датчика; идемпотентна. Ссылочных ограничений нет (история и ссылки
+     * не ломаются) — в отличие от зоны и SLA-политики. Право записи — как у
+     * create/update: ADMIN или NETWORK_MANAGER сети магазина.
+     */
+    @Transactional
+    public SensorView archive(UUID id) {
+        Sensor sensor = load(id);
+        assertNetworkScope(storeNetworkId(sensor.storeId()));
+        if (sensor.status() == EntityStatus.ACTIVE) {
+            sensor.archive(clock.now());
+            sensors.save(sensor);
+        }
+        return toView(sensor);
+    }
+
     private void requireEquipmentUsable(Equipment item) {
         if (item.status() == EquipmentStatus.ARCHIVED) {
             throw new DomainRuleViolationException("Оборудование архивировано — датчики недоступны");

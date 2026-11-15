@@ -60,4 +60,17 @@ class SlaPolicyTest {
         assertThat(policy.reactionMinutes()).isEqualTo(30);
         assertThat(policy.updatedAt()).isEqualTo(NOW.plusSeconds(10));
     }
+
+    @Test
+    void archive_isIdempotent() {
+        var policy = SlaPolicy.create(UUID.randomUUID(), "SLA", "Политика", Priority.HIGH,
+                15, 60, 240, null, NOW);
+        var later = NOW.plusSeconds(60);
+
+        policy.archive(later);
+        policy.archive(later.plusSeconds(60));
+
+        assertThat(policy.status()).isEqualTo(EntityStatus.ARCHIVED);
+        assertThat(policy.updatedAt()).isEqualTo(later);
+    }
 }

@@ -38,4 +38,16 @@ class ServiceZoneTest {
         assertThat(zone.description()).isEqualTo("Краснодарский край");
         assertThat(zone.updatedAt()).isEqualTo(NOW.plusSeconds(10));
     }
+
+    @Test
+    void archive_isIdempotent() {
+        var zone = ServiceZone.create(UUID.randomUUID(), "Юг", null, NOW);
+        var later = NOW.plusSeconds(60);
+
+        zone.archive(later);
+        zone.archive(later.plusSeconds(60));
+
+        assertThat(zone.status()).isEqualTo(EntityStatus.ARCHIVED);
+        assertThat(zone.updatedAt()).isEqualTo(later);
+    }
 }

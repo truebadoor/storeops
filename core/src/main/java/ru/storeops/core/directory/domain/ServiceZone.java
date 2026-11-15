@@ -42,6 +42,15 @@ public class ServiceZone extends AggregateRoot {
         this.updatedAt = now;
     }
 
+    /** Идемпотентна: повторная архивация не меняет состояние (включая updatedAt). */
+    public void archive(Instant now) {
+        if (this.status == EntityStatus.ARCHIVED) {
+            return;
+        }
+        this.status = EntityStatus.ARCHIVED;
+        this.updatedAt = now;
+    }
+
     private static void validate(String name) {
         if (name == null || name.isBlank()) {
             throw new DomainRuleViolationException("Название сервисной зоны обязательно");

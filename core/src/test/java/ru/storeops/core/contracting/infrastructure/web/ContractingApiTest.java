@@ -14,6 +14,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import ru.storeops.core.identity.infrastructure.security.JwtTokenAdapter;
@@ -33,6 +34,7 @@ class ContractingApiTest extends AbstractIntegrationTest {
     @Autowired MockMvc mockMvc;
     @Autowired JwtTokenAdapter tokenAdapter;
     @Autowired ObjectMapper objectMapper;
+    @Autowired JdbcTemplate jdbc;
 
     // ---------- helpers ----------
 
@@ -108,6 +110,50 @@ class ContractingApiTest extends AbstractIntegrationTest {
         return "{\"contractorId\":\"%s\",\"networkId\":\"%s\",\"number\":\"%s\",\"validFrom\":\"2026-01-01\","
                 .formatted(contractorId, networkId, number)
                 + "\"validUntil\":\"%s\",\"zoneIds\":%s}".formatted(VALID_UNTIL, zoneIdsJson);
+    }
+
+    /**
+     * ППР-план пишет created_by — FK на app_user, поэтому токену нужен реальный
+     * пользователь БД (случайные id токенов нарушают FK → 409). Сид-пользователи
+     * не подходят: IdentityTestCleanup вычищает непривязанных — в полном прогоне
+     * сид-админа может уже не быть.
+     */
+    private UUID createDbUser(String prefix) {
+        UUID id = UUID.randomUUID();
+        jdbc.update("INSERT INTO app_user (id, username, password_hash, full_name, is_active) "
+                        + "VALUES (?, ?, 'x', 'Тестовый пользователь', true)",
+                id, prefix + "-" + id.toString().substring(0, 8));
+        return id;
+    }
+
+    private String tokenFor(UUID userId, Set<Role> roles) {
+        return tokenAdapter.issue(new CurrentUser(userId, "user-" + userId, "Тестовый пользователь",
+                roles, null, null, null));
+    }
+
+    private UUID createSlaPolicy(String token, String code) throws Exception {
+        String response = postJson("/api/sla-policies", token,
+                "{\"code\":\"%s\",\"name\":\"Политика %s\",\"priority\":\"HIGH\","
+                        .formatted(code, code)
+                        + "\"reactionMinutes\":30,\"arrivalMinutes\":90,\"resolutionMinutes\":360}");
+        return UUID.fromString(objectMapper.readTree(response).get("id").asString());
+    }
+
+    private UUID createPmPlan(String token, UUID networkId, UUID slaPolicyId, String name) throws Exception {
+        String slaJson = slaPolicyId == null ? "null" : "\"%s\"".formatted(slaPolicyId);
+        String response = postJson("/api/pm-plans", token,
+                "{\"networkId\":\"%s\",\"name\":\"%s\",\"kind\":\"MONTHLY\",\"durationHours\":2,"
+                        .formatted(networkId, name)
+                        + "\"slaPolicyId\":%s}".formatted(slaJson));
+        return UUID.fromString(objectMapper.readTree(response).get("id").asString());
+    }
+
+    /** Статус POST-запроса без разбора тела (для 403/404-веток архивации). */
+    private int postStatus(String url, String token) throws Exception {
+        MvcResult result = mockMvc.perform(post(url)
+                        .header("Authorization", "Bearer " + token))
+                .andReturn();
+        return result.getResponse().getStatus();
     }
 
     // ---------- contractors ----------
@@ -509,5 +555,48 @@ class ContractingApiTest extends AbstractIntegrationTest {
         mockMvc.perform(get("/api/sla-policies")
                         .header("Authorization", "Bearer " + dispatcherToken()))
                 .andExpect(status().isOk());
+    }
+
+    // ---------- W3-1: архивация SLA-политик ----------
+
+    @Test
+    void archiveSlaPolicy_withActivePmPlanConflicts_thenUnusedSucceedsIdempotently() throws Exception {
+        String admin = adminToken();
+
+        // политика, на которую ссылается активный ППР-план → 409
+        UUID usedPolicy = createSlaPolicy(admin, uniq("SLA"));
+        createPmPlan(tokenFor(createDbUser("pm-author"), Set.of(Role.ADMIN)),
+                createNetwork(), usedPolicy, uniq("План"));
+        mockMvc.perform(post("/api/sla-policies/{id}/archive", usedPolicy)
+                        .header("Authorization", "Bearer " + admin))
+                .andExpect(status().isConflict());
+
+        // политика без ссылок → 200 ARCHIVED
+        UUID freePolicy = createSlaPolicy(admin, uniq("SLA"));
+        mockMvc.perform(post("/api/sla-policies/{id}/archive", freePolicy)
+                        .header("Authorization", "Bearer " + admin))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("ARCHIVED"));
+
+        // повторная архивация идемпотентна
+        mockMvc.perform(post("/api/sla-policies/{id}/archive", freePolicy)
+                        .header("Authorization", "Bearer " + admin))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("ARCHIVED"));
+    }
+
+    @Test
+    void archiveSlaPolicy_missingReturns404() throws Exception {
+        assertThat(postStatus("/api/sla-policies/%s/archive".formatted(UUID.randomUUID()),
+                adminToken())).isEqualTo(404);
+    }
+
+    @Test
+    void archiveSlaPolicy_writeRequiresAdmin() throws Exception {
+        UUID policy = createSlaPolicy(adminToken(), uniq("SLA"));
+        String url = "/api/sla-policies/%s/archive".formatted(policy);
+
+        assertThat(postStatus(url, contractorManagerToken(UUID.randomUUID()))).isEqualTo(403);
+        assertThat(postStatus(url, networkManagerToken(UUID.randomUUID()))).isEqualTo(403);
     }
 }

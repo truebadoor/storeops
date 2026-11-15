@@ -8,6 +8,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
+import ru.storeops.core.contracting.domain.EntityStatus;
 import ru.storeops.core.contracting.domain.PageSlice;
 import ru.storeops.core.contracting.domain.Priority;
 import ru.storeops.core.contracting.domain.SlaPolicy;
@@ -34,10 +35,12 @@ public class SlaPolicyRepositoryAdapter implements SlaPolicyRepository {
         if (entity == null) {
             jpa.save(new SlaPolicyEntity(policy.id(), policy.code(), policy.name(),
                     policy.priority().name(), (int) policy.reactionMinutes(), (int) policy.arrivalMinutes(),
-                    (int) policy.resolutionMinutes(), policy.workingHours(), policy.createdAt(), policy.updatedAt()));
+                    (int) policy.resolutionMinutes(), policy.workingHours(), policy.status().name(),
+                    policy.createdAt(), policy.updatedAt()));
         } else {
             entity.update(policy.code(), policy.name(), policy.priority().name(), (int) policy.reactionMinutes(),
-                    (int) policy.arrivalMinutes(), (int) policy.resolutionMinutes(), policy.workingHours(), now);
+                    (int) policy.arrivalMinutes(), (int) policy.resolutionMinutes(), policy.workingHours(),
+                    policy.status().name(), now);
         }
         return policy;
     }
@@ -79,6 +82,6 @@ public class SlaPolicyRepositoryAdapter implements SlaPolicyRepository {
                 Priority.valueOf(entity.priority()), entity.reactionMinutes(), entity.arrivalMinutes(),
                 entity.resolutionMinutes(),
                 entity.workingHours() == null ? null : new java.util.LinkedHashMap<>(entity.workingHours()),
-                entity.createdAt(), entity.updatedAt());
+                EntityStatus.valueOf(entity.status()), entity.createdAt(), entity.updatedAt());
     }
 }

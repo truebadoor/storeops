@@ -53,4 +53,10 @@ public class SlaPolicyController {
     SlaPolicyView update(@PathVariable UUID id, @Valid @RequestBody SlaPolicyUpsert request) {
         return service.update(id, request);
     }
+
+    /** Архивация SLA-политики (ADMIN); идемпотентна, 409 при активных ППР-планах. */
+    @PostMapping("/{id}/archive")
+    SlaPolicyView archive(@PathVariable UUID id) {
+        return service.archive(id);
+    }
 }
