@@ -362,6 +362,149 @@ export interface UserView {
   isActive: boolean;
 }
 
+// ================ Справочники, договоры и ППР: полный контракт (W3-2) ==============
+// Views сетей/зон/магазинов/оборудования/датчиков/подрядчиков/SLA объявлены выше
+// (W2-1 — те же компоненты openapi). Здесь — недостающие View и Upsert-схемы
+// (components.schemas.*Upsert) 1:1 контракту: обязательные поля — по required.
+
+/** Статус договора (inline-enum openapi в ContractView.status). */
+export type ContractStatus = 'DRAFT' | 'ACTIVE' | 'EXPIRED' | 'TERMINATED';
+
+/** Вид ППР-плана (openapi: PmPlanKind). */
+export type PmPlanKind = 'MONTHLY' | 'QUARTERLY' | 'SEMI_ANNUAL' | 'ANNUAL' | 'CUSTOM';
+
+/** Договор (openapi: ContractView); zoneIds — набор зон обслуживания. */
+export interface ContractView {
+  id: string;
+  contractorId: string;
+  networkId: string;
+  number: string;
+  /** openapi: format date — строка ГГГГ-ММ-ДД. */
+  validFrom: string;
+  validUntil: string;
+  status: ContractStatus;
+  zoneIds?: string[];
+}
+
+/** План ППР (openapi: PmPlanView); isActive=false — архивный план. */
+export interface PmPlanView {
+  id: string;
+  networkId: string;
+  name: string;
+  kind: PmPlanKind;
+  equipmentKind?: EquipmentKind | null;
+  description?: string | null;
+  durationHours: number;
+  slaPolicyId?: string | null;
+  checklistTemplate?: ChecklistTemplateItem[];
+  isActive: boolean;
+  /** openapi: format date-time. */
+  nextDueAt?: string | null;
+}
+
+/** Создание/изменение сети (openapi: NetworkUpsert). */
+export interface NetworkUpsert {
+  /** До 32 символов (maxLength в openapi). */
+  code: string;
+  name: string;
+}
+
+/** Создание/изменение сервисной зоны (openapi: ServiceZoneUpsert). */
+export interface ServiceZoneUpsert {
+  name: string;
+  description?: string;
+}
+
+/** Создание/изменение магазина (openapi: StoreUpsert). */
+export interface StoreUpsert {
+  networkId: string;
+  serviceZoneId?: string | null;
+  /** До 32 символов (maxLength в openapi). */
+  code: string;
+  name: string;
+  address?: string;
+  latitude?: number | null;
+  longitude?: number | null;
+  /** По умолчанию бэка — Europe/Moscow. */
+  timezone?: string;
+}
+
+/** Создание/изменение оборудования (openapi: EquipmentUpsert). */
+export interface EquipmentUpsert {
+  storeId: string;
+  /** До 64 символов (maxLength в openapi). */
+  code: string;
+  name: string;
+  kind: EquipmentKind;
+  model?: string;
+  serialNumber?: string;
+  qrCode?: string;
+  /** openapi: format date — строка ГГГГ-ММ-ДД. */
+  installedAt?: string;
+  warrantyUntil?: string;
+}
+
+/** Создание/изменение датчика (openapi: SensorUpsert); kind — свободная строка. */
+export interface SensorUpsert {
+  equipmentId: string;
+  storeId: string;
+  /** До 64 символов (maxLength в openapi). */
+  code: string;
+  kind: string;
+  unit?: string;
+  minValue?: number | null;
+  maxValue?: number | null;
+}
+
+/** Создание/изменение подрядчика (openapi: ContractorUpsert). */
+export interface ContractorUpsert {
+  name: string;
+  /** ИНН: ^[0-9]{10,12}$ (pattern в openapi). */
+  inn?: string;
+  phone?: string;
+  email?: string;
+  contactPerson?: string;
+}
+
+/** Создание/изменение договора (openapi: ContractUpsert); zoneIds — полный набор зон. */
+export interface ContractUpsert {
+  contractorId: string;
+  networkId: string;
+  number: string;
+  /** openapi: format date — строка ГГГГ-ММ-ДД. */
+  validFrom: string;
+  validUntil: string;
+  zoneIds?: string[];
+}
+
+/** Создание/изменение SLA-политики (openapi: SlaPolicyUpsert). */
+export interface SlaPolicyUpsert {
+  /** До 32 символов (maxLength в openapi). */
+  code: string;
+  name: string;
+  priority: Priority;
+  reactionMinutes: number;
+  arrivalMinutes: number;
+  resolutionMinutes: number;
+  /** Структура — по openapi (свободный объект, nullable). */
+  workingHours?: Record<string, unknown> | null;
+}
+
+/** Создание/изменение плана ППР (openapi: PmPlanUpsert). */
+export interface PmPlanUpsert {
+  networkId: string;
+  name: string;
+  kind: PmPlanKind;
+  equipmentKind?: EquipmentKind | null;
+  description?: string;
+  /** По умолчанию бэка — 2. */
+  durationHours?: number;
+  slaPolicyId?: string | null;
+  checklistTemplate?: ChecklistTemplateItem[];
+  /** openapi: format date-time. */
+  nextDueAt?: string | null;
+}
+
 // ================================ Пагинация =====================================
 
 /** Конверт страницы списка (openapi: PageEnvelope + content из PageResponse_<T>).

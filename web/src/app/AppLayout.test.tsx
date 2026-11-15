@@ -54,6 +54,24 @@ describe('AppLayout', () => {
     expect(screen.getByRole('button', { name: 'Выйти' })).toBeInTheDocument();
   });
 
+  // W3-2: разделы диспетчерской — группы пунктов меню, ведущие на роуты-заглушки.
+  it('диспетчер: разделы «Справочники» и «ППР-планы» с пунктами меню', () => {
+    renderLayout(authValue({ user: dispatcher }));
+
+    expect(screen.getByText('Справочники')).toBeInTheDocument();
+    expect(screen.getByText('ППР-планы')).toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: 'Сети' })).toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: 'Магазины' })).toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: 'Планы ППР' })).toBeInTheDocument();
+  });
+
+  it('админ: разделов диспетчерской не видит (union по ролям без чужих пунктов)', () => {
+    renderLayout(authValue({ user: admin }));
+
+    expect(screen.queryByText('Справочники')).not.toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: 'Сети' })).not.toBeInTheDocument();
+  });
+
   it('админ: видит только свой кабинет (union по ролям без чужих пунктов)', () => {
     renderLayout(authValue({ user: admin }));
 

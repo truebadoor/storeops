@@ -1,16 +1,38 @@
-// Конфиг «роль → кабинеты» — таблица из issue W1-4. Единственное место, где
-// перечисляется соответствие ролей и кабинетов; состав пунктов уточнится в W2–W8.
+// Конфиг «роль → кабинеты» — таблица из issue W1-4 + разделы кабинета из issue W3-2.
+// Единственное место, где перечислены кабинеты, их разделы (пункты меню) и роли.
 // Иконки (#100): нужны свёрнутому Sider — без них AntD показывает первую букву label.
-import { AppstoreOutlined, SettingOutlined, ShopOutlined, TeamOutlined, ToolOutlined } from '@ant-design/icons';
+import {
+  AppstoreOutlined,
+  SettingOutlined,
+  ShopOutlined,
+  TeamOutlined,
+  ToolOutlined,
+} from '@ant-design/icons';
 import type { ReactElement } from 'react';
 import type { RoleName } from '../api/types';
 
-/** Кабинет: роут, название в меню, иконка (Sider collapsed) и роли, которым он доступен. */
+/** Пункт раздела кабинета (issue W3-2): роут страницы справочника/плана ППР. */
+export interface CabinetNavItem {
+  path: string;
+  label: string;
+}
+
+/** Раздел кабинета (issue W3-2) — группа пунктов меню (AntD Menu type: 'group'),
+ *  без собственного роута: кликабельный пункт — сама страница раздела. */
+export interface CabinetGroup {
+  key: string;
+  label: string;
+  items: CabinetNavItem[];
+}
+
+/** Кабинет: роут, название в меню, иконка (Sider collapsed), роли и разделы. */
 export interface CabinetConfig {
   path: string;
   label: string;
   icon: ReactElement;
   roles: RoleName[];
+  /** Разделы кабинета — группы пунктов меню; страницы-заглушки до своих итераций. */
+  groups?: CabinetGroup[];
 }
 
 // Порядок = приоритет: первый доступный пользователю кабинет — дефолтный после логина.
@@ -20,6 +42,30 @@ export const CABINETS: readonly CabinetConfig[] = [
     label: 'Диспетчерская',
     icon: <AppstoreOutlined />,
     roles: ['DISPATCHER', 'OPERATIONS_HEAD', 'NETWORK_MANAGER'],
+    // Разделы диспетчерской (W3-2): «Справочники» — 8 страниц W3-3…W3-7,
+    // «ППР-планы» — страница W3-8. Роли кабинета не меняются (решение владельца
+    // 2026-11-15: /admin остаётся заглушкой до W8).
+    groups: [
+      {
+        key: 'dispatcher-directories',
+        label: 'Справочники',
+        items: [
+          { path: '/dispatcher/networks', label: 'Сети' },
+          { path: '/dispatcher/service-zones', label: 'Зоны обслуживания' },
+          { path: '/dispatcher/stores', label: 'Магазины' },
+          { path: '/dispatcher/equipment', label: 'Оборудование' },
+          { path: '/dispatcher/sensors', label: 'Датчики' },
+          { path: '/dispatcher/contractors', label: 'Подрядчики' },
+          { path: '/dispatcher/contracts', label: 'Договоры' },
+          { path: '/dispatcher/sla-policies', label: 'SLA-политики' },
+        ],
+      },
+      {
+        key: 'dispatcher-pm-plans',
+        label: 'ППР-планы',
+        items: [{ path: '/dispatcher/pm-plans', label: 'Планы ППР' }],
+      },
+    ],
   },
   { path: '/technician', label: 'Мои наряды', icon: <ToolOutlined />, roles: ['TECHNICIAN'] },
   { path: '/store', label: 'Мой магазин', icon: <ShopOutlined />, roles: ['STORE_DIRECTOR'] },
@@ -35,4 +81,18 @@ export function cabinetsForRoles(roles: readonly RoleName[]): CabinetConfig[] {
 /** Дефолтный кабинет после логина — первый по приоритету конфига. */
 export function defaultCabinet(roles: readonly RoleName[]): CabinetConfig | undefined {
   return cabinetsForRoles(roles)[0];
+}
+
+/** Пункт раздела с роутом-заглушкой: чей это кабинет — для CabinetRouteGate. */
+export interface CabinetNavRoute extends CabinetNavItem {
+  cabinetPath: string;
+}
+
+/** Плоский список пунктов разделов кабинетов — для роутов-заглушек в App (issue W3-2). */
+export function cabinetNavRoutes(): CabinetNavRoute[] {
+  return CABINETS.flatMap((cabinet) =>
+    (cabinet.groups ?? []).flatMap((group) =>
+      group.items.map((item) => ({ ...item, cabinetPath: cabinet.path })),
+    ),
+  );
 }

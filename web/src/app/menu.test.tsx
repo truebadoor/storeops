@@ -1,7 +1,7 @@
 // Юнит-тесты маппинга «роль → кабинеты» (issue W1-4 п.5): одна роль, комбинация
 // ролей (union), без ролей; дефолт — первый по приоритету конфига.
 import { describe, expect, it } from 'vitest';
-import { CABINETS, cabinetsForRoles, defaultCabinet } from './menu';
+import { CABINETS, cabinetNavRoutes, cabinetsForRoles, defaultCabinet } from './menu';
 import type { RoleName } from '../api/types';
 
 const ALL_ROLES: RoleName[] = [
@@ -68,6 +68,42 @@ describe('defaultCabinet', () => {
     expect(new Set(paths).size).toBe(paths.length);
     for (const cabinet of CABINETS) {
       expect(cabinet.roles.length).toBeGreaterThanOrEqual(1);
+    }
+  });
+});
+
+describe('разделы кабинета диспетчерской (issue W3-2)', () => {
+  const dispatcher = CABINETS.find((cabinet) => cabinet.path === '/dispatcher');
+
+  it('«Справочники» (8 пунктов) и «ППР-планы» (1 пункт)', () => {
+    expect(dispatcher?.groups?.map((group) => group.label)).toEqual(['Справочники', 'ППР-планы']);
+
+    const [directories, pmPlans] = dispatcher?.groups ?? [];
+    expect(directories.items.map((item) => item.path)).toEqual([
+      '/dispatcher/networks',
+      '/dispatcher/service-zones',
+      '/dispatcher/stores',
+      '/dispatcher/equipment',
+      '/dispatcher/sensors',
+      '/dispatcher/contractors',
+      '/dispatcher/contracts',
+      '/dispatcher/sla-policies',
+    ]);
+    expect(pmPlans.items.map((item) => item.path)).toEqual(['/dispatcher/pm-plans']);
+  });
+
+  it('пути пунктов уникальны и не пересекаются с роутами кабинетов', () => {
+    const paths = cabinetNavRoutes().map((item) => item.path);
+    expect(new Set(paths).size).toBe(paths.length);
+    for (const path of paths) {
+      expect(path.startsWith('/dispatcher/')).toBe(true);
+    }
+    expect(paths).not.toContain('/dispatcher');
+  });
+
+  it('кабинеты без разделов (W4–W8) остаются без пунктов', () => {
+    for (const cabinet of CABINETS.filter((c) => c.path !== '/dispatcher')) {
+      expect(cabinet.groups ?? []).toEqual([]);
     }
   });
 });
