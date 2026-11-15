@@ -14,6 +14,7 @@ The following principles are mandatory:
 - **Pull Request (PR) is the unit of review.** All changes must be reviewed before entering `main`.
 - **Squash commit is the unit of delivery.** Each issue produces exactly one commit in `main`.
 - **main is the source of truth.** Direct changes and direct pushes to `main` are prohibited.
+- **Development is test-first (TDD).** All development goes through tests: the test for the required functionality/logic is written first and is expected to fail (red), then the functionality is implemented and the test is verified to pass (green).
 - **Automation does not replace review.** Passing CI does not authorize merging without owner approval.
 
 These rules apply to all contributors, including AI coding agents.
@@ -284,6 +285,8 @@ If implementation reveals additional work, create a separate issue and reference
 
 Verification MUST be completed before requesting review.
 
+Development follows the test-first principle (§1): for every piece of required functionality/logic, the test is written before the implementation and is expected to fail (red); the implementation is then written and the test is verified to pass (green).
+
 The contributor is responsible for running all relevant checks locally.
 
 At minimum, run the checks applicable to the project:
@@ -341,6 +344,7 @@ An issue is complete only when:
 - All acceptance criteria are satisfied.
 - All planned changes are implemented.
 - Relevant automated tests pass.
+- New functionality/logic is implemented test-first (§1): the test was written before the implementation and failed at that point (red → green).
 - Required local verification is complete.
 - No unrelated modifications are included.
 - PR description and issue references are correct.
@@ -488,7 +492,7 @@ An agent MUST:
 3. Create or use a dedicated feature branch in its own `git worktree` (§3.4).
 4. Keep changes within the issue scope.
 5. Follow the commit convention.
-6. Run relevant tests and verification.
+6. Develop test-first (§1): write the failing test before implementing the functionality, then make it pass; run relevant tests and verification.
 7. Prepare a PR with the required title and description.
 8. Report verification results accurately.
 9. Wait for owner review and authorization before merging.
@@ -514,7 +518,7 @@ The mandatory development lifecycle is:
 2. Define scope and acceptance criteria.
 3. Synchronize local `main` with `origin/main`.
 4. Create a dedicated feature branch in its own `git worktree` (§3.4).
-5. Implement the changes using atomic Conventional Commits.
+5. Implement the changes test-first (§1): write a failing test for the required functionality/logic (red), implement until tests pass (green), using atomic Conventional Commits.
 6. Run all applicable local verification.
 7. Rebase the feature branch onto the latest `origin/main`.
 8. Open a PR targeting `main`.
