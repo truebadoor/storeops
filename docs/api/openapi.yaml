@@ -1840,7 +1840,7 @@ components:
 
     PmPlanView:
       type: object
-      required: [id, networkId, name, kind, durationHours, isActive]
+      required: [id, networkId, name, kind, durationHours, isActive, createdAt]
       properties:
         id: { type: string, format: uuid }
         networkId: { type: string, format: uuid }
@@ -1859,6 +1859,8 @@ components:
               label: { type: string }
         isActive: { type: boolean }
         nextDueAt: { type: string, format: date-time, nullable: true }
+        createdBy: { type: string, format: uuid, nullable: true }
+        createdAt: { type: string, format: date-time }
 
     WorkOrderCreate:
       type: object

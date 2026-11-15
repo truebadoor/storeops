@@ -66,9 +66,9 @@
 
 Наблюдения по контракту W3 (съём 2026-11-15, W3-2):
 
-- `PmPlanView` отдаёт `createdBy`/`createdAt`, которых **нет** в схеме
-  `PmPlanView` openapi.yaml; типы оставлены 1:1 контракту (лишние поля игнорируются),
-  расхождение — кандидат в отдельный issue (как `checklistTemplate` у `WorkOrderView`).
+- `PmPlanView` отдаёт `createdBy`/`createdAt`; изначально их не было в схеме
+  `PmPlanView` openapi.yaml — расхождение устранено issue #132 (вариант 1: поля
+  добавлены в контракт и в тип `PmPlanView` `../types.ts`, фикстура им соответствует).
 - `SlaPolicyView` без `workingHours` не содержит ключа вовсе (не `null`) — поле
   опциональное; `ServiceZoneView` не содержит `createdAt` (в схеме его нет).
 - `GET /api/networks` изначально **не принимал `q`** (в контракте были только
