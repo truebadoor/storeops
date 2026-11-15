@@ -7,6 +7,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -14,6 +15,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import ru.storeops.core.shared.domain.Role;
 import tools.jackson.databind.ObjectMapper;
 import ru.storeops.core.ops.support.OpsE2eBase;
 import ru.storeops.core.ops.support.OpsTestDataSeeder;
@@ -34,6 +36,36 @@ class OpsWorkOrderE2ETest extends OpsE2eBase {
     void setUpWorkOrder() throws Exception {
         resetOpsWorld();
         woId = createIncidentWorkOrder();
+    }
+
+    @Test
+    void list_networkScopedRoleForeignNetworkFilterYieldsEmpty() throws Exception {
+        // #80: NETWORK_MANAGER (скоуп сети X) с фильтром по ЧУЖОЙ сети — пересечение пусто:
+        // пустой список, а не подмена фильтра скоупом (раньше фильтр молча игнорировался)
+        String mgrToken = token(UUID.randomUUID(), "mgr-x-" + UUID.randomUUID(),
+                Set.of(Role.NETWORK_MANAGER), d.networkId(), null, null);
+        String foreignNetwork = UUID.randomUUID().toString();
+
+        // без фильтра — свой скоуп: наряд сети X виден
+        mockMvc.perform(get("/api/work-orders")
+                        .header("Authorization", "Bearer " + mgrToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(1));
+
+        // чужая сеть в фильтре — честное пустое пересечение
+        mockMvc.perform(get("/api/work-orders")
+                        .queryParam("networkId", foreignNetwork)
+                        .header("Authorization", "Bearer " + mgrToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(0))
+                .andExpect(jsonPath("$.content.length()").value(0));
+
+        // нескоупнутый dispatcher с фильтром сети X — фильтр применяется как раньше
+        mockMvc.perform(get("/api/work-orders")
+                        .queryParam("networkId", d.networkId().toString())
+                        .header("Authorization", "Bearer " + dispatcherToken()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(1));
     }
 
     @Test
