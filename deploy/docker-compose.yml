@@ -3,7 +3,10 @@
 # Keycloak/Temporal/MinIO/Kafka в пилоте не разворачиваются (замены изолированы портами,
 # см. ADR-8): JWT внутри core, SLA-таймеры — scheduler, фото — локальный том,
 # события — outbox-poller (EVENTS_MODE).
-name: storeops
+# Имя проекта параметризовано: изолированные стенды задач (scripts/stand.sh,
+# workflow §6.1) поднимаются со своим -p stand-XXXXXX и своими свободными
+# портами; дефолт 'storeops' — путь демо/пилотной ВМ.
+name: ${COMPOSE_PROJECT_NAME:-storeops}
 
 services:
   postgres:
