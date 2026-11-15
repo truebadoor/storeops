@@ -211,6 +211,7 @@ public class WorkOrderService implements ru.storeops.core.ops.application.port.W
         Instant now = clock.now();
         Deadlines deadlines = computeDeadlines(wo.slaPolicyId(), now);
         wo.reassign(request.contractorId(), request.technicianId(),
+                request.plannedWindowFrom(), request.plannedWindowTo(),
                 deadlines.reaction(), deadlines.arrival(), deadlines.resolution(),
                 currentUserPort.require().userId(), request.comment(), now);
         workOrderRepository.save(wo);
