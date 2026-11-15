@@ -193,10 +193,13 @@ describe('WorkOrderDetailsPage: рендер секций по фикстура�
     expect(screen.getByText('Решение')).toBeInTheDocument();
     expect(screen.getAllByText('Выполнен')).toHaveLength(3);
 
-    // Таймлайн: комментарии переходов из сида
+    // Таймлайн: комментарии переходов из сида + имена инициаторов (#79: actorUserName, fallback UUID)
     expect(screen.getByText('Принято в работу')).toBeInTheDocument();
     expect(screen.getByText('Чек-ин на объекте')).toBeInTheDocument();
     expect(screen.getByText('Работы выполнены, сдано на приёмку')).toBeInTheDocument();
+    expect(screen.getAllByText('Инициатор: Ирина Смирнова').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Инициатор: Алексей Морозов').length).toBeGreaterThan(0);
+    expect(screen.queryByText(/Инициатор: 80000000-/)).not.toBeInTheDocument();
 
     // Визит: гео-бейдж, дистанция, пункты чек-листа подписями шаблона + комментарий
     expect(screen.getByText('Гео OK')).toBeInTheDocument();
