@@ -60,7 +60,10 @@ export function AppLayout() {
         />
       </Sider>
       <Layout>
-        <Header style={{ background: token.colorBgContainer }}>
+        {/* #97: paddingInline = padding Content (24) — дефолт AntD «0 50px» вешает
+            имя в шапке на 26px глубже контента; правый край (теги ролей, «Выйти»)
+            выравнивается симметрично. */}
+        <Header style={{ background: token.colorBgContainer, paddingInline: 24 }}>
           <Flex justify="space-between" align="center" style={{ height: '100%' }}>
             <Typography.Text strong>{user?.fullName}</Typography.Text>
             <Flex gap="small" align="center">

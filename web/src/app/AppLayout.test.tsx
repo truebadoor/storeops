@@ -91,4 +91,18 @@ describe('AppLayout', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Выйти' }));
     expect(logout).toHaveBeenCalledTimes(1);
   });
+
+  // issue #97: дефолт AntD Header «padding: 0 50px» вешал имя пользователя на 26px
+  // глубже контента (Content padding 24). Шапка обязана совпадать с контентом.
+  it('шапка выровнена с контентом: paddingInline 24 = padding Content', () => {
+    renderLayout(authValue({ user: dispatcher }));
+
+    const header = document.querySelector('.ant-layout-header');
+    expect(header).not.toBeNull();
+    expect((header as HTMLElement).style.paddingInline).toBe('24px');
+
+    const content = document.querySelector('.ant-layout-content');
+    expect(content).not.toBeNull();
+    expect((content as HTMLElement).style.padding).toBe('24px');
+  });
 });
