@@ -93,8 +93,8 @@ class SeedIntegrationTest {
 
     @Test
     void seed_usersAllRolesWithDemoPasswordHash() {
-        assertThat(count("SELECT count(*) FROM app_user")).isEqualTo(18);
-        assertThat(count("SELECT count(*) FROM app_user_role")).isEqualTo(18);
+        assertThat(count("SELECT count(*) FROM app_user")).isEqualTo(20);
+        assertThat(count("SELECT count(*) FROM app_user_role")).isEqualTo(20);
         // Все 7 ролей системы представлены
         Set<String> roles = jdbc.queryForList("SELECT DISTINCT role FROM app_user_role", String.class)
                 .stream().collect(Collectors.toSet());
@@ -104,7 +104,7 @@ class SeedIntegrationTest {
         // Единый демо-пароль: хеш не пуст и это bcrypt ($2…)
         List<Map<String, Object>> hashes =
                 jdbc.queryForList("SELECT username, password_hash FROM app_user");
-        assertThat(hashes).hasSize(18);
+        assertThat(hashes).hasSize(20);
         for (Map<String, Object> row : hashes) {
             String hash = (String) row.get("password_hash");
             assertThat(hash).as("password_hash пользователя %s", row.get("username"))

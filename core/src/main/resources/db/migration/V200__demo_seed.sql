@@ -7,7 +7,7 @@
 --
 -- Демо-сценарий: 3 торговые сети x 4 магазина (12), 3 сервисные зоны,
 -- 3 подрядчика с ACTIVE-договорами (покрыты все сети и все зоны),
--- 4 SLA-политики, 18 пользователей всех 7 ролей, 2 ППР-плана,
+-- 4 SLA-политики, 20 пользователей всех 7 ролей, 2 ППР-плана,
 -- 2 инцидента и 5 нарядов на всех ключевых стадиях ЖЦ.
 --
 -- ============================ ПОЛЬЗОВАТЕЛИ ===========================
@@ -20,6 +20,8 @@
 -- manager-beta       | NETWORK_MANAGER    | сеть NET-BETA
 -- manager-gamma      | NETWORK_MANAGER    | сеть NET-GAMMA
 -- director-alfa-001  | STORE_DIRECTOR     | магазин ALFA-001 (Химки)
+-- director-alfa-002  | STORE_DIRECTOR     | магазин ALFA-002 (Мытищи)
+-- director-alfa-003  | STORE_DIRECTOR     | магазин ALFA-003 (Тверская)
 -- director-beta-001  | STORE_DIRECTOR     | магазин BETA-001 (Красногорск)
 -- director-beta-003  | STORE_DIRECTOR     | магазин BETA-003 (Смоленская)
 -- director-gamma-001 | STORE_DIRECTOR     | магазин GAMMA-001 (Зеленоград)
@@ -183,7 +185,12 @@ INSERT INTO app_user (id, username, password_hash, full_name, email, phone, netw
     ('80000000-0000-0000-0000-000000000015', 'tech-servis-1',      '$2a$10$iQNBQIbH40fOk86K1hIbXOlGPCkhodprLsddZFPCavLp838Xsc8WW', 'Алексей Морозов',         'tech.servis1@storeops.ru',       '+7 (925) 100-11-01', NULL, NULL, '60000000-0000-0000-0000-000000000001'),
     ('80000000-0000-0000-0000-000000000016', 'tech-servis-2',      '$2a$10$iQNBQIbH40fOk86K1hIbXOlGPCkhodprLsddZFPCavLp838Xsc8WW', 'Игорь Лебедев',           'tech.servis2@storeops.ru',       '+7 (925) 100-11-02', NULL, NULL, '60000000-0000-0000-0000-000000000001'),
     ('80000000-0000-0000-0000-000000000017', 'tech-teplo-1',       '$2a$10$iQNBQIbH40fOk86K1hIbXOlGPCkhodprLsddZFPCavLp838Xsc8WW', 'Сергей Виноградов',       'tech.teplo1@storeops.ru',        '+7 (926) 100-11-03', NULL, NULL, '60000000-0000-0000-0000-000000000002'),
-    ('80000000-0000-0000-0000-000000000018', 'tech-climat-1',      '$2a$10$iQNBQIbH40fOk86K1hIbXOlGPCkhodprLsddZFPCavLp838Xsc8WW', 'Максим Данилов',          'tech.climat1@storeops.ru',       '+7 (927) 100-11-04', NULL, NULL, '60000000-0000-0000-0000-000000000003');
+    ('80000000-0000-0000-0000-000000000018', 'tech-climat-1',      '$2a$10$iQNBQIbH40fOk86K1hIbXOlGPCkhodprLsddZFPCavLp838Xsc8WW', 'Максим Данилов',          'tech.climat1@storeops.ru',       '+7 (927) 100-11-04', NULL, NULL, '60000000-0000-0000-0000-000000000003'),
+    -- Директора ALFA-002/ALFA-003 (issue #84): без них сид-наряд WO-3 (SUBMITTED, ALFA-002)
+    -- висит на приёмке навсегда — принять некому. Скоуп как у остальных директоров:
+    -- только store_id (network_id/contractor_id NULL).
+    ('80000000-0000-0000-0000-000000000019', 'director-alfa-002',  '$2a$10$iQNBQIbH40fOk86K1hIbXOlGPCkhodprLsddZFPCavLp838Xsc8WW', 'Сергей Беляев',           'director.alfa002@storeops.ru',   '+7 (495) 700-00-12', NULL, '30000000-0000-0000-0000-000000000002', NULL),
+    ('80000000-0000-0000-0000-000000000020', 'director-alfa-003',  '$2a$10$iQNBQIbH40fOk86K1hIbXOlGPCkhodprLsddZFPCavLp838Xsc8WW', 'Ольга Миронова',          'director.alfa003@storeops.ru',   '+7 (495) 700-00-13', NULL, '30000000-0000-0000-0000-000000000003', NULL);
 
 INSERT INTO app_user_role (user_id, role) VALUES
     ('80000000-0000-0000-0000-000000000001', 'ADMIN'),
@@ -203,7 +210,10 @@ INSERT INTO app_user_role (user_id, role) VALUES
     ('80000000-0000-0000-0000-000000000015', 'TECHNICIAN'),
     ('80000000-0000-0000-0000-000000000016', 'TECHNICIAN'),
     ('80000000-0000-0000-0000-000000000017', 'TECHNICIAN'),
-    ('80000000-0000-0000-0000-000000000018', 'TECHNICIAN');
+    ('80000000-0000-0000-0000-000000000018', 'TECHNICIAN'),
+    -- директора ALFA-002/ALFA-003 (issue #84)
+    ('80000000-0000-0000-0000-000000000019', 'STORE_DIRECTOR'),
+    ('80000000-0000-0000-0000-000000000020', 'STORE_DIRECTOR');
 
 -- ====================== Договоры и зоны покрытия =====================
 -- СервисПро: вся сеть Альфа Ритейл; ТеплоСервисПлюс: Север+Центр Беты и Гаммы;
