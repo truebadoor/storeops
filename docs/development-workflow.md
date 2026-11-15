@@ -283,7 +283,17 @@ The exact commands are defined by the project tooling and CI configuration.
 
 ### 6.1. Clean Local Stack for Live Verification
 
-Live-stack verification of a task (acceptance-checklist runs against the running stack) MUST start from a clean database and initialization:
+Live-stack verification of a task (acceptance-checklist runs against the running stack) MUST start from a clean database and initialization. The standard way is the isolated task stand — a **fresh stack on free (non-default) ports with its own compose project name**:
+
+```bash
+./scripts/stand.sh up --fresh
+# ... живые проверки задачи (URL стенда — в выводе и deploy/.env.stand) ...
+./scripts/stand.sh down
+```
+
+`stand.sh up --fresh` drops the previous stand (`down -v`), picks **free random ports** for core/web/postgres (probe, range 20000–39999), raises the stack under its own compose project (`-p stand-XXXXXX` — own containers and volumes), waits for core readiness and runs `smoke.sh --quick` against that stand. The stand's URLs (UI/API) are printed and stored in `deploy/.env.stand` (git-ignored). `smoke.sh` runs against the same stand via `BASE_URL` (the script prints the exact command).
+
+Equivalent manual way (fixed default ports — acceptable for demos, the pilot VM, or when the helper is unavailable):
 
 ```bash
 docker compose -f deploy/docker-compose.yml down -v
@@ -296,7 +306,8 @@ docker compose -f deploy/docker-compose.yml up -d --build
 Rationale and rules:
 
 - Mutations produced by one task's verification (work-order actions, incident creation, smoke full runs) MUST NOT leak into the next task's checks: seed state at task start is identical for every task.
-- Task-boundary rule: each new task recreates the stack with a clean volume before its first live check.
+- Task-boundary rule: each new task recreates the stack with a clean volume before its first live check. With `stand.sh up --fresh` this holds automatically (fresh project + fresh volume + fresh ports).
+- Isolation rule: stands of different tasks (and different parallel sessions/branches) do not conflict — each has its own compose project name and free ports. Two tasks may run side by side; each keeps its own stand.
 - Exception: fixes and follow-ups of the SAME issue within one session may reuse the running stack, provided the remaining checks do not depend on mutated data. When in doubt — recreate.
 - A clean volume is also required before a final end-to-end demo run, even within a task (mutations are irreversible; e.g. an `ACCEPTED` seed order can be closed only once per volume lifetime).
 
