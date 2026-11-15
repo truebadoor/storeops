@@ -6,6 +6,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import org.springframework.data.domain.Page;
@@ -284,8 +285,13 @@ public class WorkOrderService implements ru.storeops.core.ops.application.port.W
 
     @Transactional(readOnly = true)
     public PageResponse<WorkOrderView> list(WorkOrderFilter filter, PageRequest pageRequest) {
-        WorkOrderFilter scoped = applyReadScope(filter);
-        Page<WorkOrder> page = workOrderRepository.search(scoped, pageRequest.toPageable());
+        Optional<WorkOrderFilter> scoped = applyReadScope(filter);
+        if (scoped.isEmpty()) {
+            // скоуп роли ∩ фильтр запроса пуст (#80): чужая сеть/магазин даёт пустой список,
+            // а не подменяется скоупом
+            return new PageResponse<>(List.of(), pageRequest.page(), pageRequest.size(), 0, 0);
+        }
+        Page<WorkOrder> page = workOrderRepository.search(scoped.get(), pageRequest.toPageable());
         return new PageResponse<>(
                 page.getContent().stream().map(wo -> toView(wo, null)).toList(),
                 page.getNumber(), page.getSize(), page.getTotalElements(), page.getTotalPages());
@@ -491,19 +497,32 @@ public class WorkOrderService implements ru.storeops.core.ops.application.port.W
         }
     }
 
-    private WorkOrderFilter applyReadScope(WorkOrderFilter filter) {
+    /**
+     * Скоуп чтения ∩ фильтр запроса. Пустой Optional — пересечение пусто (#80): фильтр,
+     * указывающий на чужую скоупу сеть/магазин, даёт пустой список, а не подменяется скоупом.
+     */
+    private Optional<WorkOrderFilter> applyReadScope(WorkOrderFilter filter) {
         CurrentUser user = currentUserPort.require();
         if (user.isContractorUser()) {
             // подрядчик видит только свои наряды — перекрывает любые фильтры запроса
-            return new WorkOrderFilter(filter.status(), filter.origin(), filter.networkId(), filter.storeId(),
+            return Optional.of(new WorkOrderFilter(filter.status(), filter.origin(), filter.networkId(), filter.storeId(),
                     filter.equipmentId(), user.contractorId(), filter.technicianId(), filter.priority(),
-                    filter.overdueOnly(), filter.q());
+                    filter.overdueOnly(), filter.q()));
+        }
+        if (intersectsEmpty(user.networkId(), filter.networkId())
+                || intersectsEmpty(user.storeId(), filter.storeId())) {
+            return Optional.empty();
         }
         UUID networkId = user.networkId() != null ? user.networkId() : filter.networkId();
         UUID storeId = user.storeId() != null ? user.storeId() : filter.storeId();
-        return new WorkOrderFilter(filter.status(), filter.origin(), networkId, storeId,
+        return Optional.of(new WorkOrderFilter(filter.status(), filter.origin(), networkId, storeId,
                 filter.equipmentId(), filter.contractorId(), filter.technicianId(), filter.priority(),
-                filter.overdueOnly(), filter.q());
+                filter.overdueOnly(), filter.q()));
+    }
+
+    /** true — скоуп задан и фильтр указывает на другой скоуп-объект (пересечение пусто). */
+    private boolean intersectsEmpty(UUID scoped, UUID requested) {
+        return scoped != null && requested != null && !scoped.equals(requested);
     }
 
     WorkOrderView toView(WorkOrder wo, List<StatusHistoryEntry> history) {
