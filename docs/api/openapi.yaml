@@ -155,9 +155,10 @@ paths:
   /api/networks:
     get:
       tags: [directory]
-      summary: Список торговых сетей
+      summary: Список торговых сетей (с фильтрами)
       parameters:
         - { name: status, in: query, schema: { type: string, enum: [ACTIVE, ARCHIVED] } }
+        - { name: q, in: query, schema: { type: string }, description: поиск по code/name }
         - { name: page, in: query, schema: { type: integer, default: 0 } }
         - { name: size, in: query, schema: { type: integer, default: 20 } }
       responses:

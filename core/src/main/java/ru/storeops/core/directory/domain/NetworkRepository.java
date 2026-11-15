@@ -15,8 +15,8 @@ public interface NetworkRepository {
     boolean existsByCode(String code, UUID excludeId);
 
     /**
-     * Поиск сетей. {@code scopedNetworkId} — скоуп пользователя (claim {@code network_id});
-     * {@code null} — без скоупа (все сети, удовлетворяющие остальным фильтрам).
+     * Поиск сетей по фильтрам {@code criteria} (статус, скоуп пользователя, {@code q}
+     * по code/name).
      */
-    PageSlice<Network> search(EntityStatus status, UUID scopedNetworkId, PageRequest pageRequest);
+    PageSlice<Network> search(NetworkCriteria criteria, PageRequest pageRequest);
 }

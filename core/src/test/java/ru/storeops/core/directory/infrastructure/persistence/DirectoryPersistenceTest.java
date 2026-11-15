@@ -17,6 +17,7 @@ import ru.storeops.core.directory.domain.EquipmentRepository;
 import ru.storeops.core.directory.domain.EquipmentStatus;
 import ru.storeops.core.directory.domain.EntityStatus;
 import ru.storeops.core.directory.domain.Network;
+import ru.storeops.core.directory.domain.NetworkCriteria;
 import ru.storeops.core.directory.domain.NetworkRepository;
 import ru.storeops.core.directory.domain.PageSlice;
 import ru.storeops.core.directory.domain.Sensor;
@@ -90,6 +91,36 @@ class DirectoryPersistenceTest extends AbstractIntegrationTest {
         assertThat(networks.existsByCode(code, null)).isTrue();
         assertThat(networks.existsByCode(code, saved.id())).isFalse();
         assertThat(networks.existsByCode(uniq("other"), null)).isFalse();
+    }
+
+    @Test
+    void search_networkQFiltersByCodeAndName() {
+        String codeMarker = uniq("qnet");
+        String nameMarker = uniq("qname");
+        Network byCode = newNetwork(codeMarker);
+        Network byName = networks.save(Network.create(UUID.randomUUID(), uniq("net"),
+                "Сеть " + nameMarker, clock.now()));
+
+        // q по коду без учёта регистра
+        PageSlice<Network> byCodeQ = networks.search(
+                new NetworkCriteria(null, null, codeMarker.toUpperCase()), PageRequest.of(0, 50));
+        assertThat(byCodeQ.content()).extracting(Network::id).containsExactly(byCode.id());
+
+        // q по части имени
+        PageSlice<Network> byNameQ = networks.search(
+                new NetworkCriteria(null, null, nameMarker), PageRequest.of(0, 50));
+        assertThat(byNameQ.content()).extracting(Network::id).containsExactly(byName.id());
+
+        // скоуп пользователя + q
+        PageSlice<Network> scoped = networks.search(
+                new NetworkCriteria(EntityStatus.ACTIVE, byName.id(), nameMarker), PageRequest.of(0, 50));
+        assertThat(scoped.content()).extracting(Network::id).containsExactly(byName.id());
+
+        // q без совпадений → пустая страница
+        PageSlice<Network> empty = networks.search(
+                new NetworkCriteria(null, null, "нет-такой-XXX"), PageRequest.of(0, 50));
+        assertThat(empty.content()).isEmpty();
+        assertThat(empty.total()).isZero();
     }
 
     @Test
