@@ -9,10 +9,12 @@ import ru.storeops.core.directory.domain.EntityStatus;
 import ru.storeops.core.directory.domain.PageSlice;
 import ru.storeops.core.directory.domain.ServiceZone;
 import ru.storeops.core.directory.domain.ServiceZoneRepository;
+import ru.storeops.core.directory.domain.StoreRepository;
 import ru.storeops.core.shared.application.PageRequest;
 import ru.storeops.core.shared.application.PageResponse;
 import ru.storeops.core.shared.application.port.ClockPort;
 import ru.storeops.core.shared.application.port.CurrentUserPort;
+import ru.storeops.core.shared.domain.DomainRuleViolationException;
 import ru.storeops.core.shared.domain.NotFoundException;
 import ru.storeops.core.shared.domain.Role;
 
@@ -21,11 +23,14 @@ import ru.storeops.core.shared.domain.Role;
 public class ServiceZoneService {
 
     private final ServiceZoneRepository zones;
+    private final StoreRepository stores;
     private final CurrentUserPort currentUser;
     private final ClockPort clock;
 
-    public ServiceZoneService(ServiceZoneRepository zones, CurrentUserPort currentUser, ClockPort clock) {
+    public ServiceZoneService(ServiceZoneRepository zones, StoreRepository stores,
+                              CurrentUserPort currentUser, ClockPort clock) {
         this.zones = zones;
+        this.stores = stores;
         this.currentUser = currentUser;
         this.clock = clock;
     }
@@ -56,6 +61,27 @@ public class ServiceZoneService {
         currentUser.require();
         PageSlice<ServiceZone> slice = zones.search(status, pageRequest);
         return PageResponses.from(slice, pageRequest, ServiceZoneService::toView);
+    }
+
+    /**
+     * Архивация зоны (ADMIN); идемпотентна. 409, если в зоне есть активные магазины —
+     * то же правило, что у архивации сети: зона не должна «повисать» занятой.
+     */
+    @Transactional
+    public ServiceZoneView archive(UUID id) {
+        currentUser.requireRole(Role.ADMIN);
+        ServiceZone zone = load(id);
+        if (zone.status() == EntityStatus.ACTIVE) {
+            long activeStores = stores.countActiveByServiceZone(id);
+            if (activeStores > 0) {
+                throw new DomainRuleViolationException(
+                        "Сервисная зона содержит %d активных магазинов — архивация невозможна"
+                                .formatted(activeStores));
+            }
+            zone.archive(clock.now());
+            zones.save(zone);
+        }
+        return toView(zone);
     }
 
     private ServiceZone load(UUID id) {

@@ -75,6 +75,13 @@ public class StoreRepositoryAdapter implements StoreRepository {
                 cb.equal(root.get("status"), EntityStatus.ACTIVE.name())));
     }
 
+    @Override
+    public long countActiveByServiceZone(UUID serviceZoneId) {
+        return jpa.count((Specification<StoreEntity>) (root, query, cb) -> cb.and(
+                cb.equal(root.get("serviceZoneId"), serviceZoneId),
+                cb.equal(root.get("status"), EntityStatus.ACTIVE.name())));
+    }
+
     static Specification<StoreEntity> spec(StoreCriteria criteria) {
         List<Specification<StoreEntity>> parts = new ArrayList<>();
         if (criteria.networkId() != null) {

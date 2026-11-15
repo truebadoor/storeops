@@ -17,4 +17,7 @@ public interface StoreRepository {
 
     /** Количество магазинов сети в статусе ACTIVE (правило архивации сети). */
     long countActiveByNetwork(UUID networkId);
+
+    /** Количество магазинов зоны в статусе ACTIVE (правило архивации зоны). */
+    long countActiveByServiceZone(UUID serviceZoneId);
 }

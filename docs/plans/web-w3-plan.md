@@ -115,7 +115,7 @@
 | Шаг | Issue | Ветка | PR | Статус |
 |---|---|---|---|---|
 | W3-0 | #115 | `docs/w3-0-plan` | — | запланирован |
-| W3-1 | #116 | `feat/w3-1-directory-archive` | — | запланирован |
+| W3-1 | #116 | `feat/w3-1-directory-archive` | [#128](https://github.com/truebadoor/storeops/pull/128) | выполнен — archive зон/датчиков/SLA-политик (идемпотентно, 404, RBAC; 409: зона — активные магазины, SLA — активные ППР-плана); `V140` — статус у `sla_policy` (единственный справочник без статуса); `PmPlanUsagePort` (contracting → ops); openapi + types.ts; TDD 485/485 + 18/18 curl на живом ядре |
 | W3-2 | #117 | `feat/w3-2-directory-api-shell` | — | запланирован |
 | W3-3 | #118 | `feat/w3-3-networks-zones` | — | запланирован |
 | W3-4 | #119 | `feat/w3-4-stores` | — | запланирован |

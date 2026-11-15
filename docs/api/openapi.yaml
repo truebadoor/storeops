@@ -285,6 +285,20 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/ServiceZoneView' }
 
+  /api/service-zones/{id}/archive:
+    post:
+      tags: [directory]
+      summary: Архивировать зону (ADMIN); 409 если в зоне есть активные магазины; идемпотентно
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ServiceZoneView' }
+        '409': { $ref: '#/components/responses/Problem' }
+
   /api/stores:
     get:
       tags: [directory]
@@ -505,6 +519,20 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/SensorView' }
+
+  /api/sensors/{id}/archive:
+    post:
+      tags: [directory]
+      summary: Архивировать датчик (ADMIN, NETWORK_MANAGER своей сети); без ссылочных ограничений; идемпотентно
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SensorView' }
+        '403': { $ref: '#/components/responses/Problem' }
 
   # ============================ contracting =============================
   /api/contractors:
@@ -732,6 +760,20 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/SlaPolicyView' }
+
+  /api/sla-policies/{id}/archive:
+    post:
+      tags: [contracting]
+      summary: Архивировать SLA-политику (ADMIN); 409 при активных ППР-планах; идемпотентно
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SlaPolicyView' }
+        '409': { $ref: '#/components/responses/Problem' }
 
   # ============================ incidents ===============================
   /api/incidents:
@@ -1733,7 +1775,7 @@ components:
 
     SlaPolicyView:
       type: object
-      required: [id, code, name, priority, reactionMinutes, arrivalMinutes, resolutionMinutes]
+      required: [id, code, name, priority, reactionMinutes, arrivalMinutes, resolutionMinutes, status]
       properties:
         id: { type: string, format: uuid }
         code: { type: string }
@@ -1743,6 +1785,7 @@ components:
         arrivalMinutes: { type: integer }
         resolutionMinutes: { type: integer }
         workingHours: { type: object, additionalProperties: true, nullable: true }
+        status: { type: string, enum: [ACTIVE, ARCHIVED] }
 
     IncidentCreate:
       type: object

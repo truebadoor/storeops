@@ -53,4 +53,10 @@ public class ServiceZoneController {
     ServiceZoneView update(@PathVariable UUID id, @Valid @RequestBody ServiceZoneUpsert request) {
         return service.update(id, request);
     }
+
+    /** Архивация зоны (ADMIN); идемпотентна, 409 при активных магазинах зоны. */
+    @PostMapping("/{id}/archive")
+    ServiceZoneView archive(@PathVariable UUID id) {
+        return service.archive(id);
+    }
 }

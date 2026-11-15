@@ -108,6 +108,20 @@ class DirectoryApiTest extends AbstractIntegrationTest {
         return UUID.fromString(objectMapper.readTree(response).get("id").asString());
     }
 
+    private UUID createZone(String token, String name) throws Exception {
+        String response = postJson("/api/service-zones", token,
+                "{\"name\":\"%s\",\"description\":\"Тестовая зона\"}".formatted(name));
+        return UUID.fromString(objectMapper.readTree(response).get("id").asString());
+    }
+
+    private UUID createSensor(String token, UUID equipmentId, UUID storeId, String code) throws Exception {
+        String response = postJson("/api/sensors", token,
+                "{\"equipmentId\":\"%s\",\"storeId\":\"%s\",\"code\":\"%s\",\"kind\":\"TEMPERATURE\","
+                        .formatted(equipmentId, storeId, code)
+                        + "\"unit\":\"°C\",\"minValue\":-30,\"maxValue\":10}");
+        return UUID.fromString(objectMapper.readTree(response).get("id").asString());
+    }
+
     // ---------- tests ----------
 
     @Test
@@ -518,5 +532,104 @@ class DirectoryApiTest extends AbstractIntegrationTest {
                         .content("{\"networkId\":\"%s\",\"code\":\"\",\"name\":\"Магазин\"}"
                                 .formatted(networkId)))
                 .andExpect(status().isBadRequest());
+    }
+
+    // ---------- W3-1: архивация зон и датчиков ----------
+
+    @Test
+    void archiveServiceZone_withActiveStoreConflicts_thenEmptyZoneSucceedsIdempotently() throws Exception {
+        String admin = adminToken();
+
+        // зона с активным магазином → 409 (правило сети, применённое к зоне)
+        UUID zoneWithStore = createZone(admin, uniq("Зона"));
+        createStore(admin, createNetwork(admin, uniq("net")), zoneWithStore, uniq("st"));
+        mockMvc.perform(post("/api/service-zones/{id}/archive", zoneWithStore)
+                        .header("Authorization", "Bearer " + admin))
+                .andExpect(status().isConflict());
+
+        // зона без магазинов → 200 ARCHIVED
+        UUID emptyZone = createZone(admin, uniq("Зона"));
+        mockMvc.perform(post("/api/service-zones/{id}/archive", emptyZone)
+                        .header("Authorization", "Bearer " + admin))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("ARCHIVED"));
+
+        // повторная архивация идемпотентна
+        mockMvc.perform(post("/api/service-zones/{id}/archive", emptyZone)
+                        .header("Authorization", "Bearer " + admin))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("ARCHIVED"));
+    }
+
+    @Test
+    void archiveServiceZone_missingReturns404() throws Exception {
+        assertThat(statusOf("/api/service-zones/%s/archive".formatted(UUID.randomUUID()),
+                "post", adminToken(), null)).isEqualTo(404);
+    }
+
+    @Test
+    void archiveServiceZone_writeRequiresAdmin() throws Exception {
+        String url = "/api/service-zones/%s/archive".formatted(createZone(adminToken(), uniq("Зона")));
+
+        assertThat(statusOf(url, "post", dispatcherToken(), null)).isEqualTo(403);
+        assertThat(statusOf(url, "post", networkManagerToken(UUID.randomUUID()), null)).isEqualTo(403);
+    }
+
+    @Test
+    void archiveSensor_adminArchivesIdempotently() throws Exception {
+        String admin = adminToken();
+        UUID networkId = createNetwork(admin, uniq("net"));
+        UUID storeId = createStore(admin, networkId, null, uniq("st"));
+        UUID sensorId = createSensor(admin, createEquipment(admin, storeId, uniq("eq"), null),
+                storeId, uniq("SN"));
+
+        mockMvc.perform(post("/api/sensors/{id}/archive", sensorId)
+                        .header("Authorization", "Bearer " + admin))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("ARCHIVED"));
+
+        // повторная архивация идемпотентна
+        mockMvc.perform(post("/api/sensors/{id}/archive", sensorId)
+                        .header("Authorization", "Bearer " + admin))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("ARCHIVED"));
+    }
+
+    @Test
+    void archiveSensor_networkManagerOwnNetworkAllowedForeignForbidden() throws Exception {
+        String admin = adminToken();
+        UUID networkId = createNetwork(admin, uniq("net"));
+        UUID storeId = createStore(admin, networkId, null, uniq("st"));
+        UUID sensorId = createSensor(admin, createEquipment(admin, storeId, uniq("eq"), null),
+                storeId, uniq("SN"));
+        String url = "/api/sensors/%s/archive".formatted(sensorId);
+
+        // менеджер другой сети → 403
+        assertThat(statusOf(url, "post", networkManagerToken(UUID.randomUUID()), null)).isEqualTo(403);
+
+        // менеджер сети магазина → 200 (право записи датчика — как у create/update)
+        mockMvc.perform(post("/api/sensors/{id}/archive", sensorId)
+                        .header("Authorization", "Bearer " + networkManagerToken(networkId)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("ARCHIVED"));
+    }
+
+    @Test
+    void archiveSensor_missingReturns404() throws Exception {
+        assertThat(statusOf("/api/sensors/%s/archive".formatted(UUID.randomUUID()),
+                "post", adminToken(), null)).isEqualTo(404);
+    }
+
+    @Test
+    void archiveSensor_dispatcherForbidden() throws Exception {
+        String admin = adminToken();
+        UUID networkId = createNetwork(admin, uniq("net"));
+        UUID storeId = createStore(admin, networkId, null, uniq("st"));
+        UUID sensorId = createSensor(admin, createEquipment(admin, storeId, uniq("eq"), null),
+                storeId, uniq("SN"));
+
+        // диспетчер не пишет справочники → 403
+        assertThat(statusOf("/api/sensors/%s/archive".formatted(sensorId), "post",
+                dispatcherToken(), null)).isEqualTo(403);
     }
 }

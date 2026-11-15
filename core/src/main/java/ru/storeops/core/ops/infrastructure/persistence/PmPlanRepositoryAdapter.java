@@ -53,6 +53,14 @@ class PmPlanRepositoryAdapter implements PmPlanRepository {
         return jpa.findDue(now).stream().map(PmPlanRepositoryAdapter::toDomain).toList();
     }
 
+    @Override
+    @Transactional(readOnly = true)
+    public long countActiveBySlaPolicy(UUID slaPolicyId) {
+        return jpa.count((Specification<PmPlanEntity>) (root, query, cb) -> cb.and(
+                cb.equal(root.get("slaPolicyId"), slaPolicyId),
+                cb.isTrue(root.get("isActive"))));
+    }
+
     static PmPlan toDomain(PmPlanEntity entity) {
         return PmPlan.rehydrate(entity.id(), entity.networkId(), entity.name(),
                 Enum.valueOf(PmPlanKind.class, entity.kind()), entity.equipmentKind(), entity.description(),
