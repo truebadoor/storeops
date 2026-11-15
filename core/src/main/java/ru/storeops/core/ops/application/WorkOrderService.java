@@ -2,7 +2,11 @@ package ru.storeops.core.ops.application;
 
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -540,14 +544,47 @@ public class WorkOrderService implements ru.storeops.core.ops.application.port.W
                 attachments = port.attachments(wo.id());
             }
         }
+        // имена пользователей для read-model (#79): создатель, актёры истории, решения приёмок;
+        // неизвестные id остаются null — фронт показывает исходный идентификатор
+        Map<UUID, String> userNames = userLookupPort.findNamesByIds(userIdsForView(wo, history, acceptances));
+        String createdByName = wo.createdBy() == null ? null : userNames.get(wo.createdBy());
+        List<StatusHistoryEntry> enrichedHistory = history == null ? null
+                : history.stream()
+                        .map(h -> new StatusHistoryEntry(h.id(), h.fromStatus(), h.toStatus(), h.actorUserId(),
+                                h.comment(), h.occurredAt(),
+                                h.actorUserId() == null ? null : userNames.get(h.actorUserId())))
+                        .toList();
+        List<AcceptanceSnapshot> enrichedAcceptances = acceptances == null ? null
+                : acceptances.stream()
+                        .map(a -> new AcceptanceSnapshot(a.id(), a.workOrderId(), a.decision(), a.comment(),
+                                a.decidedBy(), a.decidedAt(),
+                                a.decidedBy() == null ? null : userNames.get(a.decidedBy())))
+                        .toList();
         return new WorkOrderView(wo.id(), wo.number(), wo.networkId(), wo.storeId(), storeName,
                 wo.equipmentId(), wo.origin().name(), wo.incidentId(), wo.pmPlanId(), wo.title(),
                 wo.description(), wo.priority().name(), wo.slaPolicyId(), wo.status().name(),
                 wo.contractorId(), contractorName, wo.technicianId(), technicianName,
                 wo.plannedWindowFrom(), wo.plannedWindowTo(), wo.reactionDeadline(), wo.arrivalDeadline(),
                 wo.resolutionDeadline(), wo.reactionBreached(), wo.arrivalBreached(), wo.resolutionBreached(),
-                wo.cancelReason(), wo.createdBy(), wo.createdAt(), wo.acceptedAt(), wo.closedAt(),
-                wo.checklistTemplate(), history, act, slaTimers, visits, parts, acceptances, attachments);
+                wo.cancelReason(), wo.createdBy(), createdByName, wo.createdAt(), wo.acceptedAt(), wo.closedAt(),
+                wo.checklistTemplate(), enrichedHistory, act, slaTimers, visits, parts, enrichedAcceptances,
+                attachments);
+    }
+
+    /** Все id пользователей, фигурирующие в детальном виде (без null, дубликаты схлопнуты). */
+    private Set<UUID> userIdsForView(WorkOrder wo, List<StatusHistoryEntry> history,
+                                     List<AcceptanceSnapshot> acceptances) {
+        Set<UUID> ids = new LinkedHashSet<>();
+        if (wo.createdBy() != null) {
+            ids.add(wo.createdBy());
+        }
+        if (history != null) {
+            history.stream().map(StatusHistoryEntry::actorUserId).filter(Objects::nonNull).forEach(ids::add);
+        }
+        if (acceptances != null) {
+            acceptances.stream().map(AcceptanceSnapshot::decidedBy).filter(Objects::nonNull).forEach(ids::add);
+        }
+        return ids;
     }
 
     private record Deadlines(Instant reaction, Instant arrival, Instant resolution) {

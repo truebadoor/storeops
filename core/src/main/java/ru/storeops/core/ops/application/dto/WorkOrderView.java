@@ -36,6 +36,7 @@ public record WorkOrderView(
         boolean resolutionBreached,
         String cancelReason,
         UUID createdBy,
+        String createdByName,
         Instant createdAt,
         Instant acceptedAt,
         Instant closedAt,
@@ -54,7 +55,7 @@ public record WorkOrderView(
                 pmPlanId, title, description, priority, slaPolicyId, status, contractorId, contractorName,
                 technicianId, technicianName, plannedWindowFrom, plannedWindowTo, reactionDeadline,
                 arrivalDeadline, resolutionDeadline, reactionBreached, arrivalBreached, resolutionBreached,
-                cancelReason, createdBy, createdAt, acceptedAt, closedAt, checklistTemplate,
+                cancelReason, createdBy, createdByName, createdAt, acceptedAt, closedAt, checklistTemplate,
                 null, null, null, null, null, null, null);
     }
 }

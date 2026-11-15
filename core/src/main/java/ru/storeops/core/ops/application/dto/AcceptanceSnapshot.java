@@ -10,5 +10,12 @@ public record AcceptanceSnapshot(
         String decision,
         String comment,
         UUID decidedBy,
-        Instant decidedAt) {
+        Instant decidedAt,
+        String decidedByName) {
+
+    /** Без обогащения именем — адаптер агрегата читает SQL вне справочника пользователей (#79). */
+    public AcceptanceSnapshot(UUID id, UUID workOrderId, String decision, String comment,
+                              UUID decidedBy, Instant decidedAt) {
+        this(id, workOrderId, decision, comment, decidedBy, decidedAt, null);
+    }
 }

@@ -1,6 +1,7 @@
 package ru.storeops.core.ops.support;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -81,6 +82,16 @@ public class OpsFakePortsConfig {
         @Override
         public Optional<UserSnapshot> findById(UUID userId) {
             return Optional.ofNullable(users.get(userId));
+        }
+
+        @Override
+        public Map<UUID, String> findNamesByIds(Collection<UUID> userIds) {
+            if (userIds == null || userIds.isEmpty()) {
+                return Map.of();
+            }
+            return users.entrySet().stream()
+                    .filter(e -> userIds.contains(e.getKey()))
+                    .collect(java.util.stream.Collectors.toMap(Map.Entry::getKey, e -> e.getValue().fullName()));
         }
 
         @Override

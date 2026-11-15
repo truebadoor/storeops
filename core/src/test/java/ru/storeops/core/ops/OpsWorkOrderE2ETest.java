@@ -283,6 +283,8 @@ class OpsWorkOrderE2ETest extends OpsE2eBase {
                                         size_bytes, original_name)
                 VALUES (?, ?, 'PHOTO_BEFORE', 'visit/photo1.jpg', 'image/jpeg', 2048, 'фото.jpg')
                 """, UUID.randomUUID(), visitId);
+        // #79: создатель для резолва имени в read-model
+        jdbc.update("UPDATE work_order SET created_by = ? WHERE id = ?", d.dispatcherId(), woId);
 
         mockMvc.perform(get("/api/work-orders/{id}", woId)
                         .header("Authorization", "Bearer " + dispatcherToken()))
@@ -304,6 +306,8 @@ class OpsWorkOrderE2ETest extends OpsE2eBase {
                 .andExpect(jsonPath("$.parts[0].quantity").value(2.0))
                 .andExpect(jsonPath("$.acceptances.length()").value(1))
                 .andExpect(jsonPath("$.acceptances[0].decision").value("REJECTED"))
+                .andExpect(jsonPath("$.acceptances[0].decidedByName").value("Диспетчер"))
+                .andExpect(jsonPath("$.createdByName").value("Диспетчер"))
                 .andExpect(jsonPath("$.attachments.length()").value(2))
                 .andExpect(jsonPath("$.attachments[*].downloadUrl").isNotEmpty());
     }

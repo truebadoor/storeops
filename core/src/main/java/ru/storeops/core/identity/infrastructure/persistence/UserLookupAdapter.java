@@ -1,9 +1,13 @@
 package ru.storeops.core.identity.infrastructure.persistence;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -49,6 +53,15 @@ public class UserLookupAdapter implements UserLookupPort {
         }
         Specification<UserRecord> spec = UserSpecifications.of(role, null, contractorId, true);
         return data.findAll(spec).stream().map(this::toSnapshot).toList();
+    }
+
+    @Override
+    public Map<UUID, String> findNamesByIds(Collection<UUID> userIds) {
+        if (userIds == null || userIds.isEmpty()) {
+            return Map.of();
+        }
+        return data.findAllById(userIds).stream()
+                .collect(Collectors.toMap(UserRecord::id, UserRecord::fullName, (a, b) -> a));
     }
 
     private Role parseRole(String roleName) {
