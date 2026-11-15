@@ -105,7 +105,7 @@ describe('подрядчики: список и CRUD', () => {
     const error = (await rejectionOf(archiveContractor('c-1'))) as ApiError;
 
     expect(error.status).toBe(409);
-    expect(error.detail).toBe('У подрядчика 1 незавершённых договоров — архивация невозможна');
+    expect(error.detail).toBe('ООО «СервисПро»: 1 незавершённый договор — архивация невозможна');
   });
 });
 
