@@ -4,12 +4,13 @@ import { Navigate, Route, Routes } from 'react-router';
 import { AuthProvider } from './AuthProvider';
 import { RouteGuard } from './RouteGuard';
 import { AppLayout } from './AppLayout';
-import { defaultCabinet, CABINETS } from './menu';
+import { cabinetNavRoutes, defaultCabinet, CABINETS } from './menu';
 import { useAuth } from './authContext';
 import { LoginPage } from '../pages/LoginPage';
 import { WorkOrdersPage } from '../pages/WorkOrdersPage';
 import { WorkOrderDetailsPage } from '../pages/WorkOrderDetailsPage';
 import { CabinetStubPage } from '../pages/CabinetStubPage';
+import { SectionStubPage } from '../pages/SectionStubPage';
 import { CabinetRouteGate } from './CabinetRouteGate';
 
 // '/' → дефолтный кабинет (первый по приоритету конфига). Если кабинетов нет —
@@ -54,6 +55,19 @@ export function App() {
             {/* W2-3: карточка наряда — общий роут без пункта меню (переиспользуется
                 кабинетами W4/W5/W6); гейт по ролям не нужен — скоупинг данных делает бэк. */}
             <Route path="work-orders/:id" element={<WorkOrderDetailsPage />} />
+            {/* W3-2: страницы-заглушки разделов кабинетов (меню «Справочники» и
+                «ППР-планы»); гейт — по ролям кабинета-владельца (CabinetRouteGate). */}
+            {cabinetNavRoutes().map((item) => (
+              <Route
+                key={item.path}
+                path={item.path}
+                element={
+                  <CabinetRouteGate path={item.cabinetPath}>
+                    <SectionStubPage title={item.label} />
+                  </CabinetRouteGate>
+                }
+              />
+            ))}
             <Route path="*" element={<Navigate to="/" replace />} />
           </Route>
         </Routes>

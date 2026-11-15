@@ -3,9 +3,11 @@
 Реальные тела ответов стека из `deploy/docker-compose.yml` (демо-сид V200):
 `me-…`/`users-…` — 2026-11-10 (W1-2), `login-…` — 2026-11-11 (W1-3),
 `work-order*…` — 2026-11-14 (W2-1), `work-order-200-details`/`work-order-200-accepted`
-— 2026-11-14 (W2-3, агрегаты карточки).
+— 2026-11-14 (W2-3, агрегаты карточки), `*…-200.json` справочников и `*…-4xx/409…`
+— 2026-11-15 (W3-2, изолированный стенд `stand.sh up --fresh`, сид V200 без мутаций).
 Используются юнит-тестами `../problem.test.ts`, `../../app/*.test.tsx`,
-`../workOrders.test.ts`, `../directories.test.ts`, `../../pages/WorkOrdersPage.test.tsx`,
+`../workOrders.test.ts`, `../directories.test.ts`, `../contracting.test.ts`,
+`../pmPlans.test.ts`, `../../pages/WorkOrdersPage.test.tsx`,
 `../../pages/WorkOrderDetailsPage.test.tsx` — поля тестов сверены с этими ответами.
 
 | Файл | Сценарий | Как получен |
@@ -19,6 +21,22 @@
 | `work-order-404.json` | `GET /api/work-orders/00000000-…-dead` → 404 | `curl -s http://localhost:8080/api/work-orders/00000000-0000-0000-0000-00000000dead -H "Authorization: Bearer <dispatcher-token>"` |
 | `work-order-409-invalid-transition.json` | `POST /api/work-orders/{NEW-id}/close` → 409 (невалидный переход, мутации нет) | `curl -s -X POST http://localhost:8080/api/work-orders/a0000000-0000-0000-0000-000000000001/close -H "Authorization: Bearer <dispatcher-token>" -H "Content-Type: application/json" -d '{}'` |
 | `incident-400-validation.json` | `POST /api/incidents` с пустым телом (диспетчер) → 400, `errors` «поле: сообщение» по 4 полям | `curl -s -X POST http://localhost:8081/api/incidents -H "Authorization: Bearer <dispatcher-token>" -H "Content-Type: application/json" -d '{}'` |
+| `networks-200.json` | `GET /api/networks?page=0&size=50` (админ) → 200, 3 сид-сети | `curl -s "$API/api/networks?page=0&size=50" -H "Authorization: Bearer <admin-token>"` |
+| `service-zones-200.json` | `GET /api/service-zones?page=0&size=50` (админ) → 200, 3 сид-зоны (у зоны нет `createdAt`) | `curl -s "$API/api/service-zones?page=0&size=50" -H "Authorization: Bearer <admin-token>"` |
+| `stores-200.json` | `GET /api/stores?page=0&size=20&status=ACTIVE` (админ) → 200, 12 сид-магазинов | `curl -s "$API/api/stores?page=0&size=20&status=ACTIVE" -H "Authorization: Bearer <admin-token>"` |
+| `equipment-200.json` | `GET /api/equipment?page=0&size=20` (админ) → 200, оборудование (гарантия истекла у части сид-позиций) | `curl -s "$API/api/equipment?page=0&size=20" -H "Authorization: Bearer <admin-token>"` |
+| `sensors-200.json` | `GET /api/sensors?page=0&size=20` (админ) → 200, 16 сид-датчиков (`kind` — свободная строка) | `curl -s "$API/api/sensors?page=0&size=20" -H "Authorization: Bearer <admin-token>"` |
+| `contractors-200.json` | `GET /api/contractors?page=0&size=20` (админ) → 200, 3 сид-подрядчика | `curl -s "$API/api/contractors?page=0&size=20" -H "Authorization: Bearer <admin-token>"` |
+| `contracts-200.json` | `GET /api/contracts?page=0&size=20` (админ) → 200, 5 сид-договоров (все ACTIVE, с `zoneIds`) | `curl -s "$API/api/contracts?page=0&size=20" -H "Authorization: Bearer <admin-token>"` |
+| `sla-policies-200.json` | `GET /api/sla-policies?page=0&size=50` (админ) → 200, 4 сид-политики (по приоритетам) | `curl -s "$API/api/sla-policies?page=0&size=50" -H "Authorization: Bearer <admin-token>"` |
+| `pm-plans-200.json` | `GET /api/pm-plans?page=0&size=20` (админ) → 200, 2 сид-плана ППР (MONTHLY/QUARTERLY, с чек-листами) | `curl -s "$API/api/pm-plans?page=0&size=20" -H "Authorization: Bearer <admin-token>"` |
+| `networks-400-validation.json` | `POST /api/networks` с `{}` (админ) → 400, `errors` по 2 обязательным полям | `curl -s -X POST "$API/api/networks" -H "Authorization: Bearer <admin-token>" -H "Content-Type: application/json" -d '{}'` |
+| `networks-403-forbidden.json` | `POST /api/networks` под диспетчером → 403 «Требуется одна из ролей: ADMIN» | `curl -s -X POST "$API/api/networks" -H "Authorization: Bearer <dispatcher-token>" -H "Content-Type: application/json" -d '{"code":"NET-NEW","name":"Новая сеть"}'` |
+| `networks-409-duplicate-code.json` | `POST /api/networks` с существующим `NET-ALPHA` → 409 (дубликат code) | `curl -s -X POST "$API/api/networks" -H "Authorization: Bearer <admin-token>" -H "Content-Type: application/json" -d '{"code":"NET-ALPHA","name":"Дубль"}'` |
+| `networks-409-active-stores.json` | `POST /api/networks/{alpha}/archive` → 409 (4 активных магазина, мутации нет) | `curl -s -X POST "$API/api/networks/10000000-…-0001/archive" -H "Authorization: Bearer <admin-token>"` |
+| `service-zones-409-active-stores.json` | `POST /api/service-zones/{север}/archive` → 409 (активные магазины, мутации нет) | `curl -s -X POST "$API/api/service-zones/20000000-…-0001/archive" -H "Authorization: Bearer <admin-token>"` |
+| `contractors-409-active-contracts.json` | `POST /api/contractors/{servispro}/archive` → 409 (незавершённые договоры) | `curl -s -X POST "$API/api/contractors/60000000-…-0001/archive" -H "Authorization: Bearer <admin-token>"` |
+| `sla-policies-409-active-plans.json` | `POST /api/sla-policies/{SLA-MEDIUM}/archive` → 409 (2 активных ППР-плана) | `curl -s -X POST "$API/api/sla-policies/70000000-…-0003/archive" -H "Authorization: Bearer <admin-token>"` |
 
 Про `work-orders-200.json`: стек на момент съёма жил с 2026-11-09, в БД 13 нарядов
 (5 сид + остатки smoke-прогонов W1). Страница `page=4&size=2` выбрана как последняя
@@ -45,3 +63,25 @@
   `WorkOrderView` openapi.yaml; и не заполняет `contractorName` (ключ отсутствует даже
   у назначенных нарядов). Типы — 1:1 по контракту, расхождение зафиксировано отдельным
   issue (см. TASK-CONTEXT).
+
+Наблюдения по контракту W3 (съём 2026-11-15, W3-2):
+
+- `PmPlanView` отдаёт `createdBy`/`createdAt`, которых **нет** в схеме
+  `PmPlanView` openapi.yaml; типы оставлены 1:1 контракту (лишние поля игнорируются),
+  расхождение — кандидат в отдельный issue (как `checklistTemplate` у `WorkOrderView`).
+- `SlaPolicyView` без `workingHours` не содержит ключа вовсе (не `null`) — поле
+  опциональное; `ServiceZoneView` не содержит `createdAt` (в схеме его нет).
+- `GET /api/networks` **не принимает `q`** (в контракте только `status`/`page`/`size`) —
+  фильтр поиска по сети на странице «Сети» (issue #118) без изменения контракта
+  невозможен; в W3-3 это ограничение нужно учесть (поиск делать по коду/имени на клиенте
+  или вынести issue на контракт).
+- 409 архивации подрядчика: `detail` «У подрядчика 1 незавершённых договоров…» —
+  счётчик договоров стоит в слоте, который читается как идентификатор подрядчика,
+  и не согласован при 1 (дефект формулировки core, issue #134).
+- `POST /api/pm-plans/{id}/generate`: openapi объявляет `requestBody: required: true`,
+  а бэк принимает запрос **без тела** (`@RequestBody(required = false)` в
+  `PmPlanController.generate`, пусто = все активные магазины сети плана). Клиент
+  соответствует бэку (`generatePmPlanWorkOrders(id)` без тела) — расхождение
+  контракта и реализации, не фронта.
+- Ошибки 403 security-фильтра и 409 контроллеров одинаково `application/problem+json`
+  без поля `type`; `errors[]` (валидация) есть только у 400.

@@ -1,10 +1,27 @@
 import { Button, Flex, Layout, Menu, Result, Tag, Typography, theme } from 'antd';
+import type { MenuProps } from 'antd';
 import { useMemo, useState } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router';
 import { cabinetsForRoles } from './menu';
 import { useAuth } from './authContext';
 
 const { Sider, Header, Content } = Layout;
+
+// Пункты меню: кабинет + его разделы (issue W3-2). Разделы — группы AntD (type:
+// 'group'): заголовок группы не кликабелен, пункты ведут на роуты-заглушки своих
+// страниц; подсветка — по pathname (selectedKeys), поэтому deep-link и F5
+// (ре-логин по ADR-8) возвращают пользователя в тот же пункт.
+function menuItemsForCabinets(cabinets: ReturnType<typeof cabinetsForRoles>): MenuProps['items'] {
+  return cabinets.flatMap((cabinet) => [
+    { key: cabinet.path, icon: cabinet.icon, label: cabinet.label },
+    ...(cabinet.groups ?? []).map((group) => ({
+      key: group.key,
+      type: 'group' as const,
+      label: group.label,
+      children: group.items.map((item) => ({ key: item.path, label: item.label })),
+    })),
+  ]);
+}
 
 // Главный layout кабинета (issue W1-4): Sider с меню, вычисленным из ролей
 // (union по конфигу), Header с профилем и logout, Content с вложенными маршрутами.
@@ -14,6 +31,7 @@ export function AppLayout() {
   const location = useLocation();
   const { token } = theme.useToken();
   const cabinets = useMemo(() => cabinetsForRoles(user?.roles ?? []), [user?.roles]);
+  const items = useMemo(() => menuItemsForCabinets(cabinets), [cabinets]);
   const [collapsed, setCollapsed] = useState(false);
 
   // Пустое состояние: ни одна роль пользователя не даёт кабинета (issue W1-4 п.4).
@@ -51,11 +69,7 @@ export function AppLayout() {
           theme="dark"
           mode="inline"
           selectedKeys={[location.pathname]}
-          items={cabinets.map((cabinet) => ({
-            key: cabinet.path,
-            icon: cabinet.icon,
-            label: cabinet.label,
-          }))}
+          items={items}
           onClick={({ key }) => navigate(String(key))}
         />
       </Sider>
