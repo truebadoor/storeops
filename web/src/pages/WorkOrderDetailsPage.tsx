@@ -336,7 +336,7 @@ function HistoryTimeline({ history }: { history: StatusHistoryEntry[] }) {
             {entry.comment && <Typography.Text type="secondary">{entry.comment}</Typography.Text>}
             {entry.actorUserId && (
               <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                Актёр: {entry.actorUserId}
+                Инициатор: {entry.actorUserId}
               </Typography.Text>
             )}
           </Space>
