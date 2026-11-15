@@ -334,9 +334,9 @@ function HistoryTimeline({ history }: { history: StatusHistoryEntry[] }) {
               </Typography.Text>
             </Space>
             {entry.comment && <Typography.Text type="secondary">{entry.comment}</Typography.Text>}
-            {entry.actorUserId && (
+            {(entry.actorUserName || entry.actorUserId) && (
               <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                Инициатор: {entry.actorUserId}
+                Инициатор: {entry.actorUserName ?? entry.actorUserId}
               </Typography.Text>
             )}
           </Space>
@@ -502,9 +502,9 @@ export function WorkOrderDetailsPage() {
           </Descriptions.Item>
           <Descriptions.Item label="Создан">
             <div>{formatDateTime(order.createdAt)}</div>
-            {order.createdBy && (
+            {(order.createdByName || order.createdBy) && (
               <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                {order.createdBy}
+                {order.createdByName ?? order.createdBy}
               </Typography.Text>
             )}
           </Descriptions.Item>
@@ -573,7 +573,7 @@ export function WorkOrderDetailsPage() {
                   </Space>
                   {acceptance.comment && <Typography.Text>{acceptance.comment}</Typography.Text>}
                   <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                    Решение: {acceptance.decidedBy}
+                    Решение: {acceptance.decidedByName ?? acceptance.decidedBy}
                   </Typography.Text>
                 </Space>
               </Card>

@@ -67,6 +67,8 @@ export interface StatusHistoryEntry {
   fromStatus?: WorkOrderStatus | null;
   toStatus: WorkOrderStatus;
   actorUserId?: string | null;
+  /** openapi: имя актёра перехода (резолв по справочнику; null = не резолвилось). */
+  actorUserName?: string | null;
   comment?: string | null;
   occurredAt: string;
 }
@@ -168,6 +170,8 @@ export interface AcceptanceView {
   decision: AcceptanceDecision;
   comment?: string | null;
   decidedBy: string;
+  /** openapi: имя принявшего решение (резолв по справочнику; null = не резолвилось). */
+  decidedByName?: string | null;
   decidedAt: string;
 }
 
@@ -220,6 +224,8 @@ export interface WorkOrderView {
   resolutionBreached?: boolean;
   cancelReason?: string | null;
   createdBy?: string | null;
+  /** openapi: имя создателя (резолв по справочнику; null = не резолвилось). */
+  createdByName?: string | null;
   createdAt: string;
   acceptedAt?: string | null;
   closedAt?: string | null;

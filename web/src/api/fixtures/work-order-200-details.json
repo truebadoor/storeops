@@ -1,1 +1,169 @@
-{"id":"a0000000-0000-0000-0000-000000000003","number":"WO-2026-000003","networkId":"10000000-0000-0000-0000-000000000001","storeId":"30000000-0000-0000-0000-000000000002","storeName":"Альфа Ритейл — Мытищи","equipmentId":"40000000-0000-0000-0000-000000000005","origin":"PM","pmPlanId":"75000000-0000-0000-0000-000000000001","title":"ППР: обслуживание холодильного оборудования — ALFA-002 (Мытищи)","description":"Регламентное обслуживание по плану «Ежемесячное ППР холодильного оборудования».","priority":"MEDIUM","slaPolicyId":"70000000-0000-0000-0000-000000000003","status":"SUBMITTED","contractorId":"60000000-0000-0000-0000-000000000001","contractorName":"ООО «СервисПро»","technicianId":"80000000-0000-0000-0000-000000000015","technicianName":"Алексей Морозов","plannedWindowFrom":"2026-11-12T17:29:47.783128Z","plannedWindowTo":"2026-11-12T19:29:47.783128Z","reactionDeadline":"2026-11-12T15:59:47.783128Z","arrivalDeadline":"2026-11-12T18:59:47.783128Z","resolutionDeadline":"2026-11-13T14:59:47.783128Z","reactionBreached":false,"arrivalBreached":false,"resolutionBreached":false,"createdBy":"80000000-0000-0000-0000-000000000002","createdAt":"2026-11-12T14:29:47.783128Z","checklistTemplate":[{"id":"condenser_clean","label":"Чистка конденсатора"},{"id":"door_seal","label":"Проверка уплотнителя двери"},{"id":"temp_check","label":"Контроль температуры"}],"statusHistory":[{"id":4,"toStatus":"NEW","actorUserId":"80000000-0000-0000-0000-000000000002","comment":"Наряд создан из ППР-плана","occurredAt":"2026-11-12T14:29:47.783128Z"},{"id":5,"fromStatus":"NEW","toStatus":"ASSIGNED","actorUserId":"80000000-0000-0000-0000-000000000002","comment":"Назначен: СервисПро / Алексей Морозов","occurredAt":"2026-11-12T14:59:47.783128Z"},{"id":6,"fromStatus":"ASSIGNED","toStatus":"ACKNOWLEDGED","actorUserId":"80000000-0000-0000-0000-000000000015","comment":"Принято в работу","occurredAt":"2026-11-12T16:29:47.783128Z"},{"id":7,"fromStatus":"ACKNOWLEDGED","toStatus":"EN_ROUTE","actorUserId":"80000000-0000-0000-0000-000000000015","comment":"Техник выехал","occurredAt":"2026-11-12T17:29:47.783128Z"},{"id":8,"fromStatus":"EN_ROUTE","toStatus":"IN_PROGRESS","actorUserId":"80000000-0000-0000-0000-000000000015","comment":"Чек-ин на объекте","occurredAt":"2026-11-12T18:29:47.783128Z"},{"id":9,"fromStatus":"IN_PROGRESS","toStatus":"SUBMITTED","actorUserId":"80000000-0000-0000-0000-000000000015","comment":"Работы выполнены, сдано на приёмку","occurredAt":"2026-11-13T09:29:47.783128Z"}],"slaTimers":[{"id":"b0000000-0000-0000-0000-000000000004","kind":"REACTION","dueAt":"2026-11-12T15:59:47.783128Z","status":"MET","escalatedLevel":0},{"id":"b0000000-0000-0000-0000-000000000005","kind":"ARRIVAL","dueAt":"2026-11-12T18:59:47.783128Z","status":"MET","escalatedLevel":0},{"id":"b0000000-0000-0000-0000-000000000006","kind":"RESOLUTION","dueAt":"2026-11-13T14:59:47.783128Z","status":"MET","escalatedLevel":0}],"visits":[{"id":"e0000000-0000-0000-0000-000000000001","workOrderId":"a0000000-0000-0000-0000-000000000003","technicianId":"80000000-0000-0000-0000-000000000015","clientOperationId":"seed-wo-03-checkin-1","checkinAt":"2026-11-12T18:29:47.783128Z","checkoutAt":"2026-11-12T19:29:47.783128Z","latitude":55.911,"longitude":37.73,"geofenceOk":true,"distanceM":12,"checklistResult":[{"id":"condenser_clean","answer":"OK"},{"id":"door_seal","answer":"OK"},{"id":"temp_check","answer":"OK","comment":"Температура камеры -18.2°C"}],"status":"COMPLETED","attachments":[]}],"parts":[{"id":"f0000000-0000-0000-0000-000000000001","workOrderId":"a0000000-0000-0000-0000-000000000003","name":"Фильтр-осушитель 12 мм","partCode":"FD-12","quantity":1.000,"unit":"шт","unitPrice":3400.00,"comment":"Замена при дозаправке системы","recordedBy":"80000000-0000-0000-0000-000000000015","createdAt":"2026-11-14T15:29:47.783128Z"}],"acceptances":[],"attachments":[]}
+{
+  "id": "a0000000-0000-0000-0000-000000000003",
+  "number": "WO-2026-000003",
+  "networkId": "10000000-0000-0000-0000-000000000001",
+  "storeId": "30000000-0000-0000-0000-000000000002",
+  "storeName": "Альфа Ритейл — Мытищи",
+  "equipmentId": "40000000-0000-0000-0000-000000000005",
+  "origin": "PM",
+  "pmPlanId": "75000000-0000-0000-0000-000000000001",
+  "title": "ППР: обслуживание холодильного оборудования — ALFA-002 (Мытищи)",
+  "description": "Регламентное обслуживание по плану «Ежемесячное ППР холодильного оборудования».",
+  "priority": "MEDIUM",
+  "slaPolicyId": "70000000-0000-0000-0000-000000000003",
+  "status": "SUBMITTED",
+  "contractorId": "60000000-0000-0000-0000-000000000001",
+  "contractorName": "ООО «СервисПро»",
+  "technicianId": "80000000-0000-0000-0000-000000000015",
+  "technicianName": "Алексей Морозов",
+  "plannedWindowFrom": "2026-11-12T17:29:47.783128Z",
+  "plannedWindowTo": "2026-11-12T19:29:47.783128Z",
+  "reactionDeadline": "2026-11-12T15:59:47.783128Z",
+  "arrivalDeadline": "2026-11-12T18:59:47.783128Z",
+  "resolutionDeadline": "2026-11-13T14:59:47.783128Z",
+  "reactionBreached": false,
+  "arrivalBreached": false,
+  "resolutionBreached": false,
+  "createdBy": "80000000-0000-0000-0000-000000000002",
+  "createdAt": "2026-11-12T14:29:47.783128Z",
+  "checklistTemplate": [
+    {
+      "id": "condenser_clean",
+      "label": "Чистка конденсатора"
+    },
+    {
+      "id": "door_seal",
+      "label": "Проверка уплотнителя двери"
+    },
+    {
+      "id": "temp_check",
+      "label": "Контроль температуры"
+    }
+  ],
+  "statusHistory": [
+    {
+      "id": 4,
+      "toStatus": "NEW",
+      "actorUserId": "80000000-0000-0000-0000-000000000002",
+      "comment": "Наряд создан из ППР-плана",
+      "occurredAt": "2026-11-12T14:29:47.783128Z",
+      "actorUserName": "Ирина Смирнова"
+    },
+    {
+      "id": 5,
+      "fromStatus": "NEW",
+      "toStatus": "ASSIGNED",
+      "actorUserId": "80000000-0000-0000-0000-000000000002",
+      "comment": "Назначен: СервисПро / Алексей Морозов",
+      "occurredAt": "2026-11-12T14:59:47.783128Z",
+      "actorUserName": "Ирина Смирнова"
+    },
+    {
+      "id": 6,
+      "fromStatus": "ASSIGNED",
+      "toStatus": "ACKNOWLEDGED",
+      "actorUserId": "80000000-0000-0000-0000-000000000015",
+      "comment": "Принято в работу",
+      "occurredAt": "2026-11-12T16:29:47.783128Z",
+      "actorUserName": "Алексей Морозов"
+    },
+    {
+      "id": 7,
+      "fromStatus": "ACKNOWLEDGED",
+      "toStatus": "EN_ROUTE",
+      "actorUserId": "80000000-0000-0000-0000-000000000015",
+      "comment": "Техник выехал",
+      "occurredAt": "2026-11-12T17:29:47.783128Z",
+      "actorUserName": "Алексей Морозов"
+    },
+    {
+      "id": 8,
+      "fromStatus": "EN_ROUTE",
+      "toStatus": "IN_PROGRESS",
+      "actorUserId": "80000000-0000-0000-0000-000000000015",
+      "comment": "Чек-ин на объекте",
+      "occurredAt": "2026-11-12T18:29:47.783128Z",
+      "actorUserName": "Алексей Морозов"
+    },
+    {
+      "id": 9,
+      "fromStatus": "IN_PROGRESS",
+      "toStatus": "SUBMITTED",
+      "actorUserId": "80000000-0000-0000-0000-000000000015",
+      "comment": "Работы выполнены, сдано на приёмку",
+      "occurredAt": "2026-11-13T09:29:47.783128Z",
+      "actorUserName": "Алексей Морозов"
+    }
+  ],
+  "slaTimers": [
+    {
+      "id": "b0000000-0000-0000-0000-000000000004",
+      "kind": "REACTION",
+      "dueAt": "2026-11-12T15:59:47.783128Z",
+      "status": "MET",
+      "escalatedLevel": 0
+    },
+    {
+      "id": "b0000000-0000-0000-0000-000000000005",
+      "kind": "ARRIVAL",
+      "dueAt": "2026-11-12T18:59:47.783128Z",
+      "status": "MET",
+      "escalatedLevel": 0
+    },
+    {
+      "id": "b0000000-0000-0000-0000-000000000006",
+      "kind": "RESOLUTION",
+      "dueAt": "2026-11-13T14:59:47.783128Z",
+      "status": "MET",
+      "escalatedLevel": 0
+    }
+  ],
+  "visits": [
+    {
+      "id": "e0000000-0000-0000-0000-000000000001",
+      "workOrderId": "a0000000-0000-0000-0000-000000000003",
+      "technicianId": "80000000-0000-0000-0000-000000000015",
+      "clientOperationId": "seed-wo-03-checkin-1",
+      "checkinAt": "2026-11-12T18:29:47.783128Z",
+      "checkoutAt": "2026-11-12T19:29:47.783128Z",
+      "latitude": 55.911,
+      "longitude": 37.73,
+      "geofenceOk": true,
+      "distanceM": 12,
+      "checklistResult": [
+        {
+          "id": "condenser_clean",
+          "answer": "OK"
+        },
+        {
+          "id": "door_seal",
+          "answer": "OK"
+        },
+        {
+          "id": "temp_check",
+          "answer": "OK",
+          "comment": "Температура камеры -18.2°C"
+        }
+      ],
+      "status": "COMPLETED",
+      "attachments": []
+    }
+  ],
+  "parts": [
+    {
+      "id": "f0000000-0000-0000-0000-000000000001",
+      "workOrderId": "a0000000-0000-0000-0000-000000000003",
+      "name": "Фильтр-осушитель 12 мм",
+      "partCode": "FD-12",
+      "quantity": 1,
+      "unit": "шт",
+      "unitPrice": 3400,
+      "comment": "Замена при дозаправке системы",
+      "recordedBy": "80000000-0000-0000-0000-000000000015",
+      "createdAt": "2026-11-14T15:29:47.783128Z"
+    }
+  ],
+  "acceptances": [],
+  "attachments": [],
+  "createdByName": "Ирина Смирнова"
+}

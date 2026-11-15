@@ -1856,6 +1856,7 @@ components:
         resolutionBreached: { type: boolean }
         cancelReason: { type: string, nullable: true }
         createdBy: { type: string, format: uuid, nullable: true }
+        createdByName: { type: string, nullable: true, description: 'Имя создателя (резолв по справочнику; null = не удалось резолвить)' }
         createdAt: { type: string, format: date-time }
         acceptedAt: { type: string, format: date-time, nullable: true }
         closedAt: { type: string, format: date-time, nullable: true }
@@ -1897,6 +1898,7 @@ components:
         fromStatus: { $ref: '#/components/schemas/WorkOrderStatus', nullable: true }
         toStatus: { $ref: '#/components/schemas/WorkOrderStatus' }
         actorUserId: { type: string, format: uuid, nullable: true }
+        actorUserName: { type: string, nullable: true, description: 'Имя актёра перехода (резолв по справочнику; null = не удалось резолвить)' }
         comment: { type: string, nullable: true }
         occurredAt: { type: string, format: date-time }
 
@@ -1973,6 +1975,7 @@ components:
         decision: { type: string, enum: [ACCEPTED, REJECTED] }
         comment: { type: string, nullable: true }
         decidedBy: { type: string, format: uuid }
+        decidedByName: { type: string, nullable: true, description: 'Имя принявшего решение (резолв по справочнику; null = не удалось резолвить)' }
         decidedAt: { type: string, format: date-time }
 
     ActView:
