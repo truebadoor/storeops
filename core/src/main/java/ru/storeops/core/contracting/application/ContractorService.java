@@ -18,6 +18,7 @@ import ru.storeops.core.shared.application.port.CurrentUserPort;
 import ru.storeops.core.shared.domain.DomainRuleViolationException;
 import ru.storeops.core.shared.domain.NotFoundException;
 import ru.storeops.core.shared.domain.Role;
+import ru.storeops.core.shared.domain.RussianPlural;
 
 /**
  * Use cases подрядчиков. Запись — ADMIN. Чтение — все внутренние роли;
@@ -96,8 +97,10 @@ public class ContractorService {
         if (contractor.status() == EntityStatus.ACTIVE) {
             long openContracts = contracts.countNonTerminatedByContractor(id);
             if (openContracts > 0) {
-                throw new DomainRuleViolationException(
-                        "У подрядчика %d незавершённых договоров — архивация невозможна".formatted(openContracts));
+                throw new DomainRuleViolationException("%s: %s — архивация невозможна".formatted(
+                        contractor.name(),
+                        RussianPlural.count(openContracts, "незавершённый договор",
+                                "незавершённых договора", "незавершённых договоров")));
             }
             contractor.archive(clock.now());
             contractors.save(contractor);

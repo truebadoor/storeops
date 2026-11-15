@@ -35,7 +35,7 @@
 | `networks-409-duplicate-code.json` | `POST /api/networks` с существующим `NET-ALPHA` → 409 (дубликат code) | `curl -s -X POST "$API/api/networks" -H "Authorization: Bearer <admin-token>" -H "Content-Type: application/json" -d '{"code":"NET-ALPHA","name":"Дубль"}'` |
 | `networks-409-active-stores.json` | `POST /api/networks/{alpha}/archive` → 409 (4 активных магазина, мутации нет) | `curl -s -X POST "$API/api/networks/10000000-…-0001/archive" -H "Authorization: Bearer <admin-token>"` |
 | `service-zones-409-active-stores.json` | `POST /api/service-zones/{север}/archive` → 409 (активные магазины, мутации нет) | `curl -s -X POST "$API/api/service-zones/20000000-…-0001/archive" -H "Authorization: Bearer <admin-token>"` |
-| `contractors-409-active-contracts.json` | `POST /api/contractors/{servispro}/archive` → 409 (незавершённые договоры) | `curl -s -X POST "$API/api/contractors/60000000-…-0001/archive" -H "Authorization: Bearer <admin-token>"` |
+| `contractors-409-active-contracts.json` | `POST /api/contractors/{servispro}/archive` → 409 (незавершённые договоры) | `curl -s -X POST "$API/api/contractors/60000000-…-0001/archive" -H "Authorization: Bearer <admin-token>"` (переснят 2026-11-15, #134) |
 | `sla-policies-409-active-plans.json` | `POST /api/sla-policies/{SLA-MEDIUM}/archive` → 409 (2 активных ППР-плана) | `curl -s -X POST "$API/api/sla-policies/70000000-…-0003/archive" -H "Authorization: Bearer <admin-token>"` |
 
 Про `work-orders-200.json`: стек на момент съёма жил с 2026-11-09, в БД 13 нарядов
@@ -76,7 +76,11 @@
   серверный поиск.
 - 409 архивации подрядчика: `detail` «У подрядчика 1 незавершённых договоров…» —
   счётчик договоров стоит в слоте, который читается как идентификатор подрядчика,
-  и не согласован при 1 (дефект формулировки core, issue #134).
+  и не согласован при 1 (дефект формулировки core, issue #134). Исправлено
+  в #134: фикстура `contractors-409-active-contracts.json` переснята 2026-11-15
+  с живого бэка (стенд `stand.sh up --fresh`, сид V200): `detail` теперь
+  «ООО «СервисПро»: 1 незавершённый договор — архивация невозможна»
+  (имя подрядчика + согласованный счётчик).
 - `POST /api/pm-plans/{id}/generate`: openapi объявляет `requestBody: required: true`,
   а бэк принимает запрос **без тела** (`@RequestBody(required = false)` в
   `PmPlanController.generate`, пусто = все активные магазины сети плана). Клиент
