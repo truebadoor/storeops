@@ -2,9 +2,9 @@
 // CRUD, архивация и генерация нарядов origin=PM (POST /{id}/generate).
 // Сеть не используется — адаптер axios подменяется.
 import { afterEach, describe, expect, it } from 'vitest';
-import type { AxiosResponse } from 'axios';
 import { http } from './http';
 import { clearToken } from './token';
+import { adapterCapturing, bodyOf } from '../test/apiTestUtils';
 import {
   archivePmPlan,
   createPmPlan,
@@ -15,27 +15,6 @@ import {
 } from './pmPlans';
 import pmPlans200 from './fixtures/pm-plans-200.json';
 import workOrder from './fixtures/work-order-200-details.json';
-
-interface CapturedCall {
-  method?: string;
-  url?: string;
-  params: unknown;
-  data: unknown;
-}
-
-function adapterCapturing(response: Partial<AxiosResponse>): CapturedCall[] {
-  const seen: CapturedCall[] = [];
-  http.defaults.adapter = (config) => {
-    seen.push({ method: config.method, url: config.url, params: config.params, data: config.data });
-    return Promise.resolve({ status: 200, statusText: '', headers: {}, ...response, config } as AxiosResponse);
-  };
-  return seen;
-}
-
-// К адаптеру transformRequest уже применён: тело POST/PATCH — JSON-строка.
-function bodyOf(request: CapturedCall): unknown {
-  return JSON.parse(request.data as string);
-}
 
 afterEach(() => {
   http.defaults.adapter = undefined;

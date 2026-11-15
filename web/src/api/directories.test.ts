@@ -2,11 +2,10 @@
 // каскад техников по подрядчику, разбор конвертов) и контракт-слой W3-2 (серверная
 // пагинация, CRUD, архивация, ветки ошибок 400/403/409). Сеть не используется.
 import { afterEach, describe, expect, it } from 'vitest';
-import type { AxiosResponse } from 'axios';
-import { AxiosError } from 'axios';
 import { http } from './http';
 import { ApiError } from './problem';
 import { clearToken } from './token';
+import { adapterCapturing, bodyOf, rejectionOf } from '../test/apiTestUtils';
 import {
   archiveEquipment,
   archiveNetwork,
@@ -48,20 +47,6 @@ import networks400 from './fixtures/networks-400-validation.json';
 import networks403 from './fixtures/networks-403-forbidden.json';
 import networks409duplicate from './fixtures/networks-409-duplicate-code.json';
 import networks409archive from './fixtures/networks-409-active-stores.json';
-
-interface CapturedRequest {
-  url?: string;
-  params: unknown;
-}
-
-function adapterCapturing(response: Partial<AxiosResponse>): CapturedRequest[] {
-  const seen: CapturedRequest[] = [];
-  http.defaults.adapter = (config) => {
-    seen.push({ url: config.url, params: config.params });
-    return Promise.resolve({ status: 200, statusText: '', headers: {}, ...response, config } as AxiosResponse);
-  };
-  return seen;
-}
 
 afterEach(() => {
   http.defaults.adapter = undefined;
@@ -161,53 +146,9 @@ describe('справочники: пути и параметры', () => {
 
 // ======================= W3-2: контракт-слой справочников ======================
 
-interface CapturedCall {
-  method?: string;
-  url?: string;
-  params: unknown;
-  data: unknown;
-}
-
-/** Адаптер с поддержкой статусов ошибок (как в workOrders.test.ts): не-2xx → AxiosError,
- *  который интерцептор http.ts превращает в ApiError (problem+json). */
-function adapterCapturingWithStatus(response: Partial<AxiosResponse>): CapturedCall[] {
-  const seen: CapturedCall[] = [];
-  http.defaults.adapter = (config) => {
-    seen.push({ method: config.method, url: config.url, params: config.params, data: config.data });
-    const res = { status: 200, statusText: '', headers: {}, ...response, config } as AxiosResponse;
-    if (config.validateStatus && !config.validateStatus(res.status)) {
-      return Promise.reject(
-        new AxiosError(
-          `Request failed with status code ${res.status}`,
-          AxiosError.ERR_BAD_REQUEST,
-          config,
-          undefined,
-          res,
-        ),
-      );
-    }
-    return Promise.resolve(res);
-  };
-  return seen;
-}
-
-async function rejectionOf(promise: Promise<unknown>): Promise<unknown> {
-  try {
-    await promise;
-  } catch (e) {
-    return e;
-  }
-  throw new Error('ожидалось отклонение, а промис разрешился');
-}
-
-// К адаптеру transformRequest уже применён: тело POST/PATCH — JSON-строка.
-function bodyOf(request: CapturedCall): unknown {
-  return JSON.parse(request.data as string);
-}
-
 describe('справочники W3-2: серверная пагинация', () => {
   it('listNetworksPage — фильтр status + страница, конверт живой фикстуры', async () => {
-    const seen = adapterCapturingWithStatus({ data: networks200 });
+    const seen = adapterCapturing({ data: networks200 });
 
     const page = await listNetworksPage({ status: 'ACTIVE', page: 0, size: 20 });
 
@@ -220,7 +161,7 @@ describe('справочники W3-2: серверная пагинация', (
   });
 
   it('пустые фильтры не отправляются (omitEmptyQuery)', async () => {
-    const seen = adapterCapturingWithStatus({ data: networks200 });
+    const seen = adapterCapturing({ data: networks200 });
 
     await listNetworksPage({ status: undefined, page: 1, size: 50 });
 
@@ -228,7 +169,7 @@ describe('справочники W3-2: серверная пагинация', (
   });
 
   it('listServiceZonesPage — фильтр status, конверт живой фикстуры', async () => {
-    const seen = adapterCapturingWithStatus({ data: zones200 });
+    const seen = adapterCapturing({ data: zones200 });
 
     const page = await listServiceZonesPage({ status: 'ACTIVE', page: 0, size: 50 });
 
@@ -240,7 +181,7 @@ describe('справочники W3-2: серверная пагинация', (
   });
 
   it('listStoresPage — все фильтры (сеть/зона/status/q) + страница', async () => {
-    const seen = adapterCapturingWithStatus({ data: stores200 });
+    const seen = adapterCapturing({ data: stores200 });
 
     const page = await listStoresPage({
       networkId: 'n-1',
@@ -265,7 +206,7 @@ describe('справочники W3-2: серверная пагинация', (
   });
 
   it('listStoresPage — пробельный q не отправляется', async () => {
-    const seen = adapterCapturingWithStatus({ data: stores200 });
+    const seen = adapterCapturing({ data: stores200 });
 
     await listStoresPage({ q: '   ', page: 2 });
 
@@ -273,7 +214,7 @@ describe('справочники W3-2: серверная пагинация', (
   });
 
   it('listEquipmentPage — storeId/kind/status/q', async () => {
-    const seen = adapterCapturingWithStatus({ data: equipment200 });
+    const seen = adapterCapturing({ data: equipment200 });
 
     const page = await listEquipmentPage({
       storeId: 's-1',
@@ -294,7 +235,7 @@ describe('справочники W3-2: серверная пагинация', (
   });
 
   it('listSensorsPage — storeId/equipmentId', async () => {
-    const seen = adapterCapturingWithStatus({ data: sensors200 });
+    const seen = adapterCapturing({ data: sensors200 });
 
     const page = await listSensorsPage({ storeId: 's-1', equipmentId: 'e-1' });
 
@@ -307,7 +248,7 @@ describe('справочники W3-2: серверная пагинация', (
 
 describe('справочники W3-2: CRUD и архивация', () => {
   it('сеть — get/create/update/archive: пути и методы', async () => {
-    const seen = adapterCapturingWithStatus({ data: networks200.content[0] });
+    const seen = adapterCapturing({ data: networks200.content[0] });
 
     await getNetwork('n-1');
     await createNetwork({ code: 'NET-NEW', name: 'Новая сеть' });
@@ -325,7 +266,7 @@ describe('справочники W3-2: CRUD и архивация', () => {
   });
 
   it('зона — get/create/update/archive: пути и методы', async () => {
-    const seen = adapterCapturingWithStatus({ data: zones200.content[0] });
+    const seen = adapterCapturing({ data: zones200.content[0] });
 
     await getServiceZone('z-1');
     await createServiceZone({ name: 'Юг', description: 'Южное направление' });
@@ -342,7 +283,7 @@ describe('справочники W3-2: CRUD и архивация', () => {
   });
 
   it('магазин — get/create/update/archive: пути и методы', async () => {
-    const seen = adapterCapturingWithStatus({ data: stores200.content[0] });
+    const seen = adapterCapturing({ data: stores200.content[0] });
     const request = {
       networkId: 'n-1',
       code: 'ALFA-013',
@@ -369,7 +310,7 @@ describe('справочники W3-2: CRUD и архивация', () => {
   });
 
   it('оборудование — get/create/update/archive: пути и методы', async () => {
-    const seen = adapterCapturingWithStatus({ data: equipment200.content[0] });
+    const seen = adapterCapturing({ data: equipment200.content[0] });
     const request = {
       storeId: 's-1',
       code: 'ALFA-001-RF-99',
@@ -397,7 +338,7 @@ describe('справочники W3-2: CRUD и архивация', () => {
   });
 
   it('датчик — get/create/update/archive: пути и методы (kind — строка)', async () => {
-    const seen = adapterCapturingWithStatus({ data: sensors200.content[0] });
+    const seen = adapterCapturing({ data: sensors200.content[0] });
     const request = {
       equipmentId: 'e-1',
       storeId: 's-1',
@@ -425,7 +366,7 @@ describe('справочники W3-2: CRUD и архивация', () => {
 
 describe('справочники W3-2: ветки ошибок problem+json', () => {
   it('400 — ошибки валидации из errors[]', async () => {
-    adapterCapturingWithStatus({
+    adapterCapturing({
       status: 400,
       data: networks400,
       headers: { 'content-type': 'application/problem+json' },
@@ -441,7 +382,7 @@ describe('справочники W3-2: ветки ошибок problem+json', ()
   });
 
   it('403 — нет роли на запись', async () => {
-    adapterCapturingWithStatus({
+    adapterCapturing({
       status: 403,
       data: networks403,
       headers: { 'content-type': 'application/problem+json' },
@@ -454,7 +395,7 @@ describe('справочники W3-2: ветки ошибок problem+json', ()
   });
 
   it('409 — дубликат code при создании', async () => {
-    adapterCapturingWithStatus({
+    adapterCapturing({
       status: 409,
       data: networks409duplicate,
       headers: { 'content-type': 'application/problem+json' },
@@ -469,7 +410,7 @@ describe('справочники W3-2: ветки ошибок problem+json', ()
   });
 
   it('409 — архивация сети с активными магазинами', async () => {
-    adapterCapturingWithStatus({
+    adapterCapturing({
       status: 409,
       data: networks409archive,
       headers: { 'content-type': 'application/problem+json' },

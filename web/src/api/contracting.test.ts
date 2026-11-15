@@ -3,11 +3,10 @@
 // договора, activate/terminate, ветки ошибок 409 по живым фикстурам problem+json.
 // Сеть не используется — адаптер axios подменяется.
 import { afterEach, describe, expect, it } from 'vitest';
-import type { AxiosResponse } from 'axios';
-import { AxiosError } from 'axios';
 import { http } from './http';
 import { ApiError } from './problem';
 import { clearToken } from './token';
+import { adapterCapturing, bodyOf, rejectionOf } from '../test/apiTestUtils';
 import {
   activateContract,
   archiveContractor,
@@ -32,50 +31,6 @@ import contracts200 from './fixtures/contracts-200.json';
 import sla200 from './fixtures/sla-policies-200.json';
 import contractors409 from './fixtures/contractors-409-active-contracts.json';
 import sla409 from './fixtures/sla-policies-409-active-plans.json';
-
-interface CapturedCall {
-  method?: string;
-  url?: string;
-  params: unknown;
-  data: unknown;
-}
-
-/** Адаптер с поддержкой статусов ошибок (как в workOrders.test.ts): не-2xx → AxiosError,
- *  который интерцептор http.ts превращает в ApiError (problem+json). */
-function adapterCapturing(response: Partial<AxiosResponse>): CapturedCall[] {
-  const seen: CapturedCall[] = [];
-  http.defaults.adapter = (config) => {
-    seen.push({ method: config.method, url: config.url, params: config.params, data: config.data });
-    const res = { status: 200, statusText: '', headers: {}, ...response, config } as AxiosResponse;
-    if (config.validateStatus && !config.validateStatus(res.status)) {
-      return Promise.reject(
-        new AxiosError(
-          `Request failed with status code ${res.status}`,
-          AxiosError.ERR_BAD_REQUEST,
-          config,
-          undefined,
-          res,
-        ),
-      );
-    }
-    return Promise.resolve(res);
-  };
-  return seen;
-}
-
-async function rejectionOf(promise: Promise<unknown>): Promise<unknown> {
-  try {
-    await promise;
-  } catch (e) {
-    return e;
-  }
-  throw new Error('ожидалось отклонение, а промис разрешился');
-}
-
-// К адаптеру transformRequest уже применён: тело POST/PATCH/PUT — JSON-строка.
-function bodyOf(request: CapturedCall): unknown {
-  return JSON.parse(request.data as string);
-}
 
 afterEach(() => {
   http.defaults.adapter = undefined;
@@ -278,6 +233,8 @@ describe('SLA-политики: список и CRUD', () => {
     const error = (await rejectionOf(archiveSlaPolicy('p-1'))) as ApiError;
 
     expect(error.status).toBe(409);
-    expect(error.detail).toBe('На SLA-политику ссылаются 2 активных ППР-планов — архивация невозможна');
+    expect(error.detail).toBe(
+      'На SLA-политику ссылаются 2 активных ППР-планов — архивация невозможна',
+    );
   });
 });

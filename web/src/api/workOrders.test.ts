@@ -2,11 +2,10 @@
 // отправляются), разбор PageEnvelope по живой фикстуре, ветки ошибок 404/409
 // по problem+json-фикстурам. Сеть не используется — адаптер axios подменяется.
 import { afterEach, describe, expect, it } from 'vitest';
-import type { AxiosResponse } from 'axios';
-import { AxiosError } from 'axios';
 import { http } from './http';
 import { ApiError } from './problem';
 import { clearToken } from './token';
+import { adapterCapturing, bodyOf, rejectionOf } from '../test/apiTestUtils';
 import {
   assignWorkOrder,
   cancelWorkOrder,
@@ -20,48 +19,6 @@ import type { PageEnvelope, WorkOrderView } from './types';
 import list200 from './fixtures/work-orders-200.json';
 import order404 from './fixtures/work-order-404.json';
 import close409 from './fixtures/work-order-409-invalid-transition.json';
-
-interface CapturedRequest {
-  method?: string;
-  url?: string;
-  params: unknown;
-  data: unknown;
-}
-
-function adapterCapturing(response: Partial<AxiosResponse>): CapturedRequest[] {
-  const seen: CapturedRequest[] = [];
-  http.defaults.adapter = (config) => {
-    seen.push({ method: config.method, url: config.url, params: config.params, data: config.data });
-    const res = { status: 200, statusText: '', headers: {}, ...response, config } as AxiosResponse;
-    if (config.validateStatus && !config.validateStatus(res.status)) {
-      return Promise.reject(
-        new AxiosError(
-          `Request failed with status code ${res.status}`,
-          AxiosError.ERR_BAD_REQUEST,
-          config,
-          undefined,
-          res,
-        ),
-      );
-    }
-    return Promise.resolve(res);
-  };
-  return seen;
-}
-
-async function rejectionOf(promise: Promise<unknown>): Promise<unknown> {
-  try {
-    await promise;
-  } catch (e) {
-    return e;
-  }
-  throw new Error('ожидалось отклонение, а промис разрешился');
-}
-
-// К адаптеру transformRequest уже применён: тело POST — JSON-строка.
-function bodyOf(request: CapturedRequest): unknown {
-  return JSON.parse(request.data as string);
-}
 
 afterEach(() => {
   http.defaults.adapter = undefined;
