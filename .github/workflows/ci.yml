@@ -101,6 +101,18 @@ jobs:
       - name: Validate docs/api/openapi.yaml
         run: python3 scripts/validate-openapi.py
 
+  # Скрипты стенда (#138): stand.sh поднимает/снимает изолированный стенд задачи,
+  # на нём же крутится живая верификация всех PR. Тест гоняется на заглушках
+  # docker/curl/node — демону и сети не нужно.
+  scripts:
+    name: Shell script tests (stand.sh)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Run stand.sh tests
+        run: bash scripts/tests/stand.test.sh
+
   # W1-1 (#2): job web запускается только при изменениях в web/** или в самом workflow —
   # чтобы PR по бэку/докам не гоняли фронтовый тулинг. Остальные jobs без изменений.
   changes:

@@ -12,10 +12,10 @@
 # Внутренняя сеть compose не меняется (core↔postgres↔nginx по именам),
 # nginx проксирует на core по имени — наружные порты ему не важны.
 #
-# Использование:
-#   scripts/stand.sh up [--fresh] [--name <id>]   # поднять (+ снять прежний)
-#   scripts/stand.sh down                          # снять текущий (down -v)
-#   scripts/stand.sh info                          # показать текущий
+# Использование (скрипты в git без execute-бита — запускать через bash):
+#   bash scripts/stand.sh up [--fresh] [--name <id>]   # поднять (+ снять прежний)
+#   bash scripts/stand.sh down                          # снять текущий (down -v)
+#   bash scripts/stand.sh info                          # показать текущий
 #
 # Порт переменные подаются как OS-env (приоритет выше deploy/.env):
 #   CORE_EXPOSE=127.0.0.1:<свободный>, WEB_EXPOSE=127.0.0.1:<свободный>,
@@ -55,10 +55,35 @@ state_get() { # state_get <ключ> — прочитать из deploy/.env.sta
   [ -f "$ROOT_DIR/$STATE_FILE" ] && grep -E "^$1=" "$ROOT_DIR/$STATE_FILE" | tail -1 | cut -d= -f2- || true
 }
 
-current_stand_id() {
-  local id
-  id="$(state_get STAND_ID)"
-  [ -n "$id" ] && echo "$id" || echo "storeops" # нет файла = дефолтный проект
+# deploy/.env — локальное окружение стека (git-ignored), compose требует
+# ${JWT_SECRET:?}. На чистом клоне файла нет: собираем из .env.example со
+# сгенерированным секретом, иначе up падает ещё до подъёма контейнеров.
+ensure_env_file() {
+  local env_file="$ROOT_DIR/deploy/.env" example="$ROOT_DIR/deploy/.env.example" secret
+  [ -f "$env_file" ] && return 0
+  [ -f "$example" ] || die "нет ни deploy/.env, ни deploy/.env.example — нечем поднять стек"
+  secret="$(head -c 48 /dev/urandom | base64 | tr -d '\n')"
+  [ -n "$secret" ] || die "не удалось сгенерировать JWT_SECRET (/dev/urandom, base64)"
+  sed "s|^JWT_SECRET=.*|JWT_SECRET=$secret|" "$example" > "$env_file"
+  log "deploy/.env отсутствовал — создан из .env.example (JWT_SECRET сгенерирован)"
+}
+
+# write_state <id> <core_port> <web_port> <pg_port> — состояние стенда.
+# Пишется ДО ожидания готовности и smoke: если стенд не поднимется или smoke
+# упрётся, .env.stand всё равно останется, и `stand.sh down` снимет свой стенд.
+write_state() { # write_state <id> <core> <web> <pg>
+  cat > "$ROOT_DIR/$STATE_FILE" <<EOF
+# Текущий изолированный стенд (scripts/stand.sh). Файл локальный, в git не попадает (.env.*).
+STAND_ID=$1
+CORE_EXPOSE=127.0.0.1:$2
+WEB_EXPOSE=127.0.0.1:$3
+PG_EXPOSE=127.0.0.1:$4
+CORE_PORT=$2
+WEB_PORT=$3
+PG_PORT=$4
+API_BASE_URL=http://127.0.0.1:$2
+WEB_URL=http://127.0.0.1:$3
+EOF
 }
 
 # --- снять указанный проект с томами (ошибки игнорируем: стенда может не быть) ---
@@ -78,13 +103,23 @@ cmd_up() {
     shift
   done
 
-  # 1) прежний стенд: по --fresh снимаем его с томами (правило §6.1)
+  # 0) окружение: на чистом клоне deploy/.env нет — собираем (см. ensure_env_file)
+  ensure_env_file
+
+  # 1) прежний стенд: по --fresh снимаем его с томами (правило §6.1).
+  #    Файла состояния нет → прежний стенд неизвестен: НЕ трогаем дефолтный
+  #    проект 'storeops' (он скриптом не управляется, иначе можно снести чужой
+  #    демо-стек — #138).
   local prev stand_id
-  prev="$(current_stand_id)"
+  prev="$(state_get STAND_ID)"
   stand_id="${name:-stand-$(date +%s | tail -c 6)}"
   if [ "$fresh" -eq 1 ]; then
-    log "--fresh: снимаю прежний стенд '$prev' (down -v)…"
-    drop_stand "$prev"
+    if [ -n "$prev" ]; then
+      log "--fresh: снимаю прежний стенд '$prev' (down -v)…"
+      drop_stand "$prev"
+    else
+      log "--fresh: файла состояния нет ($STATE_FILE) — прежний стенд не снимаю; дефолтный проект 'storeops' скриптом не управляется"
+    fi
   elif [ "$stand_id" = "$prev" ] && [ -n "$(docker compose -f "$ROOT_DIR/$COMPOSE_FILE" -p "$prev" ps -q 2>/dev/null)" ]; then
     die "стенд '$prev' уже поднят; для пересоздания используйте --fresh, для ПАРАЛЛЕЛЬНОГО стенда — другое --name <id>"
   fi
@@ -103,7 +138,10 @@ cmd_up() {
   PG_EXPOSE="127.0.0.1:$pg_port" \
     docker compose -f "$ROOT_DIR/$COMPOSE_FILE" -p "$stand_id" up -d --build
 
-  # 4) ожидание core (compose сам ждёт postgres→core healthy, но healthcheck ≠ готовность HTTP)
+  # 4) состояние — до ожидания готовности и smoke (см. write_state)
+  write_state "$stand_id" "$core_port" "$web_port" "$pg_port"
+
+  # 5) ожидание core (compose сам ждёт postgres→core healthy, но healthcheck ≠ готовность HTTP)
   log "жду готовность core (до ${CORE_WAIT_SEC}s)…"
   local waited=0
   until curl -sf "http://127.0.0.1:$core_port/actuator/health" >/dev/null 2>&1; do
@@ -112,35 +150,26 @@ cmd_up() {
     sleep 3
   done
 
-  # 5) smoke --quick на этом стенде
-  if BASE_URL="http://127.0.0.1:$core_port" "$ROOT_DIR/scripts/smoke.sh" --quick; then
+  # 6) smoke --quick на этом стенде (через bash: в git скрипты без execute-бита)
+  if BASE_URL="http://127.0.0.1:$core_port" bash "$ROOT_DIR/scripts/smoke.sh" --quick; then
     log "SMOKE OK"
   else
-    die "smoke --quick упал на новом стенде"
+    die "smoke --quick упал на новом стенде (стенд '$stand_id' остался поднят: снять — bash scripts/stand.sh down)"
   fi
 
-  # 6) состояние стенда
-  cat > "$ROOT_DIR/$STATE_FILE" <<EOF
-# Текущий изолированный стенд (scripts/stand.sh). Файл локальный, в git не попадает (.env.*).
-STAND_ID=$stand_id
-CORE_EXPOSE=127.0.0.1:$core_port
-WEB_EXPOSE=127.0.0.1:$web_port
-PG_EXPOSE=127.0.0.1:$pg_port
-CORE_PORT=$core_port
-WEB_PORT=$web_port
-PG_PORT=$pg_port
-API_BASE_URL=http://127.0.0.1:$core_port
-WEB_URL=http://127.0.0.1:$web_port
-EOF
   log "стенд '$stand_id' готов:"
   log "  UI:  http://127.0.0.1:$web_port   (вход dispatcher / Demo1234!)"
-  log "  API: http://127.0.0.1:$core_port  (smoke: BASE_URL=http://127.0.0.1:$core_port ./scripts/smoke.sh)"
-  log "  состояние: $STATE_FILE; снять: scripts/stand.sh down"
+  log "  API: http://127.0.0.1:$core_port  (smoke: BASE_URL=http://127.0.0.1:$core_port bash scripts/smoke.sh)"
+  log "  состояние: $STATE_FILE; снять: bash scripts/stand.sh down"
 }
 
 cmd_down() {
   local id
-  id="$(current_stand_id)"
+  id="$(state_get STAND_ID)"
+  # Файла состояния нет → стенд неизвестен. Дефолтный проект 'storeops'
+  # скриптом не управляется: снимать его здесь нельзя (можно снести чужой
+  # демо-стек — #138).
+  [ -n "$id" ] || die "нет файла состояния $STATE_FILE — снимать нечего; дефолтный проект 'storeops' скриптом не управляется (если стенд поднят вручную: docker compose -f $ROOT_DIR/$COMPOSE_FILE -p <id> down -v)"
   log "снимаю стенд '$id' (down -v)…"
   drop_stand "$id"
   rm -f "$ROOT_DIR/$STATE_FILE"

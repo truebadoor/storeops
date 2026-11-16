@@ -4,14 +4,14 @@
 #
 # Требования: bash, curl и python3/python (основной движок JSON-парсинга);
 # если рабочего python нет — используется node (fallback). jq НЕ используется.
-# Интерпретатор можно задать вручную: SMOKE_PY=/path/to/python ./scripts/smoke.sh
+# Интерпретатор можно задать вручную: SMOKE_PY=/path/to/python bash scripts/smoke.sh
 #
 # Параметры:
 #   BASE_URL   — база API (default http://localhost:8080)
 #   --quick    — только health + login (быстрая проверка деплоя)
 #   --verbose  — печатать тела ответов шагов
-# Использование:
-#   ./scripts/smoke.sh [--quick] [--verbose]
+# Использование (в git скрипты без execute-бита — запускать через bash):
+#   bash scripts/smoke.sh [--quick] [--verbose]
 # Сценарий (полный):
 #   health → login dispatcher → создать incident → assign (сид) →
 #   login technician → acknowledge → en-route → check-in (гео магазина) →
