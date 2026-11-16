@@ -35,6 +35,11 @@ public class ServiceZoneRepositoryAdapter implements ServiceZoneRepository {
                     zone.status().name(), zone.createdAt(), zone.updatedAt()));
         } else {
             entity.update(zone.name(), zone.description(), now);
+            // #141: архивация — часть состояния, как в остальных адаптерах; без этого
+            // archive отвечал 200 ARCHIVED, но в БД статус оставался ACTIVE.
+            if (zone.status() == EntityStatus.ARCHIVED && !"ARCHIVED".equals(entity.status())) {
+                entity.archive(now);
+            }
         }
         return zone;
     }

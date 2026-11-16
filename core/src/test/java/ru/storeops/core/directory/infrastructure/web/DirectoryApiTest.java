@@ -600,6 +600,12 @@ class DirectoryApiTest extends AbstractIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("ARCHIVED"));
 
+        // #141: статус сохранён в БД, а не только в ответе archive (GET по id)
+        mockMvc.perform(get("/api/service-zones/{id}", emptyZone)
+                        .header("Authorization", "Bearer " + admin))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("ARCHIVED"));
+
         // повторная архивация идемпотентна
         mockMvc.perform(post("/api/service-zones/{id}/archive", emptyZone)
                         .header("Authorization", "Bearer " + admin))
