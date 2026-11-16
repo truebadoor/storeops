@@ -16,11 +16,13 @@ import { ServiceZonesPage } from '../pages/ServiceZonesPage';
 import { StoresPage } from '../pages/StoresPage';
 import { EquipmentPage } from '../pages/EquipmentPage';
 import { SensorsPage } from '../pages/SensorsPage';
+import { ContractorsPage } from '../pages/ContractorsPage';
+import { ContractsPage } from '../pages/ContractsPage';
 import { CabinetRouteGate } from './CabinetRouteGate';
 
-// W3-3/W3-4/W3-5: страницы «Сети», «Зоны обслуживания», «Магазины», «Оборудование»
-// и «Датчики» — реальные экраны; прочие пункты меню остаются заглушками до своих
-// шагов (W3-6…W3-8).
+// W3-3/W3-4/W3-5/W3-6: страницы «Сети», «Зоны обслуживания», «Магазины»,
+// «Оборудование», «Датчики», «Подрядчики» и «Договоры» — реальные экраны; прочие
+// пункты меню остаются заглушками до своих шагов (W3-7…W3-8).
 function SectionPage({ path, title }: { path: string; title: string }) {
   if (path === '/dispatcher/networks') {
     return <NetworksPage />;
@@ -36,6 +38,12 @@ function SectionPage({ path, title }: { path: string; title: string }) {
   }
   if (path === '/dispatcher/sensors') {
     return <SensorsPage />;
+  }
+  if (path === '/dispatcher/contractors') {
+    return <ContractorsPage />;
+  }
+  if (path === '/dispatcher/contracts') {
+    return <ContractsPage />;
   }
   return <SectionStubPage title={title} />;
 }
