@@ -12,6 +12,9 @@ export default [
   js.configs.recommended,
   ...tseslint.configs.recommended,
   prettier,
+  // eol-last — конвенция репозитория: файл заканчивается переводом строки (#144).
+  // Стоит после eslint-config-prettier: тот выключает правило как формат-зависимое.
+  { rules: { 'eol-last': ['error', 'always'] } },
   {
     files: ['**/*.{ts,tsx}'],
     languageOptions: {
