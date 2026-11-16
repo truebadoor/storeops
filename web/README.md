@@ -52,7 +52,7 @@ Dev-сервер проксирует на `http://localhost:8080` пути ко
 | `npm run dev` | Dev-сервер Vite с прокси на бэк (:8080) |
 | `npm run build` | Прод-сборка в `dist/` |
 | `npm run preview` | Локальный просмотр прод-сборки |
-| `npm run lint` | ESLint |
+| `npm run lint` | ESLint (в т.ч. `eol-last` — перевод строки в конце файла, #144) |
 | `npm run typecheck` | `tsc --noEmit` (app + node конфиги) |
 | `npm run test` | vitest (single run) |
 | `npm run format` | Prettier (запись) |
