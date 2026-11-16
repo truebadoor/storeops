@@ -70,7 +70,7 @@
 docker compose -f deploy/docker-compose.yml down
 docker compose -f deploy/docker-compose.yml up -d --build
 docker compose -f deploy/docker-compose.yml ps        # все — Healthy
-./scripts/smoke.sh --quick                             # health + login
+bash scripts/smoke.sh --quick                          # health + login
 ```
 
 ### Фаза 1 — read-only: список (чек-лист W2-2, вход `dispatcher`)
@@ -92,7 +92,7 @@ docker compose -f deploy/docker-compose.yml ps        # все — Healthy
 # Прямо на core (:8080): nginx (:8081) /actuator не проксирует сознательно —
 # health-шаг smoke на BASE_URL=8081 получает SPA index.html и падает (issue #62).
 # API-шаги смоука (/api/...) через :8080 идентичны; UI-верификация наряда ниже — на :8081.
-./scripts/smoke.sh --verbose
+bash scripts/smoke.sh --verbose
 ```
 
 Полный smoke (20 шагов, на core :8080) создаёт живой наряд полного ЖЦ: инцидент → assign → acknowledge → en-route → check-in (гео магазина) → чек-лист → **2 фото** → запчасть → submit → приёмка ACCEPTED → акт → close. Id созданного наряда — из вывода smoke (или список на :8081: `origin=INCIDENT`, статус CLOSED, самый новый). Затем в UI (`dispatcher`, :8081): карточка этого наряда — секция вложений рендерится через Bearer→blob→objectURL (AntD Image), подписи `kind` (PHOTO_BEFORE/PHOTO_AFTER), приёмка и акт заполнены, статус CLOSED. Smoke на одной БД можно гонять повторно (уникальные `clientOperationId`).
@@ -129,7 +129,7 @@ docker compose -f deploy/docker-compose.yml up -d --build
 
 ### Фаза 8 — гигиена
 
-Повторный `./scripts/smoke.sh --quick`; `cd web && npm run lint && npm run typecheck && npm run test && npm run build`; после пуша PR W2-6 — CI main зелёный.
+Повторный `bash scripts/smoke.sh --quick`; `cd web && npm run lint && npm run typecheck && npm run test && npm run build`; после пуша PR W2-6 — CI main зелёный.
 
 ### Фаза 9 — docs-PR W2-6
 
