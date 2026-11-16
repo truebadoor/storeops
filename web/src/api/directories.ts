@@ -86,6 +86,8 @@ export async function listEquipment(storeId?: string): Promise<PageEnvelope<Equi
 /** Фильтры страницы справочника (page/size + фильтры конкретного эндпоинта). */
 export interface NetworkListParams {
   status?: DirectoryStatus;
+  /** Поиск по code/name (серверный, добавлен в бэк #133); W3-3 использует. */
+  q?: string;
   page?: number;
   size?: number;
 }

@@ -1,5 +1,7 @@
 // Переиспользуемые UI-компоненты и словари подписей нарядов, общие для страниц кабинетов.
 export { showProblem } from './notifications';
+export { applyProblemErrors } from './problemForm';
+export { DirectoryStatusTag } from './directoryUi';
 export {
   STATUS_BADGES,
   PRIORITY_TAGS,
