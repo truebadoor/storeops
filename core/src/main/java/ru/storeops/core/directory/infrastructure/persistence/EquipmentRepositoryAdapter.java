@@ -100,6 +100,9 @@ public class EquipmentRepositoryAdapter implements EquipmentRepository {
         if (criteria.storeId() != null) {
             parts.add((root, query, cb) -> cb.equal(root.get("storeId"), criteria.storeId()));
         }
+        if (criteria.networkId() != null) {
+            parts.add(StoreScopes.storeIdInNetwork(criteria.networkId()));
+        }
         if (criteria.kind() != null) {
             parts.add((root, query, cb) -> cb.equal(root.get("kind"), criteria.kind().name()));
         }

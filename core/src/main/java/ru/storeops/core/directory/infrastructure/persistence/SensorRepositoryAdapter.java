@@ -70,6 +70,9 @@ public class SensorRepositoryAdapter implements SensorRepository {
         if (criteria.equipmentId() != null) {
             parts.add((root, query, cb) -> cb.equal(root.get("equipmentId"), criteria.equipmentId()));
         }
+        if (criteria.networkId() != null) {
+            parts.add(StoreScopes.storeIdInNetwork(criteria.networkId()));
+        }
         Page<SensorEntity> page = jpa.findAll(Specification.allOf(parts), pageable);
         return new PageSlice<>(page.getContent().stream().map(SensorRepositoryAdapter::toDomain).toList(),
                 page.getTotalElements());
