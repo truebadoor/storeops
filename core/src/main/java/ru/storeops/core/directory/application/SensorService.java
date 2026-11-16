@@ -27,6 +27,9 @@ import ru.storeops.core.shared.domain.Role;
 
 /**
  * Use cases датчиков. Запись — ADMIN или NETWORK_MANAGER сети магазина (иначе 403).
+ * Чтение списка скоупится по claim network_id (#151, по образцу StoreService #148):
+ * пользователь с сетевым скоупом (NETWORK_MANAGER) видит только датчики магазинов своей
+ * сети; пересечение скоупа и фильтра storeId (чужой магазин) → пустая страница (#80).
  * store_id датчика обязан совпадать с магазином оборудования (409 при расхождении).
  */
 @Service
@@ -85,8 +88,12 @@ public class SensorService {
 
     @Transactional(readOnly = true)
     public PageResponse<SensorView> list(UUID storeId, UUID equipmentId, PageRequest pageRequest) {
-        currentUser.require();
-        PageSlice<Sensor> slice = sensors.search(new SensorCriteria(storeId, equipmentId), pageRequest);
+        CurrentUser user = currentUser.require();
+        // Read-scope по claim network_id (#151, по образцу StoreService #148): менеджер сети
+        // видит только датчики магазинов своей сети; пересечение скоупа и фильтра storeId
+        // (чужой магазин) → пустая страница через скоуп-подзапрос, не подмена (#80).
+        PageSlice<Sensor> slice =
+                sensors.search(new SensorCriteria(storeId, equipmentId, user.networkId()), pageRequest);
         return PageResponses.from(slice, pageRequest, SensorService::toView);
     }
 

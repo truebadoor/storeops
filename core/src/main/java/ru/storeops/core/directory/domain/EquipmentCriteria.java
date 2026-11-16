@@ -8,5 +8,7 @@ public record EquipmentCriteria(
         UUID storeId,
         EquipmentKind kind,
         EquipmentStatus status,
-        String q) {
+        String q,
+        /** Скоуп сети (claim network_id): оборудование только магазинов этой сети; null — без скоупа. */
+        UUID networkId) {
 }

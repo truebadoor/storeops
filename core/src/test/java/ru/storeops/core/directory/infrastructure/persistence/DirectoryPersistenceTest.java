@@ -261,7 +261,7 @@ class DirectoryPersistenceTest extends AbstractIntegrationTest {
         assertThat(sensors.existsByEquipmentAndCode(item.id(), "T-1", sensor.id())).isFalse();
 
         var byEquipment = sensors.search(
-                new ru.storeops.core.directory.domain.SensorCriteria(store.id(), item.id()),
+                new ru.storeops.core.directory.domain.SensorCriteria(store.id(), item.id(), null),
                 PageRequest.of(0, 10));
         assertThat(byEquipment.content()).extracting(Sensor::id).containsExactly(sensor.id());
     }
