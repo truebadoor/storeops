@@ -72,4 +72,10 @@ public class ServiceZoneEntity {
         this.description = description;
         this.updatedAt = updatedAt;
     }
+
+    /** Архивация: в отличие от update, меняет статус (issue #141). */
+    public void archive(Instant updatedAt) {
+        this.status = "ARCHIVED";
+        this.updatedAt = updatedAt;
+    }
 }
