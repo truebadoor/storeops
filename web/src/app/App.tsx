@@ -11,7 +11,21 @@ import { WorkOrdersPage } from '../pages/WorkOrdersPage';
 import { WorkOrderDetailsPage } from '../pages/WorkOrderDetailsPage';
 import { CabinetStubPage } from '../pages/CabinetStubPage';
 import { SectionStubPage } from '../pages/SectionStubPage';
+import { NetworksPage } from '../pages/NetworksPage';
+import { ServiceZonesPage } from '../pages/ServiceZonesPage';
 import { CabinetRouteGate } from './CabinetRouteGate';
+
+// W3-3: страницы «Сети» и «Зоны обслуживания» — реальные экраны; прочие пункты
+// меню остаются заглушками до своих шагов (W3-4…W3-8).
+function SectionPage({ path, title }: { path: string; title: string }) {
+  if (path === '/dispatcher/networks') {
+    return <NetworksPage />;
+  }
+  if (path === '/dispatcher/service-zones') {
+    return <ServiceZonesPage />;
+  }
+  return <SectionStubPage title={title} />;
+}
 
 // '/' → дефолтный кабинет (первый по приоритету конфига). Если кабинетов нет —
 // null: layout сам покажет пустое состояние «Нет доступных кабинетов».
@@ -63,7 +77,7 @@ export function App() {
                 path={item.path}
                 element={
                   <CabinetRouteGate path={item.cabinetPath}>
-                    <SectionStubPage title={item.label} />
+                    <SectionPage path={item.path} title={item.label} />
                   </CabinetRouteGate>
                 }
               />

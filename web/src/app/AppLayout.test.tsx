@@ -65,18 +65,15 @@ describe('AppLayout', () => {
     expect(screen.getByRole('menuitem', { name: 'Планы ППР' })).toBeInTheDocument();
   });
 
-  it('админ: разделов диспетчерской не видит (union по ролям без чужих пунктов)', () => {
+  // issue #118: ADMIN — единственная роль с правом записи справочников, поэтому
+  // получает и рабочий кабинет, и «Администрирование» («ADMIN может всё»).
+  it('админ: видит рабочий кабинет с разделами диспетчерской и «Администрирование»', () => {
     renderLayout(authValue({ user: admin }));
 
-    expect(screen.queryByText('Справочники')).not.toBeInTheDocument();
-    expect(screen.queryByRole('menuitem', { name: 'Сети' })).not.toBeInTheDocument();
-  });
-
-  it('админ: видит только свой кабинет (union по ролям без чужих пунктов)', () => {
-    renderLayout(authValue({ user: admin }));
-
+    expect(screen.getByRole('menuitem', { name: /Диспетчерская/ })).toBeInTheDocument();
+    expect(screen.getByText('Справочники')).toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: 'Сети' })).toBeInTheDocument();
     expect(screen.getByRole('menuitem', { name: /Администрирование/ })).toBeInTheDocument();
-    expect(screen.queryByRole('menuitem', { name: 'Диспетчерская' })).not.toBeInTheDocument();
   });
 
   it('пользователь с несколькими кабинетами видит их все', () => {

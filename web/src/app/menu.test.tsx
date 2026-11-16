@@ -28,7 +28,10 @@ describe('cabinetsForRoles', () => {
     expect(cabinetsForRoles(['TECHNICIAN']).map((c) => c.path)).toEqual(['/technician']);
     expect(cabinetsForRoles(['STORE_DIRECTOR']).map((c) => c.path)).toEqual(['/store']);
     expect(cabinetsForRoles(['CONTRACTOR_MANAGER']).map((c) => c.path)).toEqual(['/contractor']);
-    expect(cabinetsForRoles(['ADMIN']).map((c) => c.path)).toEqual(['/admin']);
+  });
+
+  it('ADMIN → рабочий кабинет + администрирование (issue #118: «ADMIN может всё»)', () => {
+    expect(cabinetsForRoles(['ADMIN']).map((c) => c.path)).toEqual(['/dispatcher', '/admin']);
   });
 
   it('комбинация ролей → union без дублей, порядок по приоритету конфига', () => {
@@ -56,7 +59,8 @@ describe('cabinetsForRoles', () => {
 describe('defaultCabinet', () => {
   it('первый по приоритету конфига из доступных пользователю', () => {
     expect(defaultCabinet(['DISPATCHER'])?.path).toBe('/dispatcher');
-    expect(defaultCabinet(['ADMIN', 'TECHNICIAN'])?.path).toBe('/technician');
+    expect(defaultCabinet(['ADMIN'])?.path).toBe('/dispatcher');
+    expect(defaultCabinet(['TECHNICIAN', 'STORE_DIRECTOR'])?.path).toBe('/technician');
   });
 
   it('без доступных кабинетов → undefined', () => {

@@ -41,10 +41,14 @@ export const CABINETS: readonly CabinetConfig[] = [
     path: '/dispatcher',
     label: 'Диспетчерская',
     icon: <AppstoreOutlined />,
-    roles: ['DISPATCHER', 'OPERATIONS_HEAD', 'NETWORK_MANAGER'],
+    // ADMIN — решение владельца 2026-11-16 (issue #118, «ADMIN может всё»): запись
+    // справочников (POST/PATCH/archive) в контракте доступна только ADMIN, а без
+    // этой роли ADMIN не попадал в кабинет (CabinetRouteGate) и не мог ни открыть
+    // страницы, ни сохранить запись. Кабинеты W4–W8 (личные «Мои наряды» и т.п.)
+    // ADMIN не добавляются.
+    roles: ['DISPATCHER', 'OPERATIONS_HEAD', 'NETWORK_MANAGER', 'ADMIN'],
     // Разделы диспетчерской (W3-2): «Справочники» — 8 страниц W3-3…W3-7,
-    // «ППР-планы» — страница W3-8. Роли кабинета не меняются (решение владельца
-    // 2026-11-15: /admin остаётся заглушкой до W8).
+    // «ППР-планы» — страница W3-8. /admin остаётся заглушкой до W8.
     groups: [
       {
         key: 'dispatcher-directories',
