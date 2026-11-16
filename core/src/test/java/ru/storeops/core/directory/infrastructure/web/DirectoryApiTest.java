@@ -410,6 +410,50 @@ class DirectoryApiTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void listStores_networkManagerScopedToOwnNetwork_filterIntersectionEmpty() throws Exception {
+        String admin = adminToken();
+        UUID ownNetwork = createNetwork(admin, uniq("net"));
+        UUID otherNetwork = createNetwork(admin, uniq("net"));
+        UUID ownStore = createStore(admin, ownNetwork, null, uniq("AAA"));
+        createStore(admin, otherNetwork, null, uniq("BBB"));
+        String manager = networkManagerToken(ownNetwork);
+
+        // NETWORK_MANAGER с claim network_id → только магазины своей сети (#148),
+        // чужие сети из БД не попадают в ответ
+        mockMvc.perform(get("/api/stores")
+                        .header("Authorization", "Bearer " + manager)
+                        .param("size", "200"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.content.length()").value(1))
+                .andExpect(jsonPath("$.content[0].id").value(ownStore.toString()));
+
+        // фильтр по своей сети — свой магазин
+        mockMvc.perform(get("/api/stores")
+                        .header("Authorization", "Bearer " + manager)
+                        .param("networkId", ownNetwork.toString()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.content[0].id").value(ownStore.toString()));
+
+        // пересечение скоупа и фильтра (чужая сеть) → честная пустая страница,
+        // не подмена данными своей сети (#80)
+        mockMvc.perform(get("/api/stores")
+                        .header("Authorization", "Bearer " + manager)
+                        .param("networkId", otherNetwork.toString()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(0))
+                .andExpect(jsonPath("$.content.length()").value(0));
+
+        // DISPATCHER без network_id → без скоупинга: чужой магазин виден
+        mockMvc.perform(get("/api/stores")
+                        .header("Authorization", "Bearer " + dispatcherToken())
+                        .param("networkId", otherNetwork.toString()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(1));
+    }
+
+    @Test
     void equipment_duplicateCodeAndQrConflict409() throws Exception {
         String admin = adminToken();
         UUID networkId = createNetwork(admin, uniq("net"));
