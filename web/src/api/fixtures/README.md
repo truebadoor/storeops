@@ -7,14 +7,15 @@
 — 2026-11-15 (W3-2, изолированный стенд `stand.sh up --fresh`, сид V200 без мутаций),
 `stores-4xx/409…` — 2026-11-16 (W3-4, изолированный стенд `stand.sh up --fresh`),
 `equipment-4xx/409…`/`sensors-4xx/409…` — 2026-11-17 (W3-5, изолированный стенд `stand.sh up --fresh`),
-`contractors-4xx…`/`contracts-4xx/409…` — 2026-11-17 (W3-6, изолированный стенд `stand.sh up --fresh`).
+`contractors-4xx…`/`contracts-4xx/409…` — 2026-11-17 (W3-6, изолированный стенд `stand.sh up --fresh`),
+`sla-policies-4xx…` — 2026-11-17 (W3-7, изолированный стенд `stand.sh up --fresh`).
 Используются юнит-тестами `../problem.test.ts`, `../../app/*.test.tsx`,
 `../workOrders.test.ts`, `../directories.test.ts`, `../contracting.test.ts`,
 `../pmPlans.test.ts`, `../../pages/WorkOrdersPage.test.tsx`,
 `../../pages/WorkOrderDetailsPage.test.tsx`, `../../pages/StoresPage.test.tsx`,
 `../../pages/EquipmentPage.test.tsx`, `../../pages/SensorsPage.test.tsx`,
-`../../pages/ContractorsPage.test.tsx`, `../../pages/ContractsPage.test.tsx` —
-поля тестов сверены с этими ответами.
+`../../pages/ContractorsPage.test.tsx`, `../../pages/ContractsPage.test.tsx`,
+`../../pages/SlaPoliciesPage.test.tsx` — поля тестов сверены с этими ответами.
 
 | Файл | Сценарий | Как получен |
 |---|---|---|
@@ -50,6 +51,8 @@
 | `contracts-409-duplicate-number.json` | `POST /api/contracts` с существующим (networkId, number) → 409 (дубликат) | `curl -s -X POST "$API/api/contracts" -H "Authorization: Bearer <admin-token>" -H "Content-Type: application/json" -d '{"contractorId":"60000000-…-0001","networkId":"10000000-…-0001","number":"AL-2026/001","validFrom":"2026-11-01","validUntil":"2027-11-01"}'` |
 | `contracts-409-activate-no-zones.json` | `POST /api/contracts/{DRAFT}/activate` без зон → 409 | `curl -s -X POST "$API/api/contracts/<draft-id>/activate" -H "Authorization: Bearer <admin-token>"` (DRAFT создан без `zoneIds`) |
 | `sla-policies-200.json` | `GET /api/sla-policies?page=0&size=50` (админ) → 200, 4 сид-политики (по приоритетам) | `curl -s "$API/api/sla-policies?page=0&size=50" -H "Authorization: Bearer <admin-token>"` |
+| `sla-policies-400-validation.json` | `POST /api/sla-policies` с `{}` (админ) → 400, `errors` по 6 обязательным полям | `curl -s -X POST "$API/api/sla-policies" -H "Authorization: Bearer <admin-token>" -H "Content-Type: application/json" -d '{}'` |
+| `sla-policies-403-forbidden.json` | `POST /api/sla-policies` под диспетчером → 403 «Требуется одна из ролей: ADMIN» | `curl -s -X POST "$API/api/sla-policies" -H "Authorization: Bearer <dispatcher-token>" -H "Content-Type: application/json" -d '{"code":"SLA-NEW","name":"Новая","priority":"LOW","reactionMinutes":1,"arrivalMinutes":1,"resolutionMinutes":1}'` |
 | `pm-plans-200.json` | `GET /api/pm-plans?page=0&size=20` (админ) → 200, 2 сид-плана ППР (MONTHLY/QUARTERLY, с чек-листами) | `curl -s "$API/api/pm-plans?page=0&size=20" -H "Authorization: Bearer <admin-token>"` |
 | `networks-400-validation.json` | `POST /api/networks` с `{}` (админ) → 400, `errors` по 2 обязательным полям | `curl -s -X POST "$API/api/networks" -H "Authorization: Bearer <admin-token>" -H "Content-Type: application/json" -d '{}'` |
 | `networks-403-forbidden.json` | `POST /api/networks` под диспетчером → 403 «Требуется одна из ролей: ADMIN» | `curl -s -X POST "$API/api/networks" -H "Authorization: Bearer <dispatcher-token>" -H "Content-Type: application/json" -d '{"code":"NET-NEW","name":"Новая сеть"}'` |

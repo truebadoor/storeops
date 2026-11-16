@@ -1,0 +1,1 @@
+{"detail":"Некорректное тело запроса","instance":"/api/sla-policies","status":400,"title":"Bad Request","errors":["priority: must not be null","code: must not be blank","arrivalMinutes: must not be null","resolutionMinutes: must not be null","name: must not be blank","reactionMinutes: must not be null"]}
