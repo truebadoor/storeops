@@ -12,6 +12,7 @@ export {
 } from './workOrderUiData';
 export { StatusBadge, PriorityTag, OriginTag, SlaStatusTag } from './workOrderUi';
 export { EquipmentKindTag, EquipmentStatusTag } from './equipmentUi';
+export { ContractStatusTag } from './contractUi';
 export {
   EQUIPMENT_KIND_OPTIONS,
   EQUIPMENT_STATUS_OPTIONS,
