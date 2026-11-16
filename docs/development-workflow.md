@@ -306,19 +306,21 @@ The exact commands are defined by the project tooling and CI configuration.
 Live-stack verification of a task (acceptance-checklist runs against the running stack) MUST start from a clean database and initialization. The standard way is the isolated task stand — a **fresh stack on free (non-default) ports with its own compose project name**:
 
 ```bash
-./scripts/stand.sh up --fresh
+bash scripts/stand.sh up --fresh
 # ... живые проверки задачи (URL стенда — в выводе и deploy/.env.stand) ...
-./scripts/stand.sh down
+bash scripts/stand.sh down
 ```
 
-`stand.sh up --fresh` drops the previous stand (`down -v`), picks **free random ports** for core/web/postgres (probe, range 20000–39999), raises the stack under its own compose project (`-p stand-XXXXXX` — own containers and volumes), waits for core readiness and runs `smoke.sh --quick` against that stand. The stand's URLs (UI/API) are printed and stored in `deploy/.env.stand` (git-ignored). `smoke.sh` runs against the same stand via `BASE_URL` (the script prints the exact command).
+Scripts in git have no execute bit (`100644`) — run them via `bash`, not `./scripts/…` (issue #138).
+
+`stand.sh up --fresh` drops the previous stand (`down -v`, only if `deploy/.env.stand` names one — the default `storeops` project is never touched by the script), creates `deploy/.env` from `.env.example` with a generated `JWT_SECRET` if it is missing (clean clone), picks **free random ports** for core/web/postgres (probe, range 20000–39999), raises the stack under its own compose project (`-p stand-XXXXXX` — own containers and volumes), writes `deploy/.env.stand` **before** waiting for readiness and `smoke.sh --quick` (so a stand that failed readiness/smoke is still removable with `stand.sh down`), then waits for core readiness and runs `smoke.sh --quick` against that stand. The stand's URLs (UI/API) are printed and stored in `deploy/.env.stand` (git-ignored). `smoke.sh` runs against the same stand via `BASE_URL` (the script prints the exact command).
 
 Equivalent manual way (fixed default ports — acceptable for demos, the pilot VM, or when the helper is unavailable):
 
 ```bash
 docker compose -f deploy/docker-compose.yml down -v
 docker compose -f deploy/docker-compose.yml up -d --build
-./scripts/smoke.sh --quick
+bash scripts/smoke.sh --quick
 ```
 
 `down -v` removes the data volume; `up -d --build` recreates the stack and Flyway re-applies migrations and the demo seed (`V200`); `--quick` confirms the stack is alive and a seed user can log in.

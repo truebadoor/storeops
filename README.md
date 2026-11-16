@@ -12,7 +12,7 @@
 | `web/` | **SPA-кабинеты** — Vite + React 19 + TS strict + AntD 5 (ru-RU): axios + RFC 7807, логин с JWT только в памяти, layout с меню по ролям, nginx-раздача в compose | ✅ W1 + W2 выполнены (issues #2–#7, #40–#46, дефекты регресса устранены); планы и журналы — `docs/plans/web-w1-plan.md`, `docs/plans/web-w2-plan.md`; quickstart и демо-сценарии W1/W2 — `web/README.md` |
 | `mobile/` | Мобильное приложение подрядчика (Flutter, offline-first — после пилота, ADR-4/D1) | план |
 | `deploy/` | Dockerfile + docker-compose пилота (web/nginx на 8081 + core на 8080 + postgres:16), `nginx/default.conf` — статика SPA + reverse-proxy | ✅ |
-| `scripts/` | `smoke.sh` — сквозной сценарий 20 шагов по HTTP; `stand.sh` — изолированный стенд задачи на свободных портах (workflow §6.1) | ✅ |
+| `scripts/` | `smoke.sh` — сквозной сценарий 20 шагов по HTTP; `stand.sh` — изолированный стенд задачи на свободных портах (workflow §6.1); `tests/stand.test.sh` — тесты стенда | ✅ |
 | `docs/` | Проектная документация + отчёты сессий | ✅ |
 
 ## Быстрый старт
@@ -26,8 +26,9 @@ bash ../scripts/smoke.sh            # сквозной happy-path (демо-па
 ```
 
 Для **изолированного стенда задачи** (чистый том, свободные порты, задачи можно
-работать параллельно) — `./scripts/stand.sh up --fresh` (URL в выводе и
-`deploy/.env.stand`), снять — `./scripts/stand.sh down` (workflow §6.1).
+работать параллельно) — `bash scripts/stand.sh up --fresh` (URL в выводе и
+`deploy/.env.stand`; `deploy/.env` создаётся из `.env.example` при первом запуске),
+снять — `bash scripts/stand.sh down` (workflow §6.1).
 
 `smoke.sh` бьёт прямо в `core:8080` и от nginx не зависит; вход в SPA —
 `http://localhost:8081` под сид-пользователем (см. `web/README.md`).

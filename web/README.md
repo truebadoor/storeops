@@ -17,8 +17,8 @@ Vite + React 19 + TypeScript (strict) + Ant Design 5 (locale ru-RU) + react-rout
 - Живой бэк для dev-режима: стек из `deploy/` на `http://localhost:8080`
   (`docker compose -f deploy/docker-compose.yml up -d`; сид-пользователи и пароль — в плане W1).
 - Для **изолированного стенда задачи** (чистый том, свободные порты, свой compose-проект —
-  несколько стендов могут жить параллельно): `./scripts/stand.sh up --fresh` → URL в выводе
-  и `deploy/.env.stand`; снять — `./scripts/stand.sh down` (подробнее — §6.1 workflow).
+  несколько стендов могут жить параллельно): `bash scripts/stand.sh up --fresh` → URL в выводе
+  и `deploy/.env.stand`; снять — `bash scripts/stand.sh down` (подробнее — §6.1 workflow).
 
 Пилотная раздача без Node на хосте — **nginx в compose (W1-5)**:
 `docker compose -f deploy/docker-compose.yml up -d --build` → http://localhost:8081
