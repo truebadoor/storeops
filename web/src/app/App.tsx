@@ -13,16 +13,20 @@ import { CabinetStubPage } from '../pages/CabinetStubPage';
 import { SectionStubPage } from '../pages/SectionStubPage';
 import { NetworksPage } from '../pages/NetworksPage';
 import { ServiceZonesPage } from '../pages/ServiceZonesPage';
+import { StoresPage } from '../pages/StoresPage';
 import { CabinetRouteGate } from './CabinetRouteGate';
 
-// W3-3: страницы «Сети» и «Зоны обслуживания» — реальные экраны; прочие пункты
-// меню остаются заглушками до своих шагов (W3-4…W3-8).
+// W3-3/W3-4: страницы «Сети», «Зоны обслуживания» и «Магазины» — реальные экраны;
+// прочие пункты меню остаются заглушками до своих шагов (W3-5…W3-8).
 function SectionPage({ path, title }: { path: string; title: string }) {
   if (path === '/dispatcher/networks') {
     return <NetworksPage />;
   }
   if (path === '/dispatcher/service-zones') {
     return <ServiceZonesPage />;
+  }
+  if (path === '/dispatcher/stores') {
+    return <StoresPage />;
   }
   return <SectionStubPage title={title} />;
 }

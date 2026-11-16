@@ -4,11 +4,13 @@
 `me-…`/`users-…` — 2026-11-10 (W1-2), `login-…` — 2026-11-11 (W1-3),
 `work-order*…` — 2026-11-14 (W2-1), `work-order-200-details`/`work-order-200-accepted`
 — 2026-11-14 (W2-3, агрегаты карточки), `*…-200.json` справочников и `*…-4xx/409…`
-— 2026-11-15 (W3-2, изолированный стенд `stand.sh up --fresh`, сид V200 без мутаций).
+— 2026-11-15 (W3-2, изолированный стенд `stand.sh up --fresh`, сид V200 без мутаций),
+`stores-4xx/409…` — 2026-11-16 (W3-4, изолированный стенд `stand.sh up --fresh`).
 Используются юнит-тестами `../problem.test.ts`, `../../app/*.test.tsx`,
 `../workOrders.test.ts`, `../directories.test.ts`, `../contracting.test.ts`,
 `../pmPlans.test.ts`, `../../pages/WorkOrdersPage.test.tsx`,
-`../../pages/WorkOrderDetailsPage.test.tsx` — поля тестов сверены с этими ответами.
+`../../pages/WorkOrderDetailsPage.test.tsx`, `../../pages/StoresPage.test.tsx` —
+поля тестов сверены с этими ответами.
 
 | Файл | Сценарий | Как получен |
 |---|---|---|
@@ -24,6 +26,9 @@
 | `networks-200.json` | `GET /api/networks?page=0&size=50` (админ) → 200, 3 сид-сети | `curl -s "$API/api/networks?page=0&size=50" -H "Authorization: Bearer <admin-token>"` |
 | `service-zones-200.json` | `GET /api/service-zones?page=0&size=50` (админ) → 200, 3 сид-зоны (у зоны нет `createdAt`) | `curl -s "$API/api/service-zones?page=0&size=50" -H "Authorization: Bearer <admin-token>"` |
 | `stores-200.json` | `GET /api/stores?page=0&size=20&status=ACTIVE` (админ) → 200, 12 сид-магазинов | `curl -s "$API/api/stores?page=0&size=20&status=ACTIVE" -H "Authorization: Bearer <admin-token>"` |
+| `stores-400-validation.json` | `POST /api/stores` с `{}` (админ) → 400, `errors` по 3 обязательным полям | `curl -s -X POST "$API/api/stores" -H "Authorization: Bearer <admin-token>" -H "Content-Type: application/json" -d '{}'` |
+| `stores-403-forbidden.json` | `POST /api/stores` под диспетчером → 403 «Требуется одна из ролей: ADMIN, NETWORK_MANAGER» | `curl -s -X POST "$API/api/stores" -H "Authorization: Bearer <dispatcher-token>" -H "Content-Type: application/json" -d '{"networkId":"10000000-…-0001","code":"NET-NEW","name":"Новый"}'` |
+| `stores-409-duplicate-code.json` | `POST /api/stores` с существующим `ALFA-001` → 409 (дубликат кода в сети) | `curl -s -X POST "$API/api/stores" -H "Authorization: Bearer <admin-token>" -H "Content-Type: application/json" -d '{"networkId":"10000000-…-0001","code":"ALFA-001","name":"Дубль"}'` |
 | `equipment-200.json` | `GET /api/equipment?page=0&size=20` (админ) → 200, оборудование (гарантия истекла у части сид-позиций) | `curl -s "$API/api/equipment?page=0&size=20" -H "Authorization: Bearer <admin-token>"` |
 | `sensors-200.json` | `GET /api/sensors?page=0&size=20` (админ) → 200, 16 сид-датчиков (`kind` — свободная строка) | `curl -s "$API/api/sensors?page=0&size=20" -H "Authorization: Bearer <admin-token>"` |
 | `contractors-200.json` | `GET /api/contractors?page=0&size=20` (админ) → 200, 3 сид-подрядчика | `curl -s "$API/api/contractors?page=0&size=20" -H "Authorization: Bearer <admin-token>"` |

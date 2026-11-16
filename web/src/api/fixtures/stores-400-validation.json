@@ -1,0 +1,1 @@
+{"detail":"Некорректное тело запроса","instance":"/api/stores","status":400,"title":"Bad Request","errors":["networkId: must not be null","code: must not be blank","name: must not be blank"]}
