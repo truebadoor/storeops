@@ -1,5 +1,6 @@
 package ru.storeops.core.directory.application;
 
+import java.util.List;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -25,6 +26,9 @@ import ru.storeops.core.shared.domain.Role;
 
 /**
  * Use cases магазинов. Запись — ADMIN или NETWORK_MANAGER своей сети (чужая сеть → 403).
+ * Чтение списка скоупится по claim network_id (#148, по образцу NetworkService #86):
+ * пользователь с сетевым скоупом (NETWORK_MANAGER) видит только свою сеть; пересечение
+ * скоупа и фильтра networkId (чужая сеть) → пустая страница, не подмена (#80).
  * Решение по неоднозначности архивации: магазин архивируется каскадно вместе со своим
  * действующим оборудованием (ACTIVE/UNDER_REPAIR → ARCHIVED), 409 не выбрасывается —
  * поведение задокументировано тестами StoreService/EquipmentService.
@@ -89,9 +93,26 @@ public class StoreService {
     @Transactional(readOnly = true)
     public PageResponse<StoreView> list(UUID networkId, UUID zoneId, EntityStatus status, String q,
                                         PageRequest pageRequest) {
-        currentUser.require();
-        PageSlice<Store> slice = stores.search(new StoreCriteria(networkId, zoneId, status, q), pageRequest);
+        CurrentUser user = currentUser.require();
+        // Read-scope по claim network_id (#148, по образцу NetworkService #86): пользователь
+        // с сетевым скоупом (NETWORK_MANAGER) видит только свою сеть. Пересечение скоупа и
+        // фильтра networkId (чужая сеть) → честная пустая страница, не подмена данными своей
+        // сети (прецедент #80). Прочие роли (без network_id) — без ограничений.
+        UUID effectiveNetworkId = networkId;
+        if (user.networkId() != null) {
+            if (networkId != null && !networkId.equals(user.networkId())) {
+                return emptyPage(pageRequest);
+            }
+            effectiveNetworkId = user.networkId();
+        }
+        PageSlice<Store> slice =
+                stores.search(new StoreCriteria(effectiveNetworkId, zoneId, status, q), pageRequest);
         return PageResponses.from(slice, pageRequest, StoreService::toView);
+    }
+
+    /** Пустая страница с текущими page/size — пересечение скоупа и фильтра пусто (#80). */
+    private static PageResponse<StoreView> emptyPage(PageRequest pageRequest) {
+        return PageResponses.from(new PageSlice<>(List.of(), 0), pageRequest, StoreService::toView);
     }
 
     @Transactional
