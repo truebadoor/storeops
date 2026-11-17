@@ -350,7 +350,7 @@ An issue is complete only when:
 - Required local verification is complete.
 - No unrelated modifications are included.
 - PR description and issue references are correct.
-- CI is green.
+- CI is green — or the §7.3 billing-quota exception applies (local verification evidence + explicit owner acknowledgment in the PR).
 - Owner review is completed.
 - Changes are merged into `main`.
 
@@ -406,6 +406,18 @@ Before every push to a feature branch, the contributor MUST locally verify the c
 
 A push that is expected to fail `pr-guard` (stale branch, malformed title, missing closing reference) wastes a full CI run. The self-check keeps every push green by construction; repeated failed runs on the same push are a workflow violation, not a CI inconvenience.
 
+### 7.3. Billing-Quota CI Failure Exception
+
+A CI run in which all failing jobs were **not started** due to GitHub Actions billing/quota exhaustion — every failing check-run carries the annotation *"The job was not started because recent account payments have failed or your spending limit needs to be increased"* — is an infrastructure failure, not a verification failure. In this case:
+
+- The CI stage **MAY be skipped** for the affected PR(s); it **MUST NOT block** further development or the merge of reviewed work.
+- The contributor **MUST substitute** the skipped CI with the §6 local verification for every component the affected CI jobs would have covered, and attach the results (commands + output) to the PR.
+- The billing annotation **MUST be documented** in the PR description (quoted and/or linked to the check-run).
+- Owner review (§8.1) remains mandatory; the owner **MUST explicitly acknowledge** in the PR that CI was skipped under this exception before the squash-merge.
+- When the quota is restored, CI **SHOULD be rerun** (`gh run rerun`) on the affected refs to confirm.
+
+This exception does **not** apply to any CI failure caused by actual test, build, lint, or check-run content failures: a red CI for real reasons remains merge-blocking (§8.2).
+
 ## 8. Review and Merge Policy
 
 ### 8.1. Mandatory Owner Review
@@ -431,7 +443,7 @@ AI agents MUST NOT consider their own code inspection, automated review, or CI r
 
 A PR can be merged only when all conditions are satisfied:
 
-- All required CI checks are green.
+- All required CI checks are green — unless the §7.3 billing-quota exception applies (documented billing annotation, §6 local verification evidence, explicit owner acknowledgment in the PR).
 - The branch is up to date with `main`.
 - All review comments requiring changes are resolved.
 - The owner has completed the manual review.
