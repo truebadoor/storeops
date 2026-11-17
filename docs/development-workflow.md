@@ -122,7 +122,7 @@ fix/w2-1-token-refresh
 
 ### 3.3. Keeping Branches Up to Date
 
-Before opening a PR and whenever `main` advances, synchronize the feature branch with the latest `origin/main`.
+Before **every push** to a feature branch — not only before opening a PR — and whenever `main` advances, synchronize the feature branch with the latest `origin/main` (§7.2).
 
 Use rebase:
 
@@ -380,7 +380,7 @@ The `pr-guard` workflow MUST validate:
 5. The source branch is up to date with `origin/main`.
 6. The PR description contains the required closing reference.
 
-A branch that is behind `origin/main` MUST fail the freshness check.
+A branch that is behind `origin/main` MUST fail the freshness check. The contributor MUST pre-verify these checks locally before every push (§7.2).
 
 The freshness check MUST use the latest fetched `origin/main` reference, not a stale local branch reference.
 
@@ -394,6 +394,17 @@ git merge-base --is-ancestor origin/main HEAD
 A non-zero exit code means the feature branch must be rebased.
 
 The CI configuration MUST treat all required checks as merge-blocking.
+
+### 7.2. Pre-Push Self-Check (pr-guard equivalent)
+
+Before every push to a feature branch, the contributor MUST locally verify the checks `pr-guard` will enforce, so the first CI run of each push is expected to be green (§3.3):
+
+1. **Branch freshness:** `git fetch origin && git merge-base --is-ancestor origin/main HEAD` — a non-zero exit code means rebase onto `origin/main` first (§3.3).
+2. **Commit messages:** every commit on the branch complies with §4 (Conventional Commits, atomic).
+3. **PR metadata:** if a PR exists for the branch (or is about to be created), its title matches §5.2 — `<type>(<scope>): <description> (#<issue>)` — and its description contains the required closing reference.
+4. **Local verification:** the §6 checks applicable to the changed components have been run and pass.
+
+A push that is expected to fail `pr-guard` (stale branch, malformed title, missing closing reference) wastes a full CI run. The self-check keeps every push green by construction; repeated failed runs on the same push are a workflow violation, not a CI inconvenience.
 
 ## 8. Review and Merge Policy
 
