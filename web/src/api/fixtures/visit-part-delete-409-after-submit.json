@@ -1,0 +1,6 @@
+{
+  "detail": "Наряд уже сдан — удаление расхода запчасти недоступно",
+  "instance": "/api/parts/0ba9a6a3-a807-44db-98e1-1f107a0c6732",
+  "status": 409,
+  "title": "Conflict"
+}

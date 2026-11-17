@@ -1,0 +1,12 @@
+{
+  "id": "f7437c9b-b28a-4f67-bc02-42eb81b347fa",
+  "workOrderId": "a0000000-0000-0000-0000-000000000001",
+  "visitId": "bd73969a-77cc-4c80-841c-02832169c79a",
+  "kind": "PHOTO_BEFORE",
+  "contentType": "image/png",
+  "sizeBytes": 1209,
+  "originalName": "photo-before.png",
+  "uploadedBy": "80000000-0000-0000-0000-000000000015",
+  "uploadedAt": "2026-11-17T16:37:03.639907600Z",
+  "downloadUrl": "/api/attachments/f7437c9b-b28a-4f67-bc02-42eb81b347fa"
+}

@@ -111,6 +111,35 @@ export async function closeWorkOrder(
   return data;
 }
 
+// ===================== Действия техника (W4-1) ======================
+// Чек-ин и исполнение визита (фото/чек-лист/запчасти) — в visits.ts. Урок W2-4:
+// ответ действия — подмножество WorkOrderView без агрегатов (history/timers/visits/…),
+// перечитывание GET'ом на вызывающей стороне. 403 — чужой наряд, 409 — невалидный переход.
+
+/** Принять в работу (ASSIGNED → ACKNOWLEDGED; только назначенный TECHNICIAN).
+ *  REACTION-таймер MET. */
+export async function acknowledgeWorkOrder(id: string): Promise<WorkOrderView> {
+  const { data } = await http.post<WorkOrderView>(`/api/work-orders/${id}/acknowledge`);
+  return data;
+}
+
+/** Отметить выезд (ACKNOWLEDGED → EN_ROUTE; только назначенный TECHNICIAN). */
+export async function startEnRoute(id: string): Promise<WorkOrderView> {
+  const { data } = await http.post<WorkOrderView>(`/api/work-orders/${id}/en-route`);
+  return data;
+}
+
+/** Сдать работу (IN_PROGRESS → SUBMITTED; RESOLUTION-таймер MET). Гейт бэка: ≥1 фото ДО,
+ *  ≥1 фото ПОСЛЕ, чек-лист по правилу шаблона — иначе 409 с человекочитаемым перечнем
+ *  недостающего в detail (показывать целиком, не парсить по полям). */
+export async function submitWorkOrder(id: string, comment?: string): Promise<WorkOrderView> {
+  const { data } = await http.post<WorkOrderView>(
+    `/api/work-orders/${id}/submit`,
+    comment === undefined ? {} : { comment },
+  );
+  return data;
+}
+
 /** Зарегистрировать инцидент: бэк создаёт авто-наряд (origin=INCIDENT, статус NEW)
  *  и возвращает его id в workOrderId. 201 → IncidentView. */
 export async function createIncident(request: IncidentCreate): Promise<IncidentView> {

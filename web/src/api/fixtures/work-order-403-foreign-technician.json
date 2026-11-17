@@ -1,0 +1,6 @@
+{
+  "detail": "Принять в работу может только назначенный техник",
+  "instance": "/api/work-orders/a0000000-0000-0000-0000-000000000001/acknowledge",
+  "status": 403,
+  "title": "Forbidden"
+}

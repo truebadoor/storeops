@@ -1,0 +1,13 @@
+{
+  "id": "bd73969a-77cc-4c80-841c-02832169c79a",
+  "workOrderId": "a0000000-0000-0000-0000-000000000001",
+  "technicianId": "80000000-0000-0000-0000-000000000015",
+  "clientOperationId": "w4-1-checkin-demo",
+  "checkinAt": "2026-11-17T16:37:03.532109200Z",
+  "latitude": 55.897045,
+  "longitude": 37.429038,
+  "geofenceOk": true,
+  "distanceM": 6,
+  "status": "IN_PROGRESS",
+  "attachments": []
+}

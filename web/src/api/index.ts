@@ -11,6 +11,9 @@ export {
   reassignWorkOrder,
   cancelWorkOrder,
   closeWorkOrder,
+  acknowledgeWorkOrder,
+  startEnRoute,
+  submitWorkOrder,
   createIncident,
   type WorkOrderListParams,
   type AssignWorkOrderRequest,
@@ -18,6 +21,13 @@ export {
   type CancelWorkOrderRequest,
   type CloseWorkOrderRequest,
 } from './workOrders';
+export {
+  checkIn,
+  uploadPhoto,
+  saveChecklist,
+  addPart,
+  deletePart,
+} from './visits';
 export {
   DIRECTORY_PAGE_SIZE,
   listNetworks,
@@ -139,4 +149,9 @@ export type {
   ContractUpsert,
   SlaPolicyUpsert,
   PmPlanUpsert,
+  CheckInRequest,
+  PhotoKind,
+  ChecklistItemUpdate,
+  ChecklistUpdateRequest,
+  PartConsumptionUpsert,
 } from './types';
