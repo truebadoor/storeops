@@ -47,6 +47,9 @@ import { WorkOrderActionsPanel } from './WorkOrderActionsPanel';
 // W4-3 (issue #170): панель действий техника — выбор панели по ролям ниже.
 import { TechnicianActionsPanel } from '../components/TechnicianActionsPanel';
 import { useAuth } from '../app/authContext';
+// W4-4 (#171): секция «Выполнение работ» техника — импорт напрямую (минимальное
+// подключение; панель сама гейтится по роли/наряду/статусу визита).
+import { VisitExecutionPanel } from '../components/VisitExecutionPanel';
 import {
   OriginTag,
   PriorityTag,
@@ -544,6 +547,11 @@ export function WorkOrderDetailsPage() {
       <Card size="small" title="История статусов">
         <HistoryTimeline history={order.statusHistory ?? []} />
       </Card>
+
+      {/* W4-4 (#171): секция «Выполнение работ» техника — фото ДО/ПОСЛЕ, чек-лист, запчасти.
+          Скрыта сама (не техник / чужой наряд / нет активного визита IN_PROGRESS); после
+          успеха операций карточка перечитывается целиком (ответы без агрегатов — урок W2-4). */}
+      <VisitExecutionPanel order={order} onUpdated={() => setReloadKey((key) => key + 1)} />
 
       <Card size="small" title="Визиты техника">
         {(order.visits ?? []).length === 0 ? (
