@@ -20,16 +20,16 @@
 | Стенд | `bash scripts/stand.sh up --fresh` | изолированный стенд: свободные порты (20000–39999), свой compose-проект, чистый том, `smoke.sh --quick` внутри; URL — в выводе и `deploy/.env.stand` |
 | Снятие | `bash scripts/stand.sh down` | `down -v` своего проекта |
 | API-диагностика | `curl` + `python3 -c` (jq не используется) | негатив-проверки, подсчёт, сверка состояния |
-| UI | **DOM-прогон**: временный `web/src/**/*.dom.test.tsx` (vitest + axios http-адаптер на core, вход через форму) | клики/формы/навигация; скриншоты в этом окружении недоступны (память `live-dom-verification-no-browser`) |
+| UI | **DOM-прогон**: `bash scripts/dom-regression.sh` — харнесс `web/src/test/liveDom` (vitest + axios http-адаптер на core, вход через форму), раннер сам поднимает чистый стенд и снимает его | клики/формы/навигация; скриншоты в этом окружении недоступны (память `live-dom-verification-no-browser`) |
 | Локальные чеки | `cd web && npm run lint / typecheck / test / build` | на финальном main |
 | CI | `gh` (run list/watch/rerun) | зелёный main после мерджа PR W3-9 |
 
 ## 3. Механики UI-прогонов
 
-1. **Браузера нет.** DOM-верификация выполняется временным vitest-файлом (не коммитится, удаляется после прогона):
-   - `http.defaults.adapter = 'http'`, `http.defaults.baseURL = http://127.0.0.1:<CORE_PORT>` (порт — из `deploy/.env.stand`);
+1. **Браузера нет.** DOM-верификация выполняется набором `web/src/test/liveDom` (issue #159) через раннер `bash scripts/dom-regression.sh`; набор:
+   - `http.defaults.adapter = 'http'`, `http.defaults.baseURL = http://127.0.0.1:<CORE_PORT>` (порт — из `deploy/.env.stand`, передаётся раннером через `VITE_STOREOPS_CORE_URL`);
    - рендер `<App/>` в `MemoryRouter`, вход **через форму логина** (`AuthProvider` стартует `anonymous`, `setToken()` до рендера не работает);
-   - проверки — по DOM: `findByText` (тосты, ячейки), `findByRole('dialog')`, `getByLabelText`, `tableRows()` по `tbody tr td`; вывод — `console.log` (vitest печатает с `--reporter=verbose`).
+   - проверки — по DOM через хелперы харнесса (`loginAt`, `nav`, `selectOption`, `setDate`, `rowOf`, `confirmPopover`, `expectMessage`); вывод — `--reporter=verbose`.
 2. **Токен только в памяти** ⇒ `goto` = full load = токен стёрт. Навигация — клики по пунктам меню (`role="menuitem"`), прямой URL — только в проверках deep-link/F5 (`MemoryRouter initialEntries`).
 3. **Сабмиты AntD** — `fireEvent.click` по кнопке формы (не `press` Enter).
 4. **Select** — `fireEvent.mouseDown` по `combobox[index]`, затем клик по `role="option"`; у справочников опции с `virtual={false}` (реальные `option`), у W2-селектов — нет.
