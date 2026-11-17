@@ -42,7 +42,8 @@ npm run dev
 Вход — под любым сид-пользователем (пароль демо-сида — в плане W1); после входа —
 layout кабинета с меню по ролям (`src/app/menu.ts`): `dispatcher`/`ophead`/`manager-alpha`
 → «Диспетчерская», `tech-*` → «Мои наряды», `director-*` → «Мой магазин», `cm-*` →
-«Подрядчик», `admin` → «Администрирование». Кабинеты в W1 — заглушки (наполнение — W2–W8).
+«Подрядчик», `admin` → «Администрирование». «Диспетчерская» наполнена (W2–W3: конвейер
+нарядов, справочники, ППР-планы); остальные кабинеты — заглушки (наполнение — W4–W8).
 
 Dev-сервер проксирует на `http://localhost:8080` пути контракта API:
 `/api`, `/auth`, `/photos` (пути идут от корня, без `/api`-префикса для `/auth/*`).
@@ -60,16 +61,24 @@ Dev-сервер проксирует на `http://localhost:8080` пути ко
 | `npm run lint` | ESLint (в т.ч. `eol-last` — перевод строки в конце файла, #144) |
 | `npm run typecheck` | `tsc --noEmit` (app + node конфиги) |
 | `npm run test` | vitest (single run) |
+| `npm run e2e` | e2e-smoke в Chromium на живом стенде (playwright-core, `channel: 'chromium'`; факты и решение — [`docs/e2e-chromium.md`](../docs/e2e-chromium.md)) — обычно через `bash scripts/e2e-smoke.sh` (стенд → прогон → снятие) |
 | `npm run format` | Prettier (запись) |
 
-## Живой DOM-регресс W3 (без браузера)
+## Верификация UI: DOM-регресс (jsdom) и e2e-smoke (Chromium)
 
-Браузера в окружении нет, поэтому UI-приёмка выполняется рендером `<App/>` в jsdom с настоящим
-axios-адаптером на стенд. Прогон детерминированный: раннер сам поднимает **чистый** стенд,
+Основной UI-регресс — рендер `<App/>` в jsdom с настоящим axios-адаптером на стенд:
+детерминированный, без браузера, быстрее. Прогон: раннер сам поднимает **чистый** стенд,
 гоняет набор и снимает его.
 
 ```bash
 bash scripts/dom-regression.sh    # фазы 1–5 (справочники/договоры/SLA/ППР/роли) + демо
+```
+
+Браузерный дым — e2e-smoke в Chromium (Chromium в окружении рабочий; headless_shell
+падает SIGSEGV — обход `channel: 'chromium'`, см. [`docs/e2e-chromium.md`](../docs/e2e-chromium.md)):
+
+```bash
+bash scripts/e2e-smoke.sh         # чистый стенд → логин → 9 справочников → скриншоты → снятие
 ```
 
 Харнесс и правила — [`src/test/liveDom/README.md`](src/test/liveDom/README.md).

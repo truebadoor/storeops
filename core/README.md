@@ -49,8 +49,15 @@ src/main/java/ru/storeops/core/<ctx>/
 | `UserLookupPort`, `UserSnapshot` (identity.application) | identity | ops, flow |
 | `StoreLookupPort`, `StoreSnapshot` (directory.application) | directory | fulfillment |
 | `SlaTimerPort` (flow.application) | flow | ops |
+| `ActLookupPort` (ops.application) | fulfillment (адаптер) | ops |
+| `ContractZoneLookupPort` (ops.application) | contracting (адаптер) | ops |
+| `SlaTimerLookupPort` (ops.application) | flow (адаптер) | ops |
+| `WorkOrderAggregateLookupPort` (ops.application) | fulfillment (адаптер) | ops |
+| `ContractorLookupPort` (contracting.application) | contracting | ops |
+| `PmPlanUsagePort` (contracting.application) | ops (адаптер) | contracting (проверка использования SLA-политики) |
 
 Реализация порта — адаптер/сервис в провайдере; менять сигнатуры только через координатора.
+Consumer-side lookup-порты (интерфейс в контексте-потребителе, адаптер в контексте-владельце данных — `ActLookupPort`, `ContractZoneLookupPort`, `SlaTimerLookupPort`, `WorkOrderAggregateLookupPort`, `PmPlanUsagePort`) — та же published language-дисциплина: сигнатура живёт у потребителя, реализация у провайдера.
 
 ## TDD — обязательный порядок
 

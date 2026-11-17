@@ -20,7 +20,7 @@
 
 | Слой | Инструмент | Роль |
 |---|---|---|
-| Стенд | `docker compose -f deploy/docker-compose.yml` | web(nginx `:8081`) + core(`:8080`) + postgres:16; healthchecks; Flyway (`V1..V130` + сид `V200`) |
+| Стенд | `docker compose -f deploy/docker-compose.yml` | web(nginx `:8081`) + core(`:8080`) + postgres:16; healthchecks; Flyway (`V1..V140` + сид `V200`) |
 | Сквозняк | `scripts/smoke.sh` / `--quick` / полный (20 шагов) | `--quick` — «стенд жив»; полный — создание ЖЦ-наряда с фото (фаза 3); JSON-движок — python/node, jq не используется |
 | API-диагностика | `curl` (Git Bash), JSON — `python -c` | негатив-проверки напрямую, разбор ответов |
 | UI | браузерный агент сессии (IAB) | клики/формы/навигация; верификация по DOM |

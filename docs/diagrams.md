@@ -1,6 +1,6 @@
 # Диаграммы архитектуры (mermaid)
 
-**Дата:** 2026-11-09 · **Основание:** `system-design.md` v0.4 (ADR-1…8), код `core/` (as-built пилота), `scripts/smoke.sh`.
+**Дата:** 2026-11-09 · **Основание:** `system-design.md` v0.5 (ADR-1…8), код `core/` (as-built пилота), `scripts/smoke.sh`.
 Три взгляда: as-built ядра пилота → C4 целевой схемы (L1 контекст, L2 контейнеры + подстановки пилота) → процесс «конвейер нарядов» по фактическому коду.
 
 > Q1–Q6 заказчиком не подтверждены: 1С, карты и РФ-специфика на схемах — допущения аналитика, ядро от них не зависит.
@@ -29,7 +29,7 @@ flowchart TB
             flowctx["flow<br/>SLA-таймеры · эскалации"]
         end
 
-        PORTS["Published language — кросс-контекстное общение только по id<br/>WorkOrderPort · SlaTimerPort · ActLookupPort · UserLookupPort · SlaPolicyLookupPort<br/>StoreLookupPort · ContractZoneLookupPort · NetworkStoresLookupPort"]
+        PORTS["Published language — кросс-контекстное общение только по id<br/>WorkOrderPort · WorkOrderAggregateLookupPort · PmGenerationPort · SlaTimerPort · SlaTimerLookupPort<br/>ActLookupPort · UserLookupPort · SlaPolicyLookupPort · PmPlanUsagePort · ContractorLookupPort<br/>StoreLookupPort · ContractZoneLookupPort · NetworkStoresLookupPort"]
 
         subgraph OUT["Исходящие адаптеры — замены ADR-8, каждая за своим портом"]
             direction LR
@@ -42,7 +42,7 @@ flowchart TB
     end
 
     subgraph VM["deploy/docker-compose.yml — single-VM пилот · ADR-7"]
-        PG[("PostgreSQL 16 · БД storeops<br/>Flyway V1…V130 · демо-сид V200<br/>outbox · sla_timer · история статусов")]
+        PG[("PostgreSQL 16 · БД storeops<br/>Flyway V1…V140 · демо-сид V200<br/>outbox · sla_timer · история статусов")]
     end
 
     CLIENT -->|"HTTPS · Bearer JWT"| API
