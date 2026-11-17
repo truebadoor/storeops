@@ -1,7 +1,7 @@
 # System Design: система «Эксплуатация»
 
-**Статус:** рабочий документ (v0.4)
-**Дата:** 2026-11-09
+**Статус:** рабочий документ (v0.5)
+**Дата:** 2026-11-09 (актуализация 2026-11-17)
 **Репозиторий:** `storeops` → `C:\dev\storeops` (monorepo: core / web / mobile / deploy / docs)
 **Назначение:** формирование целевой архитектуры и выбора технологий для системы управления инцидентами, плановыми работами, телеметрией и обслуживанием магазинов подрядчиками по трём торговым сетям.
 
@@ -433,7 +433,7 @@ volumes: { pgdata: {}, miniodata: {} }
 
 ### ADR-8: Реализация MVP-пилота бэка — отклонения от целевой схемы, все точки замены за портами
 
-MVP-пилот (только бэк: app + bd) реализован в `core/` на Java 21 + Spring Boot 4.1 + Maven. Архитектура — гексагональный модульный монолит по ADR-1: bounded context = пакет (`directory`, `contracting`, `identity`, `ops`, `fulfillment`, `flow`), домен — POJO без фреймворков, кросс-контекстное общение — только по id через порты published language (`WorkOrderPort`, `SlaTimerPort`, `ActLookupPort`, `UserLookupPort`, `SlaPolicyLookupPort`, `StoreLookupPort`, `ContractZoneLookupPort`, `NetworkStoresLookupPort`).
+MVP-пилот (только бэк: app + bd) реализован в `core/` на Java 21 + Spring Boot 4.1 + Maven. Архитектура — гексагональный модульный монолит по ADR-1: bounded context = пакет (`directory`, `contracting`, `identity`, `ops`, `fulfillment`, `flow`), домен — POJO без фреймворков, кросс-контекстное общение — только по id через порты published language (`WorkOrderPort`, `WorkOrderAggregateLookupPort`, `PmGenerationPort`, `SlaTimerPort`, `SlaTimerLookupPort`, `ActLookupPort`, `UserLookupPort`, `SlaPolicyLookupPort`, `PmPlanUsagePort`, `ContractorLookupPort`, `StoreLookupPort`, `ContractZoneLookupPort`, `NetworkStoresLookupPort`).
 
 Отклонения от целевой схемы (осознанные, для скорости/стоимости пилота):
 
@@ -447,7 +447,7 @@ MVP-пилот (только бэк: app + bd) реализован в `core/` �
 | SMS/Push провайдеры | In-app уведомления; email/sms — logging-заглушки | `NotificationChannelPort` |
 | Экспорт актов в 1С (Q2) | Акты DRAFT/CONFIRMED в БД, экспорта нет | (фаза 2, коннектор) |
 
-TDD-процесс: 466 тестов (домен-юниты → интеграционные Testcontainers PG → E2E API→service→DB), кросс-контекстный `LifecycleE2eTest` покрывает полный ЖЦ наряда, ветку reject→reopen→переназначение и SLA-эскалацию до уровня 2. Верификация: `docker compose` (core + postgres:16) поднимается с нуля, `scripts/smoke.sh` — 20 шагов полного ЖЦ по HTTP.
+TDD-процесс: 494 теста (домен-юниты → интеграционные Testcontainers PG → E2E API→service→DB), кросс-контекстный `LifecycleE2eTest` покрывает полный ЖЦ наряда, ветку reject→reopen→переназначение и SLA-эскалацию до уровня 2. Верификация: `docker compose` (core + postgres:16) поднимается с нуля, `scripts/smoke.sh` — 20 шагов полного ЖЦ по HTTP.
 
 Допущения пилота (не решения заказчика): PM-наряды без явной политики — приоритет MEDIUM; reassign перезапускает SLA-отсчёт; после reopen работы выполняются заново (новый визит, новые фото); `accuracyM` чек-ина принимается, но не хранится; деактивация пользователя не инвалидирует выпущенный токен до конца TTL (stateless); авто-перевод договоров в EXPIRED не реализован (проверка срока при activate); lookup-порты network/service-zone — backlog.
 
@@ -488,3 +488,4 @@ MVP сознательно без телеметрии: это самый рис
 | 0.2 | 2026-11-08 | Раздел 8 перестроен: детализация вариантов A (K8s/k3s) и B (2 ВМ), телеметрический контур отдельно, сравнение и критерий выбора. Добавлены ADR-7 и 8.6 — пилотная конфигурация single-VM docker-compose без нативного мобайла (замена Kafka → outbox-poller, compose-скетч, ресурсы, компромиссы). Roadmap разделён на MVP-пилот и MVP-полный; NFR-таблица дополнена колонкой допусков пилота; риски дополнены. Введён список принятых решений (D1) |
 | 0.3 | 2026-11-08 | Нейминг под репозиторий `storeops`: образ `storeops/core`, БД `storeops`. Документ перенесён в `C:\dev\storeops\docs`; добавлены README и TASK-CONTEXT (передача контекста задачи) |
 | 0.4 | 2026-11-09 | **Реализация бэка MVP-пилота** (ADR-8): гексагональный модульный монолит Java 21 / Spring Boot 4.1 / Maven / PostgreSQL 16 в `core/`; 466 тестов (TDD: домен → Testcontainers → E2E), кросс-контекстный LifecycleE2eTest; отклонения от целевой схемы (scheduler вместо Temporal, self-issued JWT вместо Keycloak, локальный том вместо MinIO, outbox-poller вместо Kafka) — все за портами; deploy/ (compose core+postgres, Dockerfile), docs/api/openapi.yaml, scripts/smoke.sh, сид V200 |
+| 0.5 | 2026-11-17 | Актуализация as-built: web-кабинеты W1–W3 реализованы (диспетчерская, справочники, ППР-планы); счётчик тестов core 466 → 494; полный список портов published language — 13 (+ PmGenerationPort, WorkOrderAggregateLookupPort, SlaTimerLookupPort, PmPlanUsagePort, ContractorLookupPort); archive-эндпоинты справочников и read-scope по claim `network_id` — уточнения контракта (openapi), архитектура не менялась |

@@ -124,3 +124,23 @@
 | W3-7 | #122 | `feat/w3-7-sla-policies` | [#156](https://github.com/truebadoor/storeops/pull/156) | выполнен — страница «SLA-политики»: AntD Table (код/название/приоритет-тег/три порога в чч:мм/рабочие часы/статус; серверная пагинация 20/50, URL-sync); форма (code* ≤32, name*, priority* LOW/MEDIUM/HIGH/CRITICAL, reaction/arrival/resolution InputNumber ≥1, workingHours — свободный объект через JSON-редактор с валидацией); архивация с 409 при активных ППР-планах → тост; живые фикстуры 400/403; TDD 260/260 web-тестов (+12), lint/typecheck/build зелёные; DOM-верификация живого стенда (4 сид-политики → создать → изменить → заархивировать) |
 | W3-8 | #123 | `feat/w3-8-pm-plans` | [#157](https://github.com/truebadoor/storeops/pull/157) | выполнен — страница «Планы ППР»: AntD Table (название/периодичность-тег/equipmentKind/сеть/длительность/nextDueAt/isActive; серверная пагинация 20/50, URL-sync); форма (сеть*/имя*/периодичность* MONTHLY/QUARTERLY/SEMI_ANNUAL/ANNUAL/CUSTOM, equipmentKind?, описание, длительность default 2, SLA?, чек-лист Form.List [{id,label}], nextDueAt datetime); «Сгенерировать наряды» (для активных) — Popconfirm → POST generate → тост с количеством → переход к списку нарядов `/dispatcher?origin=PM` (идемпотентность — на бэке); архивация плана; живые фикстуры 400 и ответа generate; TDD 269/269 web-тестов (+9), lint/typecheck/build зелёные; DOM-верификация живого стенда (создать план → «Сгенерировать наряды» → наряды origin=PM в списке) |
 | W3-9 | #124 | `docs/w3-9-acceptance` | [#158](https://github.com/truebadoor/storeops/pull/158) | выполнен — регресс чек-листов W3-1…W3-8 на живом стенде без правок кода: 14 DOM-проверок (фазы 1–5) + сквозной демо-сценарий на чистом томе (фаза 6); дефектов не найдено; рансбук [`web-w3-regression.md`](web-w3-regression.md), отчёт [`session-2026-11-17-w3-9/`](../session-2026-11-17-w3-9/README.md); доки: TASK-CONTEXT (§2 п.27, §6, §7), README, web/README (демо-сценарий W3); гигиена: smoke --quick зелёный, lint/typecheck/**269/269 web**/build зелёные |
+
+### 8.1. Точечные фиксы и инфраструктура в ходе и после итерации (2026-11-15…17 — вне плана W3)
+
+Дефекты и находки верификации W3 закрывались по общему правилу «дефект → отдельный issue → свой PR»; контракт после W3-1 заморожен, «попутных» правок в шагах нет. Журнал шагов выше отражает состояние на момент мерджа шага; строки W3-4/W3-5 про форс сети на фронте перекрыты фиксами read-scope (#148/#151) — теперь скоупинг `GET /api/stores`, `/api/equipment`, `/api/sensors` делает бэк.
+
+| Issue | Что | PR | squash |
+|---|---|---|---|
+| #133 | `GET /api/networks` — фильтр `q` по code/name | [#136](https://github.com/truebadoor/storeops/pull/136) | `a270d94` |
+| #134 | 409 архивации подрядчика — имя и согласованный счётчик | [#135](https://github.com/truebadoor/storeops/pull/135) | `f2a4d9f` |
+| #132 | openapi: PmPlanView — createdBy/createdAt в контракте | [#137](https://github.com/truebadoor/storeops/pull/137) | `d22b36b` |
+| #138 | stand.sh: `up --fresh` без smoke-ошибки, безопасный `down` без файла состояния | [#140](https://github.com/truebadoor/storeops/pull/140) | `bfb8d4c` |
+| #141 | архивация сервисной зоны сохраняет статус | [#142](https://github.com/truebadoor/storeops/pull/142) | `b962209` |
+| #144 | правило eol-last — перевод строки в конце файлов web/ | [#145](https://github.com/truebadoor/storeops/pull/145) | `d8007f4` |
+| #148 | `GET /api/stores` — read-scope по claim `network_id` (снимает форс сети на фронте W3-4) | [#149](https://github.com/truebadoor/storeops/pull/149) | `4f7c16b` |
+| #151 | `GET /api/equipment` и `/api/sensors` — read-scope по claim `network_id` (снимает форс на фронте W3-5) | [#152](https://github.com/truebadoor/storeops/pull/152) | `f243493` |
+| #153 | актуализация журнала §8 | [#154](https://github.com/truebadoor/storeops/pull/154) | `4639c22` |
+| #159 | детерминированный живой DOM-регресс W3: харнесс + `scripts/dom-regression.sh` (автоматизация рансбука W3-9) | [#160](https://github.com/truebadoor/storeops/pull/160) | `648834a` |
+| #161 | e2e-smoke в Chromium на playwright-core (`web/e2e/smoke.mjs`, `scripts/e2e-smoke.sh`; решение и факты — [`../e2e-chromium.md`](../e2e-chromium.md)) | [#162](https://github.com/truebadoor/storeops/pull/162) | `30a9fff` |
+
+Гигиена main после всего: core **494/494**, web **269/269** (+11 skipped live), CI зелёный; открытых issues нет.
