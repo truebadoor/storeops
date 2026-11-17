@@ -9,9 +9,14 @@
 `equipment-4xx/409…`/`sensors-4xx/409…` — 2026-11-17 (W3-5, изолированный стенд `stand.sh up --fresh`),
 `contractors-4xx…`/`contracts-4xx/409…` — 2026-11-17 (W3-6, изолированный стенд `stand.sh up --fresh`),
 `sla-policies-4xx…` — 2026-11-17 (W3-7, изолированный стенд `stand.sh up --fresh`),
-`pm-plans-400…`/`pm-plan-generate-200…` — 2026-11-17 (W3-8, изолированный стенд `stand.sh up --fresh`).
+`pm-plans-400…`/`pm-plan-generate-200…` — 2026-11-17 (W3-8, изолированный стенд `stand.sh up --fresh`),
+`visit-*…`/`work-order-200-submitted…`/`work-order-409-submit-gate…`/`work-order-403-foreign-technician…`
+— 2026-11-17 (W4-1, изолированный стенд `stand.sh up --fresh`, сид V200; сценарий: диспетчер
+назначает WO-1 технику tech-servis-1, дальше исполнительская цепочка acknowledge → en-route →
+чек-ин → чек-лист → фото → запчасть → submit; второй инцидентный наряд (assign) — для 409
+чек-ина на ASSIGNED и чек-ина вне геозоны).
 Используются юнит-тестами `../problem.test.ts`, `../../app/*.test.tsx`,
-`../workOrders.test.ts`, `../directories.test.ts`, `../contracting.test.ts`,
+`../workOrders.test.ts`, `../visits.test.ts`, `../directories.test.ts`, `../contracting.test.ts`,
 `../pmPlans.test.ts`, `../../pages/WorkOrdersPage.test.tsx`,
 `../../pages/WorkOrderDetailsPage.test.tsx`, `../../pages/StoresPage.test.tsx`,
 `../../pages/EquipmentPage.test.tsx`, `../../pages/SensorsPage.test.tsx`,
@@ -58,6 +63,16 @@
 | `pm-plans-200.json` | `GET /api/pm-plans?page=0&size=20` (админ) → 200, 2 сид-плана ППР (MONTHLY/QUARTERLY, с чек-листами) | `curl -s "$API/api/pm-plans?page=0&size=20" -H "Authorization: Bearer <admin-token>"` |
 | `pm-plans-400-validation.json` | `POST /api/pm-plans` с `{}` (админ) → 400, `errors` по 3 обязательным полям | `curl -s -X POST "$API/api/pm-plans" -H "Authorization: Bearer <admin-token>" -H "Content-Type: application/json" -d '{}'` |
 | `pm-plan-generate-200.json` | `POST /api/pm-plans/{MONTHLY-Alpha}/generate` (админ) → 200, массив нарядов origin=PM (4 — по активным магазинам сети) | `curl -s -X POST "$API/api/pm-plans/75000000-…-0001/generate" -H "Authorization: Bearer <admin-token>" -H "Content-Type: application/json" -d '{}'` |
+| `visit-checkin-201.json` | `POST /api/work-orders/{WO-1}/check-in` (tech-servis-1, EN_ROUTE → IN_PROGRESS, координаты магазина ALFA-001 со сдвигом ~6 м) → 201 VisitView, `geofenceOk=true` | `curl -s -X POST "$API/api/work-orders/a0000000-…-0001/check-in" -H "Authorization: Bearer <tech-servis-1-token>" -H "Content-Type: application/json" -d '{"latitude":55.897045,"longitude":37.429038,"accuracyM":5,"clientOperationId":"w4-1-checkin-demo"}'` |
+| `visit-checkin-201-geofence-false.json` | тот же чек-ин с координатами центра Москвы (~19,6 км от магазина) → 201 VisitView, `geofenceOk=false` (визит создаётся, попадает в отчёт) | `curl -s -X POST "$API/api/work-orders/{id}/check-in" -H "Authorization: Bearer <tech-servis-1-token>" -H "Content-Type: application/json" -d '{"latitude":55.7558,"longitude":37.6173,"accuracyM":30,"clientOperationId":"w4-1-checkin-far-demo"}'` |
+| `visit-checkin-409-invalid-status.json` | чек-ин на наряде в статусе ASSIGNED → 409 (невалидный статус, мутации нет) | `curl -s -X POST "$API/api/work-orders/{assigned-id}/check-in" -H "Authorization: Bearer <tech-servis-1-token>" -H "Content-Type: application/json" -d '{"latitude":55.897045,"longitude":37.429038,"clientOperationId":"w4-1-checkin-invalid-status"}'` |
+| `visit-checklist-200.json` | `PUT /api/visits/{visitId}/checklist` (свой визит, инцидентный наряд — шаблон пустой, id произвольные) → 200 VisitView с `checklistResult` (2 пункта) | `curl -s -X PUT "$API/api/visits/{visit-id}/checklist" -H "Authorization: Bearer <tech-servis-1-token>" -H "Content-Type: application/json" -d '{"items":[{"id":"visual","answer":"OK","comment":"внешних повреждений нет"},{"id":"temp_check","answer":"OK"}]}'` |
+| `visit-photo-201.json` | `POST /api/visits/{visitId}/photos` multipart (PNG 480×320 сплошной заливки, 1209 байт, как `make_png` в smoke.sh) → 201 AttachmentView | `curl -s -X POST "$API/api/visits/{visit-id}/photos" -H "Authorization: Bearer <tech-servis-1-token>" -F "file=@photo-before.png;type=image/png" -F "kind=PHOTO_BEFORE" -F "clientOperationId=w4-1-photo-before-demo"` |
+| `visit-part-201.json` | `POST /api/visits/{visitId}/parts` → 201 PartConsumptionView (unit «шт», price 3400) | `curl -s -X POST "$API/api/visits/{visit-id}/parts" -H "Authorization: Bearer <tech-servis-1-token>" -H "Content-Type: application/json" -d '{"name":"Фильтр-осушитель 12 мм","partCode":"FD-12","quantity":1,"unit":"шт","unitPrice":3400,"comment":"замена при дозаправке"}'` |
+| `visit-part-delete-409-after-submit.json` | `DELETE /api/parts/{id}` по запчасти уже SUBMITTED-наряда → 409 (удаление только до submit) | `curl -s -X DELETE "$API/api/parts/0ba9a6a3-…-6732" -H "Authorization: Bearer <tech-servis-1-token>"` (204 — та же операция до submit, тело пустое; зафиксирован 409-ветка) |
+| `work-order-200-submitted.json` | `POST /api/work-orders/{WO-1}/submit` (после фото ДО/ПОСЛЕ и чек-листа) → 200, статус SUBMITTED | `curl -s -X POST "$API/api/work-orders/a0000000-…-0001/submit" -H "Authorization: Bearer <tech-servis-1-token>" -H "Content-Type: application/json" -d '{"comment":"W4-1: работы выполнены"}'` |
+| `work-order-409-submit-gate.json` | submit сразу после чек-ина (без фото и чек-листа) → 409, `detail` — перечень недостающего | `curl -s -X POST "$API/api/work-orders/a0000000-…-0001/submit" -H "Authorization: Bearer <tech-servis-1-token>" -H "Content-Type: application/json" -d '{"comment":""}'` |
+| `work-order-403-foreign-technician.json` | `POST /api/work-orders/{WO-1}/acknowledge` под tech-servis-2 (наряд назначен tech-servis-1) → 403 | `curl -s -X POST "$API/api/work-orders/a0000000-…-0001/acknowledge" -H "Authorization: Bearer <tech-servis-2-token>"` |
 | `networks-400-validation.json` | `POST /api/networks` с `{}` (админ) → 400, `errors` по 2 обязательным полям | `curl -s -X POST "$API/api/networks" -H "Authorization: Bearer <admin-token>" -H "Content-Type: application/json" -d '{}'` |
 | `networks-403-forbidden.json` | `POST /api/networks` под диспетчером → 403 «Требуется одна из ролей: ADMIN» | `curl -s -X POST "$API/api/networks" -H "Authorization: Bearer <dispatcher-token>" -H "Content-Type: application/json" -d '{"code":"NET-NEW","name":"Новая сеть"}'` |
 | `networks-409-duplicate-code.json` | `POST /api/networks` с существующим `NET-ALPHA` → 409 (дубликат code) | `curl -s -X POST "$API/api/networks" -H "Authorization: Bearer <admin-token>" -H "Content-Type: application/json" -d '{"code":"NET-ALPHA","name":"Дубль"}'` |
@@ -116,3 +131,24 @@
   контракта и реализации, не фронта.
 - Ошибки 403 security-фильтра и 409 контроллеров одинаково `application/problem+json`
   без поля `type`; `errors[]` (валидация) есть только у 400.
+
+Наблюдения по контракту W4 — visits (съём 2026-11-17, W4-1):
+
+- `POST /api/work-orders/{id}/submit` возвращает **подмножество** `WorkOrderView`
+  (бэковский `WorkOrderStateView`: без `history`/`timers`/`visits`/`parts`/`attachments`,
+  ключей нет вовсе; `storeName`/`contractorName`/`description` тоже отсутствуют,
+  `checklistTemplate` у инцидента — пустой массив `[]`). OpenAPI декларирует полный
+  `WorkOrderView` — известное отклонение бэка (см. javadoc `WorkOrderStateView`);
+  фронт обязан перечитывать карточку GET'ом (урок W2-4).
+- Идемпотентность чек-ина: повтор с тем же `clientOperationId` → 200 с существующим
+  визитом; **без** него повторный чек-ин по наряду с активным визитом → 409
+  «Повторный чек-ин по наряду уже выполнен» (не снимали — снята 409-ветка
+  невалидного статуса ASSIGNED).
+- `geofenceOk`/`distanceM` считаются бэком по координатам магазина (ALFA-001:
+  сдвиг ~6 м → `distanceM=6`; центр Москвы → `false`, `distanceM=19617`); визит
+  создаётся в обоих случаях (201).
+- Свежий чек-ин возвращает `attachments: []` (пустой массив, не null);
+  `checklistResult` до сохранения чек-листа — ключа нет.
+- `DELETE /api/parts/{id}`: 204 до submit, 409 «Наряд уже сдан — …» после.
+- Фото: multipart принимает ровно `file` + `kind` + `clientOperationId`;
+  `AttachmentView.downloadUrl` — относительный путь `/api/attachments/{id}`.

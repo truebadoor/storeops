@@ -7,6 +7,7 @@ import { ApiError } from './problem';
 import { clearToken } from './token';
 import { adapterCapturing, bodyOf, rejectionOf } from '../test/apiTestUtils';
 import {
+  acknowledgeWorkOrder,
   assignWorkOrder,
   cancelWorkOrder,
   closeWorkOrder,
@@ -14,11 +15,16 @@ import {
   getWorkOrder,
   listWorkOrders,
   reassignWorkOrder,
+  startEnRoute,
+  submitWorkOrder,
 } from './workOrders';
 import type { PageEnvelope, WorkOrderView } from './types';
 import list200 from './fixtures/work-orders-200.json';
 import order404 from './fixtures/work-order-404.json';
 import close409 from './fixtures/work-order-409-invalid-transition.json';
+import submitted200 from './fixtures/work-order-200-submitted.json';
+import submitGate409 from './fixtures/work-order-409-submit-gate.json';
+import foreignTech403 from './fixtures/work-order-403-foreign-technician.json';
 
 afterEach(() => {
   http.defaults.adapter = undefined;
@@ -270,5 +276,95 @@ describe('createIncident', () => {
     expect(err.kind).toBe('problem');
     expect(err.status).toBe(400);
     expect(err.errors).toEqual(['storeId: не должен быть пустым']);
+  });
+});
+
+describe('действия техника (W4-1): пути и тела запросов', () => {
+  it('acknowledgeWorkOrder — POST …/acknowledge, 200 WorkOrderView', async () => {
+    const seen = adapterCapturing({ data: { status: 'ACKNOWLEDGED' } as WorkOrderView });
+
+    const order = await acknowledgeWorkOrder('wo-9');
+
+    expect(seen[0].method).toBe('post');
+    expect(seen[0].url).toBe('/api/work-orders/wo-9/acknowledge');
+    expect(order.status).toBe('ACKNOWLEDGED');
+  });
+
+  it('403 чужой наряд (техник не назначен) по живой фикстуре — ApiError с detail бэка', async () => {
+    adapterCapturing({
+      data: foreignTech403,
+      status: 403,
+      headers: { 'content-type': 'application/problem+json' },
+    });
+
+    const err = (await rejectionOf(acknowledgeWorkOrder('wo-1'))) as ApiError;
+
+    expect(err).toBeInstanceOf(ApiError);
+    expect(err.kind).toBe('problem');
+    expect(err.status).toBe(403);
+    expect(err.detail).toBe('Принять в работу может только назначенный техник');
+  });
+
+  it('startEnRoute — POST …/en-route, 200 WorkOrderView', async () => {
+    const seen = adapterCapturing({ data: { status: 'EN_ROUTE' } as WorkOrderView });
+
+    const order = await startEnRoute('wo-9');
+
+    expect(seen[0].method).toBe('post');
+    expect(seen[0].url).toBe('/api/work-orders/wo-9/en-route');
+    expect(order.status).toBe('EN_ROUTE');
+  });
+
+  it('submitWorkOrder с комментарием — POST …/submit с телом {comment}', async () => {
+    const seen = adapterCapturing({ data: submitted200 });
+
+    const order = await submitWorkOrder('wo-1', 'работы выполнены');
+
+    expect(seen[0].method).toBe('post');
+    expect(seen[0].url).toBe('/api/work-orders/wo-1/submit');
+    expect(bodyOf(seen[0])).toEqual({ comment: 'работы выполнены' });
+    expect(order.status).toBe('SUBMITTED');
+  });
+
+  it('submitWorkOrder без комментария — пустое тело {}', async () => {
+    const seen = adapterCapturing({ data: submitted200 });
+
+    await submitWorkOrder('wo-1');
+
+    expect(seen[0].url).toBe('/api/work-orders/wo-1/submit');
+    expect(JSON.parse(seen[0].data as string)).toEqual({});
+  });
+
+  it('200 submit по живой фикстуре — статус SUBMITTED, агрегатов нет (урок W2-4: перечитывание на вызывающей стороне)', async () => {
+    adapterCapturing({ data: submitted200 });
+
+    const order = await submitWorkOrder('wo-1', 'W4-1: работы выполнены');
+
+    expect(order.status).toBe('SUBMITTED');
+    expect(order.number).toBe('WO-2026-000001');
+    // Ответ действия — подмножество WorkOrderView без агрегатов: их нет вовсе (не null).
+    expect(order.visits).toBeUndefined();
+    expect(order.parts).toBeUndefined();
+    expect(order.attachments).toBeUndefined();
+    expect(order.statusHistory).toBeUndefined();
+    expect(order.slaTimers).toBeUndefined();
+  });
+
+  it('409 submit-gate по живой фикстуре — detail с перечнем недостающего', async () => {
+    adapterCapturing({
+      data: submitGate409,
+      status: 409,
+      headers: { 'content-type': 'application/problem+json' },
+    });
+
+    const err = (await rejectionOf(submitWorkOrder('wo-1'))) as ApiError;
+
+    expect(err).toBeInstanceOf(ApiError);
+    expect(err.kind).toBe('problem');
+    expect(err.status).toBe(409);
+    expect(err.detail).toBe(
+      'Наряд нельзя сдать: требуется минимум одно фото ДО работ (PHOTO_BEFORE); '
+        + 'требуется минимум одно фото ПОСЛЕ работ (PHOTO_AFTER); Чек-лист не может быть пустым',
+    );
   });
 });

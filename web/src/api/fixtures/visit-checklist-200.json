@@ -1,0 +1,24 @@
+{
+  "id": "bd73969a-77cc-4c80-841c-02832169c79a",
+  "workOrderId": "a0000000-0000-0000-0000-000000000001",
+  "technicianId": "80000000-0000-0000-0000-000000000015",
+  "clientOperationId": "w4-1-checkin-demo",
+  "checkinAt": "2026-11-17T16:37:03.532109Z",
+  "latitude": 55.897045,
+  "longitude": 37.429038,
+  "geofenceOk": true,
+  "distanceM": 6,
+  "checklistResult": [
+    {
+      "id": "visual",
+      "answer": "OK",
+      "comment": "внешних повреждений нет"
+    },
+    {
+      "id": "temp_check",
+      "answer": "OK"
+    }
+  ],
+  "status": "IN_PROGRESS",
+  "attachments": []
+}

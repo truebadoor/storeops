@@ -1,0 +1,6 @@
+{
+  "detail": "Чек-ин недоступен: наряд в статусе ASSIGNED (ожидается EN_ROUTE)",
+  "instance": "/api/work-orders/7c411a57-3054-4739-af66-ec5c6fa1a9cf/check-in",
+  "status": 409,
+  "title": "Conflict"
+}
