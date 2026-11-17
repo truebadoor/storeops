@@ -1,6 +1,6 @@
 # System Design: система «Эксплуатация»
 
-**Статус:** рабочий документ (v0.5)
+**Статус:** рабочий документ (v0.6)
 **Дата:** 2026-11-09 (актуализация 2026-11-17)
 **Репозиторий:** `storeops` → `C:\dev\storeops` (monorepo: core / web / mobile / deploy / docs)
 **Назначение:** формирование целевой архитектуры и выбора технологий для системы управления инцидентами, плановыми работами, телеметрией и обслуживанием магазинов подрядчиками по трём торговым сетям.
@@ -489,3 +489,4 @@ MVP сознательно без телеметрии: это самый рис
 | 0.3 | 2026-11-08 | Нейминг под репозиторий `storeops`: образ `storeops/core`, БД `storeops`. Документ перенесён в `C:\dev\storeops\docs`; добавлены README и TASK-CONTEXT (передача контекста задачи) |
 | 0.4 | 2026-11-09 | **Реализация бэка MVP-пилота** (ADR-8): гексагональный модульный монолит Java 21 / Spring Boot 4.1 / Maven / PostgreSQL 16 в `core/`; 466 тестов (TDD: домен → Testcontainers → E2E), кросс-контекстный LifecycleE2eTest; отклонения от целевой схемы (scheduler вместо Temporal, self-issued JWT вместо Keycloak, локальный том вместо MinIO, outbox-poller вместо Kafka) — все за портами; deploy/ (compose core+postgres, Dockerfile), docs/api/openapi.yaml, scripts/smoke.sh, сид V200 |
 | 0.5 | 2026-11-17 | Актуализация as-built: web-кабинеты W1–W3 реализованы (диспетчерская, справочники, ППР-планы); счётчик тестов core 466 → 494; полный список портов published language — 13 (+ PmGenerationPort, WorkOrderAggregateLookupPort, SlaTimerLookupPort, PmPlanUsagePort, ContractorLookupPort); archive-эндпоинты справочников и read-scope по claim `network_id` — уточнения контракта (openapi), архитектура не менялась |
+| 0.6 | 2026-11-17 | Актуализация as-built: итерация **W4 «Кабинет техника»** реализована (web: «Мои наряды» `/technician`, панель действий ЖЦ с чек-ином по Geolocation API, выполнение работ — фото ДО/ПОСЛЕ, чек-лист по шаблону и свободный, запчасти, submit с гейтом 409 — issues #167–#172, параллельные волны субагентов); **архитектура, контракт и бэк не менялись** (тег visits был реализован в core полностью; web-счётчик 269 → 348); workflow дополнен §3.3/§7.2 pre-push self-check и §6.3/§7.3/§8.2 billing-quota CI exception; оговорки/долги W4 — реестр `docs/plans/web-w4-followups.md` (issues #179–#184) |
