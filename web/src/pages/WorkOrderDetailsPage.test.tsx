@@ -13,11 +13,12 @@ import type { AxiosResponse, InternalAxiosRequestConfig } from 'axios';
 import { AxiosError } from 'axios';
 import { http } from '../api/http';
 import { clearToken } from '../api/token';
+import type { CurrentUserView, SlaTimerView, WorkOrderView } from '../api';
+import { AuthContext, type AuthContextValue } from '../app/authContext';
 import { WorkOrderDetailsPage } from './WorkOrderDetailsPage';
 import wo3 from '../api/fixtures/work-order-200-details.json';
 import wo4 from '../api/fixtures/work-order-200-accepted.json';
 import problem404 from '../api/fixtures/work-order-404.json';
-import type { SlaTimerView, WorkOrderView } from '../api';
 
 // showProblem зовёт статический notification.error — рендер тостов в тестах не нужен.
 vi.spyOn(notification, 'error').mockImplementation(() => undefined);
@@ -145,15 +146,43 @@ function LocationProbe(): null {
   return null;
 }
 
-function renderPage(id = 'a0000000-0000-0000-0000-000000000003'): void {
+// Пользователь карточки (W4-3): от роли зависит выбор панели действий.
+const DISPATCHER_USER: CurrentUserView = {
+  id: '80000000-0000-0000-0000-000000000002',
+  username: 'dispatcher',
+  fullName: 'Ирина Смирнова',
+  roles: ['DISPATCHER'],
+};
+const TECHNICIAN_USER: CurrentUserView = {
+  id: '80000000-0000-0000-0000-000000000015',
+  username: 'tech-servis-1',
+  fullName: 'Алексей Морозов',
+  roles: ['TECHNICIAN'],
+};
+
+function authValue(user: CurrentUserView): AuthContextValue {
+  return {
+    status: 'authenticated',
+    user,
+    login: () => Promise.resolve(),
+    logout: () => undefined,
+  };
+}
+
+function renderPage(
+  id = 'a0000000-0000-0000-0000-000000000003',
+  user: CurrentUserView = DISPATCHER_USER,
+): void {
   render(
-    <MemoryRouter initialEntries={[`/work-orders/${id}`]}>
-      {/* Route обязателен: useParams читает id только из совпавшего паттерна. */}
-      <Routes>
-        <Route path="/work-orders/:id" element={<WorkOrderDetailsPage />} />
-      </Routes>
-      <LocationProbe />
-    </MemoryRouter>,
+    <AuthContext.Provider value={authValue(user)}>
+      <MemoryRouter initialEntries={[`/work-orders/${id}`]}>
+        {/* Route обязателен: useParams читает id только из совпавшего паттерна. */}
+        <Routes>
+          <Route path="/work-orders/:id" element={<WorkOrderDetailsPage />} />
+        </Routes>
+        <LocationProbe />
+      </MemoryRouter>
+    </AuthContext.Provider>,
   );
 }
 
@@ -291,5 +320,47 @@ describe('WorkOrderDetailsPage: ошибки', () => {
 
     expect(await screen.findByText('WO-2026-000003')).toBeInTheDocument();
     expect(seen.filter((url) => url.includes('/api/work-orders/'))).toHaveLength(2);
+  });
+});
+
+describe('WorkOrderDetailsPage: выбор панели действий по ролям (W4-3)', () => {
+  /** Наём наряда: ASSIGNED, назначен текущему технику. */
+  const TECH_ORDER: WorkOrderView = {
+    ...MINIMAL_ORDER,
+    status: 'ASSIGNED',
+    technicianId: TECHNICIAN_USER.id,
+    technicianName: 'Алексей Морозов',
+  };
+
+  it('техник на своём наряде — панель техника видна, панель диспетчера скрыта', async () => {
+    installAdapter([{ ok: true, data: TECH_ORDER }]);
+
+    renderPage('a0000000-0000-0000-0000-000000000001', TECHNICIAN_USER);
+
+    expect(await screen.findByText('WO-2026-000001')).toBeInTheDocument();
+    expect(screen.getByTestId('technician-actions')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Принять наряд' })).toBeInTheDocument();
+    expect(screen.queryByTestId('work-order-actions')).not.toBeInTheDocument();
+  });
+
+  it('техник на чужом наряде — обе панели скрыты', async () => {
+    installAdapter([{ ok: true, data: { ...TECH_ORDER, technicianId: '80000000-0000-0000-0000-000000000099' } }]);
+
+    renderPage('a0000000-0000-0000-0000-000000000001', TECHNICIAN_USER);
+
+    expect(await screen.findByText('WO-2026-000001')).toBeInTheDocument();
+    expect(screen.queryByTestId('technician-actions')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('work-order-actions')).not.toBeInTheDocument();
+  });
+
+  it('диспетчер — панель диспетчера как раньше (W2-4), панель техника скрыта', async () => {
+    installAdapter([{ ok: true, data: MINIMAL_ORDER }]);
+
+    renderPage('a0000000-0000-0000-0000-000000000001');
+
+    expect(await screen.findByText('WO-2026-000001')).toBeInTheDocument();
+    expect(screen.getByTestId('work-order-actions')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Назначить' })).toBeInTheDocument();
+    expect(screen.queryByTestId('technician-actions')).not.toBeInTheDocument();
   });
 });
