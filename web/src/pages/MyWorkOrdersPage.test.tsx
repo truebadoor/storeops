@@ -1,0 +1,295 @@
+// Юнит-тесты экрана «Мои наряды» техника (issue #169): обязательный фильтр
+// technicianId=user.id в каждом запросе списка (без него applyReadScope бэка
+// скоупит только contractorId — техник увидел бы наряды всего подрядчика),
+// рендер строк по живым фикстурам W2-1/W3-2, фильтры status/overdueOnly с
+// URL-sync, сброс, серверная пагинация 20/50, breach-метка SLA, ссылка номера
+// в карточку, пустое состояние, ошибка → «Повторить», «Обновить» + refetch-on-focus
+// (#83). Сеть не используется — pageAdapter отвечает по URL (pageAdapter W3-3).
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import '@testing-library/jest-dom/vitest';
+import { notification } from 'antd';
+import { MemoryRouter, useLocation } from 'react-router';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { http } from '../api/http';
+import { clearToken } from '../api/token';
+import type { CurrentUserView } from '../api';
+import { AuthContext, type AuthContextValue } from '../app/authContext';
+import {
+  callsTo,
+  installPageAdapter,
+  type PageRoute,
+  type RecordedRequest,
+  type StubResponse,
+} from '../test/pageAdapter';
+import { MyWorkOrdersPage } from './MyWorkOrdersPage';
+import list200 from '../api/fixtures/work-orders-200.json';
+import equipment200 from '../api/fixtures/equipment-200.json';
+
+// showProblem зовёт статический notification.error — рендер тостов в тестах не нужен,
+// проверяется только сам факт (конвенция notifications.test.ts).
+vi.spyOn(notification, 'error').mockImplementation(() => undefined);
+
+const TECHNICIAN_ID = '80000000-0000-0000-0000-000000000015';
+const TECHNICIAN: CurrentUserView = {
+  id: TECHNICIAN_ID,
+  username: 'tech-servis-1',
+  fullName: 'Алексей Морозов',
+  roles: ['TECHNICIAN'],
+  networkId: null,
+  storeId: null,
+  contractorId: '60000000-0000-0000-0000-000000000001',
+};
+
+const EMPTY_PAGE = { content: [], page: 0, size: 20, totalElements: 0, totalPages: 0 };
+const LIST_OK: StubResponse = { ok: true, data: list200 };
+const EQUIPMENT_OK: StubResponse = { ok: true, data: equipment200 };
+
+const seen: RecordedRequest[] = [];
+
+/** Маршруты страницы: список нарядов (очередь ответов — сценарии «ошибка → повтор»)
+ *  и справочник оборудования для колонки «Оборудование». */
+function installRoutes(listResponses: StubResponse[]): void {
+  const routes: PageRoute[] = [
+    { method: 'get', url: '/api/work-orders', responses: listResponses },
+    { method: 'get', url: '/api/equipment', responses: [EQUIPMENT_OK] },
+  ];
+  installPageAdapter(routes, seen);
+}
+
+const listCalls = (): RecordedRequest[] => callsTo(seen, '/api/work-orders');
+
+// Зонд адреса: URL-sync проверяется по строке query текущего location.
+let lastSearch = '';
+function LocationProbe(): null {
+  const { search } = useLocation();
+  lastSearch = search;
+  return null;
+}
+
+function authValue(user: CurrentUserView): AuthContextValue {
+  return {
+    status: 'authenticated',
+    user,
+    login: () => Promise.resolve(),
+    logout: () => undefined,
+  };
+}
+
+function renderPage(initialEntry = '/technician'): void {
+  render(
+    <AuthContext.Provider value={authValue(TECHNICIAN)}>
+      <MemoryRouter initialEntries={[initialEntry]}>
+        <MyWorkOrdersPage />
+        <LocationProbe />
+      </MemoryRouter>
+    </AuthContext.Provider>,
+  );
+}
+
+beforeEach(() => {
+  seen.length = 0;
+  lastSearch = '';
+});
+
+afterEach(() => {
+  http.defaults.adapter = undefined;
+  clearToken();
+});
+
+describe('MyWorkOrdersPage: рендер и обязательный скоуп техника', () => {
+  it('рендерит строки по фикстуре: номера-ссылки, статусы, приоритеты, магазин, оборудование, SLA-метка', async () => {
+    installRoutes([LIST_OK]);
+
+    renderPage();
+
+    expect(await screen.findByText('WO-2026-000002')).toBeInTheDocument();
+    expect(screen.getByText('WO-2026-000001')).toBeInTheDocument();
+    // номер — ссылка в карточку /work-orders/:id
+    expect(screen.getByRole('link', { name: 'WO-2026-000002' })).toHaveAttribute(
+      'href',
+      '/work-orders/a0000000-0000-0000-0000-000000000002',
+    );
+    // статусы: ASSIGNED → «Назначен», NEW → «Новый»
+    expect(screen.getByText('Назначен')).toBeInTheDocument();
+    expect(screen.getByText('Новый')).toBeInTheDocument();
+    // приоритеты: MEDIUM → «Средний», HIGH → «Высокий»
+    expect(screen.getByText('Средний')).toBeInTheDocument();
+    expect(screen.getByText('Высокий')).toBeInTheDocument();
+    // магазин
+    expect(screen.getByText('Альфа Ритейл — Тверская')).toBeInTheDocument();
+    // оборудование: имя (код) из справочника — у 000002 «Морозильная витрина»,
+    // у 000001 «Морозильный ларь»
+    expect(screen.getByText('Морозильная витрина (ALFA-003-RF-01)')).toBeInTheDocument();
+    expect(screen.getByText('Морозильный ларь (ALFA-001-RF-01)')).toBeInTheDocument();
+    // у 000002 все три SLA-таймера нарушены — красная метка SLA
+    expect(screen.getByText('SLA')).toBeInTheDocument();
+    // оборудование справочника — один запрос на страницу (решение W2-1)
+    expect(callsTo(seen, '/api/equipment')).toHaveLength(1);
+  });
+
+  it('каждый запрос списка несёт technicianId=user.id; contractorId фронт не подставляет', async () => {
+    installRoutes([LIST_OK]);
+
+    renderPage();
+
+    expect(await screen.findByText('WO-2026-000002')).toBeInTheDocument();
+
+    const calls = listCalls();
+    expect(calls).toHaveLength(1);
+    expect(calls[0].params).toEqual({ technicianId: TECHNICIAN_ID, page: 0, size: 20 });
+  });
+
+  it('пустой результат — AntD Empty «Нет назначенных нарядов»', async () => {
+    installRoutes([{ ok: true, data: EMPTY_PAGE }]);
+
+    renderPage();
+
+    expect(await screen.findByText('Нет назначенных нарядов')).toBeInTheDocument();
+  });
+});
+
+describe('MyWorkOrdersPage: фильтры и URL-sync', () => {
+  it('выбор статуса — запрос со status=NEW и technicianId, сброс страницы, фильтр в URL', async () => {
+    installRoutes([LIST_OK]);
+
+    renderPage();
+
+    await screen.findByText('WO-2026-000002');
+
+    // AntD Select открывается по mousedown; опция выбирается по click (virtual={false}).
+    // combobox в DOM два — селект фильтра и пагинационный showSizeChanger; первый — фильтр.
+    fireEvent.mouseDown(screen.getAllByRole('combobox')[0]);
+    fireEvent.click(await screen.findByRole('option', { name: 'Новый' }));
+
+    await waitFor(() => {
+      expect(listCalls()[1]?.params).toEqual({
+        technicianId: TECHNICIAN_ID,
+        status: 'NEW',
+        page: 0,
+        size: 20,
+      });
+    });
+    // страница 0 в URL не пишется, фильтр — пишется
+    expect(lastSearch).toBe('?status=NEW');
+  });
+
+  it('переключатель «Только просроченные» — overdueOnly=true в запросе и URL', async () => {
+    installRoutes([LIST_OK]);
+
+    renderPage();
+
+    await screen.findByText('WO-2026-000002');
+
+    fireEvent.click(screen.getByRole('switch'));
+
+    await waitFor(() => {
+      expect(listCalls()[1]?.params).toEqual({
+        technicianId: TECHNICIAN_ID,
+        overdueOnly: true,
+        page: 0,
+        size: 20,
+      });
+    });
+    expect(lastSearch).toBe('?overdueOnly=true');
+  });
+
+  it('deep-link с фильтрами и страницей — состояние применено при старте', async () => {
+    installRoutes([LIST_OK]);
+
+    renderPage('/technician?status=NEW&overdueOnly=true&page=1&size=2');
+
+    await screen.findByText('WO-2026-000002');
+
+    expect(listCalls()[0].params).toEqual({
+      technicianId: TECHNICIAN_ID,
+      status: 'NEW',
+      overdueOnly: true,
+      page: 1,
+      size: 2,
+    });
+    // контрол отражает состояние из URL
+    expect(screen.getByRole('switch')).toBeChecked();
+  });
+
+  it('мусор в deep-link игнорируется — дефолтный запрос', async () => {
+    installRoutes([LIST_OK]);
+
+    renderPage('/technician?status=GARBAGE&page=abc&size=999');
+
+    await screen.findByText('WO-2026-000002');
+
+    expect(listCalls()[0].params).toEqual({ technicianId: TECHNICIAN_ID, page: 0, size: 20 });
+    expect(screen.getByRole('switch')).not.toBeChecked();
+  });
+
+  it('«Сбросить» — дефолтный запрос и чистый URL', async () => {
+    installRoutes([LIST_OK]);
+
+    renderPage('/technician?status=NEW&overdueOnly=true');
+
+    await screen.findByText('WO-2026-000002');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Сбросить' }));
+
+    await waitFor(() => {
+      expect(listCalls()[1]?.params).toEqual({ technicianId: TECHNICIAN_ID, page: 0, size: 20 });
+    });
+    expect(lastSearch).toBe('');
+    expect(screen.getByRole('switch')).not.toBeChecked();
+  });
+});
+
+describe('MyWorkOrdersPage: пагинация', () => {
+  it('size=2 из URL honored; клик по странице 2 — запрос page=1, total в подписи', async () => {
+    installRoutes([LIST_OK]);
+
+    renderPage('/technician?size=2');
+
+    expect(await screen.findByText('Всего нарядов: 13')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('listitem', { name: '2' }));
+
+    await waitFor(() => {
+      expect(listCalls()[1]?.params).toEqual({ technicianId: TECHNICIAN_ID, page: 1, size: 2 });
+    });
+    // страница и размер синхронизированы в URL
+    expect(lastSearch).toBe('?page=1&size=2');
+  });
+});
+
+describe('MyWorkOrdersPage: ошибка загрузки', () => {
+  it('problem+json — Result «Повторить»; повтор выдаёт новый запрос и рендерит данные', async () => {
+    installRoutes([
+      { ok: false, status: 500, body: { title: 'Internal Server Error', status: 500, detail: 'boom' } },
+      LIST_OK,
+    ]);
+
+    renderPage();
+
+    expect(await screen.findByText('Не удалось загрузить наряды')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Повторить' }));
+
+    expect(await screen.findByText('WO-2026-000002')).toBeInTheDocument();
+    expect(listCalls()).toHaveLength(2);
+    expect(listCalls()[1].params).toEqual({ technicianId: TECHNICIAN_ID, page: 0, size: 20 });
+  });
+
+  it('#83: кнопка «Обновить» и возврат на вкладку перезапрашивают список', async () => {
+    installRoutes([LIST_OK, LIST_OK, LIST_OK]);
+
+    renderPage();
+    expect(await screen.findByText('WO-2026-000002')).toBeInTheDocument();
+    expect(listCalls()).toHaveLength(1);
+
+    // «Обновить» — ручной повторный запрос того же URL-состояния
+    fireEvent.click(screen.getByRole('button', { name: 'Обновить' }));
+    await waitFor(() => expect(listCalls()).toHaveLength(2));
+    expect(listCalls()[1].params).toEqual({ technicianId: TECHNICIAN_ID, page: 0, size: 20 });
+
+    // возврат на вкладку (visibilitychange → visible) — refetch по фокусу
+    fireEvent(document, new Event('visibilitychange'));
+    await waitFor(() => expect(listCalls()).toHaveLength(3));
+    expect(listCalls()[2].params).toEqual({ technicianId: TECHNICIAN_ID, page: 0, size: 20 });
+  });
+});

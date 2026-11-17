@@ -8,6 +8,7 @@ import { cabinetNavRoutes, defaultCabinet, CABINETS } from './menu';
 import { useAuth } from './authContext';
 import { LoginPage } from '../pages/LoginPage';
 import { WorkOrdersPage } from '../pages/WorkOrdersPage';
+import { MyWorkOrdersPage } from '../pages/MyWorkOrdersPage';
 import { WorkOrderDetailsPage } from '../pages/WorkOrderDetailsPage';
 import { CabinetStubPage } from '../pages/CabinetStubPage';
 import { SectionStubPage } from '../pages/SectionStubPage';
@@ -84,12 +85,19 @@ export function App() {
               <Route
                 key={cabinet.path}
                 path={cabinet.path}
-                // W2-2: «Диспетчерская» — реальный экран списка нарядов; остальные
-                // кабинеты остаются заглушками до своих итераций (W3–W8). Кабинет
+                // W2-2: «Диспетчерская» — реальный экран списка нарядов; W4-2:
+                // «Мои наряды» техника — реальный экран своего скоупа; остальные
+                // кабинеты остаются заглушками до своих итераций (W5–W8). Кабинет
                 // гейтится по ролям конфига (issue #53): чужой путь — на дефолтный.
                 element={
                   <CabinetRouteGate path={cabinet.path}>
-                    {cabinet.path === '/dispatcher' ? <WorkOrdersPage /> : <CabinetStubPage />}
+                    {cabinet.path === '/dispatcher' ? (
+                      <WorkOrdersPage />
+                    ) : cabinet.path === '/technician' ? (
+                      <MyWorkOrdersPage />
+                    ) : (
+                      <CabinetStubPage />
+                    )}
                   </CabinetRouteGate>
                 }
               />
