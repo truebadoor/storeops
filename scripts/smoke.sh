@@ -108,7 +108,12 @@ req() {
 }
 
 fail() {
-  printf "${RED}ПРОВАЛ на шаге [%s]: ожидался HTTP %s, получен %s${NC}\n" "$1" "$2" "$HTTP_CODE"
+  # пустой ожидаемый код = проверка содержимого, а не статуса — HTTP в сообщении ни при чём
+  if [ -n "$2" ]; then
+    printf "${RED}ПРОВАЛ на шаге [%s]: ожидался HTTP %s, получен %s${NC}\n" "$1" "$2" "$HTTP_CODE"
+  else
+    printf "${RED}ПРОВАЛ на шаге [%s]${NC}\n" "$1"
+  fi
   echo "--- тело ответа ---"
   echo "$RESP"
   echo "--------------------"
@@ -440,9 +445,16 @@ jget 'status'; must_exist 'контроль: статус CLOSED'
 # 18. Уведомления техника содержат wo.assigned
 # =====================================================================
 step 'Уведомления техника содержат wo.assigned (GET /api/notifications)'
-req GET '/api/notifications?size=50' "$TECH_TOKEN"
-expect 200 'список уведомлений'
-[ "$(jhas_event 'wo.assigned')" = "YES" ] || fail 'в уведомлениях техника нет wo.assigned' '200'
+# уведомление создаёт outbox-poller (тик 2 с, шедулер общий с SLA) — не мгновенно; ждём до ~15 с
+EVENT_FOUND=''
+for _ in $(seq 1 15); do
+  req GET '/api/notifications?size=50' "$TECH_TOKEN"
+  [ "$HTTP_CODE" = "200" ] || fail 'список уведомлений' '200'
+  if [ "$(jhas_event 'wo.assigned')" = "YES" ]; then EVENT_FOUND=1; break; fi
+  sleep 1
+done
+[ -n "$EVENT_FOUND" ] || fail 'в уведомлениях техника нет wo.assigned (ждали ~15 с: доставляет outbox-poller)' ''
+printf "${GREEN}OK${NC}  %s\n" 'уведомление wo.assigned доставлено технику'
 
 # =====================================================================
 # Резюме
