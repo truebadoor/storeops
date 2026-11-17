@@ -13,12 +13,13 @@ import type { AxiosResponse, InternalAxiosRequestConfig } from 'axios';
 import { AxiosError } from 'axios';
 import { http } from '../api/http';
 import { clearToken } from '../api/token';
-import type { CurrentUserView, SlaTimerView, WorkOrderView } from '../api';
+import type { CurrentUserView, SlaTimerView, VisitView, WorkOrderView } from '../api';
 import { AuthContext, type AuthContextValue } from '../app/authContext';
 import { WorkOrderDetailsPage } from './WorkOrderDetailsPage';
 import wo3 from '../api/fixtures/work-order-200-details.json';
 import wo4 from '../api/fixtures/work-order-200-accepted.json';
 import problem404 from '../api/fixtures/work-order-404.json';
+import visitInProgress from '../api/fixtures/visit-checkin-201.json';
 
 // showProblem зовёт статический notification.error — рендер тостов в тестах не нужен.
 vi.spyOn(notification, 'error').mockImplementation(() => undefined);
@@ -146,7 +147,8 @@ function LocationProbe(): null {
   return null;
 }
 
-// Пользователь карточки (W4-3): от роли зависит выбор панели действий.
+// Пользователь карточки (W4-3): от роли зависит выбор панели действий;
+// страница также рендерит VisitExecutionPanel (W4-4), читающую useAuth.
 const DISPATCHER_USER: CurrentUserView = {
   id: '80000000-0000-0000-0000-000000000002',
   username: 'dispatcher',
@@ -362,5 +364,36 @@ describe('WorkOrderDetailsPage: выбор панели действий по р
     expect(screen.getByTestId('work-order-actions')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Назначить' })).toBeInTheDocument();
     expect(screen.queryByTestId('technician-actions')).not.toBeInTheDocument();
+  });
+});
+
+// W4-4 (#171): интеграция секции «Выполнение работ» в карточку (детальное поведение
+// панели — в VisitExecutionPanel.test.tsx). Гейтинг: TECHNICIAN + свой наряд + визит IN_PROGRESS.
+describe('WorkOrderDetailsPage: секция «Выполнение работ» (W4-4)', () => {
+  const ACTIVE_ORDER: WorkOrderView = {
+    ...MINIMAL_ORDER,
+    status: 'IN_PROGRESS',
+    technicianId: TECHNICIAN_USER.id,
+    visits: [visitInProgress as unknown as VisitView],
+  };
+
+  it('техник на своём наряде с активным визитом видит «Выполнение работ»', async () => {
+    installAdapter([{ ok: true, data: ACTIVE_ORDER }]);
+
+    renderPage(ACTIVE_ORDER.id, TECHNICIAN_USER);
+
+    expect(await screen.findByText('WO-2026-000001')).toBeInTheDocument();
+    expect(screen.getByTestId('visit-execution-panel')).toBeInTheDocument();
+    expect(screen.getByText('Выполнение работ')).toBeInTheDocument();
+  });
+
+  it('диспетчер — секция скрыта, read-only секции карточки не изменились', async () => {
+    installAdapter([{ ok: true, data: ACTIVE_ORDER }]);
+
+    renderPage(ACTIVE_ORDER.id);
+
+    expect(await screen.findByText('WO-2026-000001')).toBeInTheDocument();
+    expect(screen.queryByTestId('visit-execution-panel')).not.toBeInTheDocument();
+    expect(screen.getByText('Гео OK')).toBeInTheDocument();
   });
 });
