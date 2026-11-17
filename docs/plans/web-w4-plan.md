@@ -73,6 +73,8 @@
 
 Итого ~3,5 д. Оценка «2 д» из 05-next-plan — только экраны; с контракт-слоем и регрессом реалистичнее ~3,5. Порядок **последовательный** (прецедент W2/W3): W4-1 — фундамент всех экранов, W4-2 — точка входа (список), W4-3/W4-4 — карточка (действия ЖЦ, потом исполнение визита), W4-5 — приёмка.
 
+> Примечание (решение владельца 2026-11-17): параллельные волны — волна 1 = W4-1∥W4-2 (файлы не пересекаются), волна 2 = W4-3∥W4-4 (после мерджа W4-1; известная точка конфликта — подключение панелей в WorkOrderDetailsPage), W4-5 последним.
+
 ## 5. Спецификации шагов
 
 Полные спецификации (цель / состав работ / чек-лист верификации / вне границ) — в issues #167–#172, считаются эталоном; краткая выжимка:
@@ -109,7 +111,7 @@
 | Шаг | Issue | Ветка | PR | Статус |
 |---|---|---|---|---|
 | W4-0 | #167 | `docs/w4-0-plan` | [#173](https://github.com/truebadoor/storeops/pull/173) | выполнен — мастер-план итерации W4 (этот документ) + указатели в TASK-CONTEXT/README; issues #167–#172 заведены |
-| W4-1 | #168 | `feat/w4-1-visit-contract` | — | ожидает |
+| W4-1 | #168 | `feat/w4-1-visit-contract` | — | в работе — контракт-слой visits: `types.ts` (+CheckInRequest/PhotoKind/ChecklistItemUpdate/ChecklistUpdateRequest/PartConsumptionUpsert 1:1 openapi), `api/visits.ts` (checkIn/uploadPhoto multipart/saveChecklist/addPart/deletePart), действия техника в `workOrders.ts` (acknowledge/enRoute/submit, урок W2-4 в докстрингах), 10 фикстур с живого стенда с provenance, 18 юнит-тестов (red→green) |
 | W4-2 | #169 | `feat/w4-2-my-orders` | — | ожидает |
 | W4-3 | #170 | `feat/w4-3-technician-actions` | — | ожидает |
 | W4-4 | #171 | `feat/w4-4-visit-execution` | — | ожидает |
