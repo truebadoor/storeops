@@ -509,6 +509,52 @@ export interface PmPlanUpsert {
   nextDueAt?: string | null;
 }
 
+// ==================== Исполнительский контур техника (W4-1) ========================
+// Тела запросов visits-контура 1:1 openapi (docs/api/openapi.yaml, тег visits):
+// CheckInRequest/ChecklistUpdateRequest — inline-схемы операций, PartConsumptionUpsert —
+// components.schemas. View-типы (VisitView/AttachmentView/PartConsumptionView) объявлены выше (W2-1).
+
+/** Тело POST /api/work-orders/{id}/check-in (inline-схема openapi): координаты обязательны. */
+export interface CheckInRequest {
+  /** Широта, -90..90. */
+  latitude: number;
+  /** Долгота, -180..180. */
+  longitude: number;
+  /** Идемпотентность операции: UUID на попытку; без него повторный чек-ин — 409. */
+  clientOperationId?: string;
+  /** Точность геолокации, метры. */
+  accuracyM?: number;
+}
+
+/** Вид фото визита (inline-enum openapi в /api/visits/{visitId}/photos). */
+export type PhotoKind = 'PHOTO_BEFORE' | 'PHOTO_AFTER' | 'CHECKLIST_PHOTO';
+
+/** Пункт результата чек-листа — тело PUT /api/visits/{visitId}/checklist (inline-схема openapi). */
+export interface ChecklistItemUpdate {
+  id: string;
+  /** Ответ пункта: OK/FAIL/NA. */
+  answer: 'OK' | 'FAIL' | 'NA';
+  comment?: string;
+}
+
+/** Тело PUT /api/visits/{visitId}/checklist (inline-схема openapi): PUT перезаписывает чек-лист целиком. */
+export interface ChecklistUpdateRequest {
+  items: ChecklistItemUpdate[];
+}
+
+/** Расход запчасти — создание (openapi: PartConsumptionUpsert; quantity > 0). */
+export interface PartConsumptionUpsert {
+  name: string;
+  partCode?: string;
+  /** Больше нуля (exclusiveMinimum в openapi). */
+  quantity: number;
+  /** По умолчанию бэка — «шт». */
+  unit?: string;
+  unitPrice?: number | null;
+  /** До 500 символов (maxLength в openapi). */
+  comment?: string;
+}
+
 // ================================ Пагинация =====================================
 
 /** Конверт страницы списка (openapi: PageEnvelope + content из PageResponse_<T>).
