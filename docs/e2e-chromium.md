@@ -11,8 +11,9 @@
 | Компонент | Состояние |
 |---|---|
 | ОС | Ubuntu 20.04 (WSL2), ядро `5.10.16.3-microsoft-standard-WSL2` |
-| Chromium | `~/.cache/ms-playwright/chromium-1194/chrome-linux/chrome` — **Chromium 141.0.7390.37**, есть `INSTALLATION_COMPLETE` |
-| headless shell | `~/.cache/ms-playwright/chromium_headless_shell-1194/…/headless_shell` — установлен, но **падает SIGSEGV** при старте |
+| Chromium | Windows-кеш: `%LOCALAPPDATA%\ms-playwright\chromium-1243\chrome-win64\chrome.exe` — **Chromium 153.0.8010.12** (`VersionInfo.ProductVersion`; проверено 2026-11-17, #184), есть `INSTALLATION_COMPLETE` |
+| headless shell | `chromium_headless_shell-1243` рядом — установлен; на WSL2-ядре 5.10 падал SIGSEGV при старте (исторический факт #161 — обход `channel: 'chromium'`) |
+| Версия кеша плавает | сборка/версия меняются при обновлениях playwright — `channel: 'chromium'` резолвит установленную динамически, путь в скриптах не хардкодится; сверять на месте (история: было `chromium-1194`/141.0.7390.37, стало `chromium-1243`/153.0.8010.12 — #184; прогон W4-5 использовал Windows-кеш через `executablePath`) |
 | Playwright | `playwright-core@1.56.1` в npx-кеше (`/home/dev/.npm/_npx/d537ee5ee2a13f03/node_modules/playwright-core`) |
 | ffmpeg | `~/.cache/ms-playwright/ffmpeg-1011` (для видео) |
 | Windows-браузеры | `/mnt/c/Program Files/Google/Chrome/Application/chrome.exe`, `/mnt/c/Program Files (x86)/Microsoft/Edge/Application/msedge.exe` |
