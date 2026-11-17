@@ -10,7 +10,8 @@
 
 | Компонент | Состояние |
 |---|---|
-| ОС | Ubuntu 20.04 (WSL2), ядро `5.10.16.3-microsoft-standard-WSL2` |
+| **Окружение актуальных прогонов** (агент W4-5, e2e-smoke 2026-11-17/18) | **Windows-хост** (не WSL): Git Bash `MINGW64_NT-10.0-18363`, Windows Node 24.21.0 (engines ≥22.12), Docker Desktop (контейнеры стенда), кеш playwright `%LOCALAPPDATA%\ms-playwright`; браузер запускается как Windows-процесс `chrome.exe`, стенд доступен по `127.0.0.1`. WSL-пути в строках ниже (`/home/dev/…`, `/mnt/c/…`) — контекст исторического исследования #161 |
+| ОС (контекст исследования #161) | Ubuntu 20.04 (WSL2), ядро `5.10.16.3-microsoft-standard-WSL2` |
 | Chromium | Windows-кеш: `%LOCALAPPDATA%\ms-playwright\chromium-1243\chrome-win64\chrome.exe` — **Chromium 153.0.8010.12** (`VersionInfo.ProductVersion`; проверено 2026-11-17, #184), есть `INSTALLATION_COMPLETE` |
 | headless shell | `chromium_headless_shell-1243` рядом — установлен; на WSL2-ядре 5.10 падал SIGSEGV при старте (исторический факт #161 — обход `channel: 'chromium'`) |
 | Версия кеша плавает | сборка/версия меняются при обновлениях playwright — `channel: 'chromium'` резолвит установленную динамически, путь в скриптах не хардкодится; сверять на месте (история: было `chromium-1194`/141.0.7390.37, стало `chromium-1243`/153.0.8010.12 — #184; прогон W4-5 использовал Windows-кеш через `executablePath`) |
