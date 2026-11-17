@@ -1,7 +1,7 @@
 # Браузерная верификация: исследование и план e2e-smoke в Chromium
 
 **Дата:** 2026-11-17
-**Статус:** исследование выполнено, Chromium в окружении рабочий; план e2e-smoke — к реализации (issue отдельно).
+**Статус:** исследование выполнено, Chromium в окружении рабочий; e2e-smoke реализован (issue #161).
 **Контекст:** W1–W3 проверялись DOM-прогоном в jsdom (браузера «не было»). Проверка показала, что браузер есть; документ фиксирует факты, варианты и решение.
 
 ---
@@ -104,12 +104,33 @@ claude mcp add playwright -- npx @playwright/mcp@latest
 | Проверки | заголовок кабинета, пункты меню, непустые таблицы, отсутствие ошибок в консоли/навигации |
 | Артефакты | скриншоты `web/artifacts/e2e/*.png` (каталог в `.gitignore`) |
 | Раннер | `bash scripts/e2e-smoke.sh`: `stand.sh up --fresh` → `npm run e2e` → `stand.sh down` (trap) |
-| CI | job `web-e2e` по path-фильтру: `npx playwright install --with-deps chromium` + прогон |
+| CI | job `web-e2e` — **follow-up** (нужен стек в раннере: `docker compose` + `npx playwright install --with-deps chromium`); сейчас прогон локальный |
 | Устойчивость | явные `waitForSelector` по тексту, `channel: 'chromium'`, `--no-sandbox`, таймауты 15–20 с |
 
 **Definition of done:** `bash scripts/e2e-smoke.sh` с нуля зелёный (2 прогона подряд), скриншоты создаются, `npm test` не меняется, CI зелёный.
 
 ---
+
+### 4.1 Реализовано (issue #161)
+
+| Файл | Содержание |
+|---|---|
+| `web/e2e/smoke.mjs` | логин admin → меню → 9 справочников (ожидаемые строки), 0 ошибок консоли, скриншоты в `web/artifacts/e2e/` |
+| `web/package.json` | devDependency **`playwright-core@1.56.1`** (exact, под сборку Chromium 1194) + скрипт `e2e` |
+| `scripts/e2e-smoke.sh` | `stand.sh up --fresh` → `npm run e2e` → `stand.sh down` (trap) |
+| `web/eslint.config.js` | override для `e2e/**/*.mjs`: node-глобали рантайма + browser-глобали колбэков |
+| `web/.gitignore` | `artifacts/` |
+
+Запуск:
+
+```bash
+bash scripts/e2e-smoke.sh     # чистый стенд + прогон + снятие
+KEEP_STAND=1 bash scripts/e2e-smoke.sh
+```
+
+**CI-job `web-e2e` не добавлялся** (вне скоупа #161): требует полного стека в раннере; локальный раннер покрывает ту же проверку.
+
+Фактический прогон (2026-11-17): `Сети 3 · Зоны 3 · Магазины 12 · Оборудование 20 (стр. 1 из 32) · Датчики 16 · Подрядчики 3 · Договоры 5 · SLA 4 · Планы ППР 2` — `E2E OK: 9 страниц`, 0 ошибок консоли.
 
 ## 5. Риски и ограничения
 
@@ -126,3 +147,4 @@ claude mcp add playwright -- npx @playwright/mcp@latest
 - Ранбук регресса W3: [`plans/web-w3-regression.md`](plans/web-w3-regression.md)
 - Харнесс jsdom: `web/src/test/liveDom/README.md`
 - Flow разработки: [`development-workflow.md`](development-workflow.md)
+- Issue e2e-smoke: [#161](https://github.com/truebadoor/storeops/issues/161)

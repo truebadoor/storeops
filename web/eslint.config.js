@@ -15,6 +15,11 @@ export default [
   // eol-last — конвенция репозитория: файл заканчивается переводом строки (#144).
   // Стоит после eslint-config-prettier: тот выключает правило как формат-зависимое.
   { rules: { 'eol-last': ['error', 'always'] } },
+  // e2e-скрипт: Node-глобали для рантайма + browser-глобали для колбэков page.waitForFunction.
+  {
+    files: ['e2e/**/*.mjs'],
+    languageOptions: { globals: { ...globals.node, ...globals.browser } },
+  },
   {
     files: ['**/*.{ts,tsx}'],
     languageOptions: {
