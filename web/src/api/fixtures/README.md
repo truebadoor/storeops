@@ -8,14 +8,16 @@
 `stores-4xx/409…` — 2026-11-16 (W3-4, изолированный стенд `stand.sh up --fresh`),
 `equipment-4xx/409…`/`sensors-4xx/409…` — 2026-11-17 (W3-5, изолированный стенд `stand.sh up --fresh`),
 `contractors-4xx…`/`contracts-4xx/409…` — 2026-11-17 (W3-6, изолированный стенд `stand.sh up --fresh`),
-`sla-policies-4xx…` — 2026-11-17 (W3-7, изолированный стенд `stand.sh up --fresh`).
+`sla-policies-4xx…` — 2026-11-17 (W3-7, изолированный стенд `stand.sh up --fresh`),
+`pm-plans-400…`/`pm-plan-generate-200…` — 2026-11-17 (W3-8, изолированный стенд `stand.sh up --fresh`).
 Используются юнит-тестами `../problem.test.ts`, `../../app/*.test.tsx`,
 `../workOrders.test.ts`, `../directories.test.ts`, `../contracting.test.ts`,
 `../pmPlans.test.ts`, `../../pages/WorkOrdersPage.test.tsx`,
 `../../pages/WorkOrderDetailsPage.test.tsx`, `../../pages/StoresPage.test.tsx`,
 `../../pages/EquipmentPage.test.tsx`, `../../pages/SensorsPage.test.tsx`,
 `../../pages/ContractorsPage.test.tsx`, `../../pages/ContractsPage.test.tsx`,
-`../../pages/SlaPoliciesPage.test.tsx` — поля тестов сверены с этими ответами.
+`../../pages/SlaPoliciesPage.test.tsx`, `../../pages/PmPlansPage.test.tsx` —
+поля тестов сверены с этими ответами.
 
 | Файл | Сценарий | Как получен |
 |---|---|---|
@@ -54,6 +56,8 @@
 | `sla-policies-400-validation.json` | `POST /api/sla-policies` с `{}` (админ) → 400, `errors` по 6 обязательным полям | `curl -s -X POST "$API/api/sla-policies" -H "Authorization: Bearer <admin-token>" -H "Content-Type: application/json" -d '{}'` |
 | `sla-policies-403-forbidden.json` | `POST /api/sla-policies` под диспетчером → 403 «Требуется одна из ролей: ADMIN» | `curl -s -X POST "$API/api/sla-policies" -H "Authorization: Bearer <dispatcher-token>" -H "Content-Type: application/json" -d '{"code":"SLA-NEW","name":"Новая","priority":"LOW","reactionMinutes":1,"arrivalMinutes":1,"resolutionMinutes":1}'` |
 | `pm-plans-200.json` | `GET /api/pm-plans?page=0&size=20` (админ) → 200, 2 сид-плана ППР (MONTHLY/QUARTERLY, с чек-листами) | `curl -s "$API/api/pm-plans?page=0&size=20" -H "Authorization: Bearer <admin-token>"` |
+| `pm-plans-400-validation.json` | `POST /api/pm-plans` с `{}` (админ) → 400, `errors` по 3 обязательным полям | `curl -s -X POST "$API/api/pm-plans" -H "Authorization: Bearer <admin-token>" -H "Content-Type: application/json" -d '{}'` |
+| `pm-plan-generate-200.json` | `POST /api/pm-plans/{MONTHLY-Alpha}/generate` (админ) → 200, массив нарядов origin=PM (4 — по активным магазинам сети) | `curl -s -X POST "$API/api/pm-plans/75000000-…-0001/generate" -H "Authorization: Bearer <admin-token>" -H "Content-Type: application/json" -d '{}'` |
 | `networks-400-validation.json` | `POST /api/networks` с `{}` (админ) → 400, `errors` по 2 обязательным полям | `curl -s -X POST "$API/api/networks" -H "Authorization: Bearer <admin-token>" -H "Content-Type: application/json" -d '{}'` |
 | `networks-403-forbidden.json` | `POST /api/networks` под диспетчером → 403 «Требуется одна из ролей: ADMIN» | `curl -s -X POST "$API/api/networks" -H "Authorization: Bearer <dispatcher-token>" -H "Content-Type: application/json" -d '{"code":"NET-NEW","name":"Новая сеть"}'` |
 | `networks-409-duplicate-code.json` | `POST /api/networks` с существующим `NET-ALPHA` → 409 (дубликат code) | `curl -s -X POST "$API/api/networks" -H "Authorization: Bearer <admin-token>" -H "Content-Type: application/json" -d '{"code":"NET-ALPHA","name":"Дубль"}'` |

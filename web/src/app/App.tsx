@@ -19,11 +19,11 @@ import { SensorsPage } from '../pages/SensorsPage';
 import { ContractorsPage } from '../pages/ContractorsPage';
 import { ContractsPage } from '../pages/ContractsPage';
 import { SlaPoliciesPage } from '../pages/SlaPoliciesPage';
+import { PmPlansPage } from '../pages/PmPlansPage';
 import { CabinetRouteGate } from './CabinetRouteGate';
 
-// W3-3…W3-7: страницы «Сети», «Зоны обслуживания», «Магазины», «Оборудование»,
-// «Датчики», «Подрядчики», «Договоры» и «SLA-политики» — реальные экраны; прочие
-// пункты меню остаются заглушками до своих шагов (W3-8).
+// W3-3…W3-8: страницы «Сети», «Зоны обслуживания», «Магазины», «Оборудование»,
+// «Датчики», «Подрядчики», «Договоры», «SLA-политики» и «Планы ППР» — реальные экраны.
 function SectionPage({ path, title }: { path: string; title: string }) {
   if (path === '/dispatcher/networks') {
     return <NetworksPage />;
@@ -48,6 +48,9 @@ function SectionPage({ path, title }: { path: string; title: string }) {
   }
   if (path === '/dispatcher/sla-policies') {
     return <SlaPoliciesPage />;
+  }
+  if (path === '/dispatcher/pm-plans') {
+    return <PmPlansPage />;
   }
   return <SectionStubPage title={title} />;
 }
