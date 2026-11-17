@@ -6,6 +6,13 @@ on:
   pull_request:
     types: [opened, synchronize, reopened, edited]
 
+# Биллинг (issue #198): каждая джоба Actions оплачивается минимумом 1 минута,
+# независимо от длительности — отменяем устаревшие прогоны при новом пуше
+# в ту же ветку/PR вместо параллельного накопления.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   # Бесплатный план GitHub не даёт branch protection на приватном репо —
   # эти проверки держат дисциплину PR на уровне CI: формат заголовка
@@ -41,6 +48,10 @@ jobs:
   test:
     name: Unit + integration + E2E tests
     runs-on: ubuntu-latest
+    # Гейтинг (issue #198): core-тесты — только при изменениях в core/**/workflow
+    # (docs-only PR не тратит billed-минуту на Testcontainers).
+    needs: changes
+    if: needs.changes.outputs.core == 'true'
     defaults:
       run:
         working-directory: core
@@ -76,7 +87,10 @@ jobs:
   docker-image:
     name: Verify Docker image builds
     runs-on: ubuntu-latest
-    needs: test
+    # Гейтинг (issue #198): образ собирается из core/** с конфигом deploy/** —
+    # гонять при изменении любого из них (параллельно с test, без цепочки needs).
+    needs: changes
+    if: needs.changes.outputs.core == 'true' || needs.changes.outputs.deploy == 'true'
     steps:
       - uses: actions/checkout@v7
       - name: Build image (без публикации)
@@ -84,14 +98,19 @@ jobs:
 
   # Контракт (docs/api/openapi.yaml) — источник правды; битый YAML ломает
   # swagger/redoc и генерацию по контракту. Проверка идёт на каждом PR, включая
-  # правки только в docs/** (issue #129).
-  openapi:
-    name: Validate OpenAPI contract
+  # правки только в docs/** (issue #129). Скрипты стенда (#138) тестированы на
+  # заглушках docker/curl/node. Две дешёвые проверки слиты в одну джобу (issue #198):
+  # каждая джоба = минимум 1 billed-минута независимо от длительности.
+  validate:
+    name: Validate contract & scripts
     runs-on: ubuntu-latest
+    needs: changes
+    if: needs.changes.outputs.contract == 'true' || needs.changes.outputs.scripts == 'true'
     steps:
       - uses: actions/checkout@v7
 
-      - uses: actions/setup-python@v5
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
         with:
           python-version: '3.12'
 
@@ -101,20 +120,12 @@ jobs:
       - name: Validate docs/api/openapi.yaml
         run: python3 scripts/validate-openapi.py
 
-  # Скрипты стенда (#138): stand.sh поднимает/снимает изолированный стенд задачи,
-  # на нём же крутится живая верификация всех PR. Тест гоняется на заглушках
-  # docker/curl/node — демону и сети не нужно.
-  scripts:
-    name: Shell script tests (stand.sh)
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-
       - name: Run stand.sh tests
         run: bash scripts/tests/stand.test.sh
 
   # W1-1 (#2): job web запускается только при изменениях в web/** или в самом workflow —
   # чтобы PR по бэку/докам не гоняли фронтовый тулинг. Остальные jobs без изменений.
+  # #198: outputs расширены — гейтинг всех тяжёлых джоб по путям (см. needs/if выше).
   changes:
     name: Detect changed paths
     runs-on: ubuntu-latest
@@ -123,6 +134,10 @@ jobs:
       pull-requests: read
     outputs:
       web: ${{ steps.filter.outputs.web }}
+      core: ${{ steps.filter.outputs.core }}
+      deploy: ${{ steps.filter.outputs.deploy }}
+      contract: ${{ steps.filter.outputs.contract }}
+      scripts: ${{ steps.filter.outputs.scripts }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -133,6 +148,20 @@ jobs:
           filters: |
             web:
               - 'web/**'
+              - '.github/workflows/ci.yml'
+            core:
+              - 'core/**'
+              - '.github/workflows/ci.yml'
+            deploy:
+              - 'deploy/**'
+              - '.github/workflows/ci.yml'
+            contract:
+              - 'docs/api/**'
+              - 'scripts/validate-openapi.py'
+              - '.github/workflows/ci.yml'
+            scripts:
+              - 'scripts/**'
+              - 'deploy/**'
               - '.github/workflows/ci.yml'
 
   web:
