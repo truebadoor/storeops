@@ -58,11 +58,11 @@ chromium.launch({ channel: 'chromium', headless: true, args: ['--no-sandbox'] })
 - `npm run e2e` + smoke-набор;
 - CI: `npx playwright install --with-deps chromium` (на раннерах Ubuntu 22/24 свежее ядро; `channel: 'chromium'` безопаснее).
 
-Плюсы: нулевая установка, воспроизводимо. Минусы: версия браузера привязана к кешу (1194 ↔ Playwright 1.56).
+Плюсы: нулевая установка, воспроизводимо. Минусы: версия браузера привязана к кешу и меняется при обновлениях playwright (см. «Версия кеша плавает»).
 
 ### B. Восстановление/офлайн
 
-- `npx playwright install chromium` — соберёт 1194 (сеть до CDN открыта);
+- `npx playwright install chromium` — скачает актуальную сборку (на момент исследования — 1194; сеть до CDN открыта);
 - зеркало: `PLAYWRIGHT_DOWNLOAD_HOST=https://cdn.npmmirror.com/binaries/playwright`;
 - контейнер: `mcr.microsoft.com/playwright:v1.56.x-jammy` (mcr доступен) + `connectOverCDP`.
 
@@ -74,7 +74,7 @@ chromium.launch({ channel: 'chromium', headless: true, args: ['--no-sandbox'] })
 claude mcp add playwright -- npx @playwright/mcp@latest
 ```
 
-- указать полный бинарь: `--executable-path ~/.cache/ms-playwright/chromium-1194/chrome-linux/chrome` (иначе драйвер может взять `headless_shell` и упасть);
+- указать полный бинарь: `--executable-path <путь к chrome из кеша ms-playwright>` (иначе драйвер может взять `headless_shell` и упасть; актуальный путь см. таблицу фактов выше);
 - либо подключиться к запущенному браузеру: `--cdp-endpoint http://127.0.0.1:9222`;
 - после добавления — перезапуск сессии.
 
