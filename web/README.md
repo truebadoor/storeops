@@ -3,8 +3,13 @@
 SPA-кабинеты платформы storeops (инциденты, ППР, телеметрия, обслуживание подрядчиками).
 Каркас — W1-1, HTTP-слой с разбором ошибок API — W1-2, аутентификация — W1-3,
 layout кабинетов с меню по ролям — W1-4, nginx-раздача в compose — W1-5; итерация W1
-завершена приёмкой W1-6. План и журнал —
-[`docs/plans/web-w1-plan.md`](../docs/plans/web-w1-plan.md), архитектура — [`docs/system-design.md`](../docs/system-design.md).
+завершена приёмкой W1-6. Итерация W2 (конвейер нарядов) завершена приёмкой W2-6,
+итерация W3 («Справочники» и ППР-планы) — приёмкой W3-9. Планы и журналы —
+[`docs/plans/web-w1-plan.md`](../docs/plans/web-w1-plan.md),
+[`web-w2-plan.md`](../docs/plans/web-w2-plan.md),
+[`web-w3-plan.md`](../docs/plans/web-w3-plan.md) (+ ранбук регресса
+[`web-w3-regression.md`](../docs/plans/web-w3-regression.md)); архитектура —
+[`docs/system-design.md`](../docs/system-design.md).
 
 ## Стек
 
@@ -74,9 +79,9 @@ bash scripts/dom-regression.sh    # фазы 1–5 (справочники/до�
 
 | Каталог | Назначение |
 |---|---|
-| `src/api` | HTTP-слой (W1-2) + сессия (W1-3) + контракт-слой нарядов (W2-1): `http.ts` — axios-instance (timeout 30с, Bearer-интерцептор; 401 защищённого запроса → сброс сессии), `token.ts` — хранилище токена в памяти + подписка на принудительный logout, `auth.ts` — `login`/`fetchMe`, `problem.ts` — `ApiError` + разбор RFC 7807 (`toApiError`: problem+json / иной JSON / HTML / network), `workOrders.ts` — list/get/assign/reassign/cancel/close/createIncident, `directories.ts` — сети/магазины/подрядчики/техники/оборудование, `types.ts` — типы из `docs/api/openapi.yaml` 1:1, `fixtures/` — фикстуры ошибок и живых ответов с бэка |
+| `src/api` | HTTP-слой (W1-2) + сессия (W1-3) + контракт-слой нарядов (W2-1): `http.ts` — axios-instance (timeout 30с, Bearer-интерцептор; 401 защищённого запроса → сброс сессии), `token.ts` — хранилище токена в памяти + подписка на принудительный logout, `auth.ts` — `login`/`fetchMe`, `problem.ts` — `ApiError` + разбор RFC 7807 (`toApiError`: problem+json / иной JSON / HTML / network), `workOrders.ts` — list/get/assign/reassign/cancel/close/createIncident, `directories.ts` — сети/магазины/подрядчики/техники/оборудование, `contracting.ts` — подрядчики/договоры/SLA (W3), `pmPlans.ts` — ППР-планы + generate (W3), `types.ts` — типы из `docs/api/openapi.yaml` 1:1, `fixtures/` — фикстуры ошибок и живых ответов с бэка |
 | `src/app` | Роуты, провайдеры, guards, layout (W1-3/W1-4): `AuthProvider` + `useAuth` (статусы anonymous/authenticating/authenticated), `RouteGuard` (редирект на `/login?returnTo=…`), `CabinetRouteGate` (кабинет не своей роли → дефолтный, #53), `menu.ts` — конфиг «роль → кабинеты» (union по ролям, дефолт — первый по приоритету), `AppLayout` (Sider/Header/Content, пустое состояние без кабинетов) |
-| `src/pages` | Страницы-экраны: `LoginPage`, `WorkOrdersPage` — список нарядов на `/dispatcher` (W2-2: фильтры/пагинация/URL-sync), `WorkOrderDetailsPage` — карточка `/work-orders/:id` (W2-3: все агрегаты + вложения), `WorkOrderActionsPanel` (W2-4: assign/reassign/cancel/close), `IncidentCreateModal` (W2-5), `CabinetStubPage` — заглушки остальных кабинетов |
+| `src/pages` | Страницы-экраны: `LoginPage`, `WorkOrdersPage` — список нарядов на `/dispatcher` (W2-2: фильтры/пагинация/URL-sync), `WorkOrderDetailsPage` — карточка `/work-orders/:id` (W2-3: все агрегаты + вложения), `WorkOrderActionsPanel` (W2-4: assign/reassign/cancel/close), `IncidentCreateModal` (W2-5); W3 — `NetworksPage`, `ServiceZonesPage`, `StoresPage`, `EquipmentPage`, `SensorsPage`, `ContractorsPage`, `ContractsPage`, `SlaPoliciesPage`, `PmPlansPage` (+ `*FormModal`), `directoryList.ts` (пагинация/URL-sync/refetch); `CabinetStubPage` — заглушки остальных кабинетов |
 | `src/components` | Переиспользуемые UI-компоненты (`notifications.ts` — `showProblem`, тост об ошибке API; `workOrderUiData.ts`/`workOrderUi.tsx` — словари подписей и метки нарядов: статусы/приоритеты/origin/SLA) |
 | `src/lib` | Чистые утилиты без React и HTTP |
 
@@ -132,7 +137,39 @@ ADR-8: stateless JWT до конца TTL, refresh-токенов нет) — F5 
    только наряды сети «Альфа Ритейл»; **`tech-servis-1`** — пункта «Диспетчерская» нет,
    прямой URL `/dispatcher` возвращает в кабинет техника.
 
-## Что уже работает в «Диспетчерской» (W2 завершена)
+## Демо-сценарий W3 — «Справочники и ППР» (~10 минут)
+
+Выполняется одной непрерывной UI-цепочкой на **свежем сиде** (для чистого тома —
+`docker compose -f deploy/docker-compose.yml down -v` перед `up -d --build`).
+Вход **`admin` / `Demo1234!`** (запись справочников в контракте доступна ADMIN;
+`dispatcher`/`ophead` — ППР-планы, `manager-alpha` — магазины/оборудование/датчики своей сети).
+
+1. **Сети** (`/dispatcher/networks`) → «+ Сеть»: код `DEMO-W3`, название «Демо W3» →
+   «Создать» (тост «Сеть создана») → строка в списке.
+2. **Зоны обслуживания** → «+ Зона»: «Демо-зона» → «Создать».
+3. **Магазины** → «+ Магазин»: сеть «Демо W3», код `DEMO-001`, название
+   «Демо W3 — магазин» → «Создать».
+4. **Оборудование** → «+ Оборудование»: магазин «Демо W3 — магазин», код
+   `DEMO-001-RF-01`, название «Демо W3 — морозильный ларь», тип «Холодильное» → «Создать».
+5. **Датчики** → «+ Датчик»: магазин → оборудование каскадом, код
+   `DEMO-001-RF-01-T1`, тип `TEMPERATURE`, единица `°C`, минимум `-20`, максимум `-16` → «Создать».
+6. **Подрядчики** → «+ Подрядчик»: «ООО «ДемоСервис»», ИНН `7712345678` → «Создать».
+7. **Договоры** → «+ Договор»: подрядчик «ООО «ДемоСервис»», сеть «Демо W3», номер
+   `DEMO-2026/001`, срок 01.11.2026 — 01.11.2027, зона «Демо-зона» → «Создать» →
+   «Активировать» (статус «Активен»).
+8. **SLA-политики** → «+ Политика»: код `SLA-DEMO`, название «Демо SLA», приоритет
+   «Высокий», пороги 30/120/480 → «Создать».
+9. **Планы ППР** → «+ План»: сеть «Демо W3», название «Демо W3 — план ППР»,
+   периодичность «Ежемесячно», тип оборудования «Холодильное», SLA «SLA-DEMO»,
+   пункт чек-листа → «Создать».
+10. **«Сгенерировать наряды»** → тост «Сгенерировано нарядов: N» → список нарядов
+    с фильтром `origin=PM`: новые наряды origin=PM (статус «Новый») — сверху.
+
+Ошибки бэка (валидация 400, права 403, конфликт 409 — например, архивация сети с
+активными магазинами) показываются тостом из `problem+json`; кнопки записи не
+скрываются по ролям — право записи решает бэк.
+
+## Что уже работает в «Диспетчерской» (W2–W3 завершены)
 
 Под `dispatcher` на http://localhost:8081 (регресс-приёмка W2-6 пройдена 2026-11-15,
 issues #40–#46 закрыты; рансбук прогона — [`../docs/plans/web-w2-regression.md`](../docs/plans/web-w2-regression.md)):
@@ -153,6 +190,13 @@ issues #40–#46 закрыты; рансбук прогона — [`../docs/pla
 - **Ролевой скоупинг**: NETWORK_MANAGER видит только наряды своей сети, словарь
   фильтра «Сеть» — только свою (#86); чужая сеть в фильтре (API) даёт пустой список,
   а не подмену скоупом (#80).
+- **Справочники (W3)**: `/dispatcher/networks`, `/service-zones`, `/stores`,
+  `/equipment`, `/sensors`, `/contractors`, `/contracts`, `/sla-policies` — серверная
+  пагинация 20/50, URL-sync, создание/правка/архивация (у магазина — каскад на
+  оборудование), 409-ветки (сеть с магазинами, подрядчик с договорами, SLA с ППР-планами)
+  и 403-тосты для неадминистративных ролей.
+- **ППР-планы (W3)**: `/dispatcher/pm-plans` — план + чек-лист, «Сгенерировать наряды»
+  → наряды origin=PM в списке нарядов.
 - Проверки через nginx `:8081`; API-скрипты (`scripts/smoke.sh`) — на core `:8080`
   (nginx `/actuator` сознательно не проксирует).
 
