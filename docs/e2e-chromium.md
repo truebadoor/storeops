@@ -11,8 +11,9 @@
 | Компонент | Состояние |
 |---|---|
 | ОС | Ubuntu 20.04 (WSL2), ядро `5.10.16.3-microsoft-standard-WSL2` |
-| Chromium | `~/.cache/ms-playwright/chromium-1194/chrome-linux/chrome` — **Chromium 141.0.7390.37**, есть `INSTALLATION_COMPLETE` |
-| headless shell | `~/.cache/ms-playwright/chromium_headless_shell-1194/…/headless_shell` — установлен, но **падает SIGSEGV** при старте |
+| Chromium | Windows-кеш: `%LOCALAPPDATA%\ms-playwright\chromium-1243\chrome-win64\chrome.exe` — **Chromium 153.0.8010.12** (`VersionInfo.ProductVersion`; проверено 2026-11-17, #184), есть `INSTALLATION_COMPLETE` |
+| headless shell | `chromium_headless_shell-1243` рядом — установлен; на WSL2-ядре 5.10 падал SIGSEGV при старте (исторический факт #161 — обход `channel: 'chromium'`) |
+| Версия кеша плавает | сборка/версия меняются при обновлениях playwright — `channel: 'chromium'` резолвит установленную динамически, путь в скриптах не хардкодится; сверять на месте (история: было `chromium-1194`/141.0.7390.37, стало `chromium-1243`/153.0.8010.12 — #184; прогон W4-5 использовал Windows-кеш через `executablePath`) |
 | Playwright | `playwright-core@1.56.1` в npx-кеше (`/home/dev/.npm/_npx/d537ee5ee2a13f03/node_modules/playwright-core`) |
 | ffmpeg | `~/.cache/ms-playwright/ffmpeg-1011` (для видео) |
 | Windows-браузеры | `/mnt/c/Program Files/Google/Chrome/Application/chrome.exe`, `/mnt/c/Program Files (x86)/Microsoft/Edge/Application/msedge.exe` |
@@ -57,11 +58,11 @@ chromium.launch({ channel: 'chromium', headless: true, args: ['--no-sandbox'] })
 - `npm run e2e` + smoke-набор;
 - CI: `npx playwright install --with-deps chromium` (на раннерах Ubuntu 22/24 свежее ядро; `channel: 'chromium'` безопаснее).
 
-Плюсы: нулевая установка, воспроизводимо. Минусы: версия браузера привязана к кешу (1194 ↔ Playwright 1.56).
+Плюсы: нулевая установка, воспроизводимо. Минусы: версия браузера привязана к кешу и меняется при обновлениях playwright (см. «Версия кеша плавает»).
 
 ### B. Восстановление/офлайн
 
-- `npx playwright install chromium` — соберёт 1194 (сеть до CDN открыта);
+- `npx playwright install chromium` — скачает актуальную сборку (на момент исследования — 1194; сеть до CDN открыта);
 - зеркало: `PLAYWRIGHT_DOWNLOAD_HOST=https://cdn.npmmirror.com/binaries/playwright`;
 - контейнер: `mcr.microsoft.com/playwright:v1.56.x-jammy` (mcr доступен) + `connectOverCDP`.
 
@@ -73,7 +74,7 @@ chromium.launch({ channel: 'chromium', headless: true, args: ['--no-sandbox'] })
 claude mcp add playwright -- npx @playwright/mcp@latest
 ```
 
-- указать полный бинарь: `--executable-path ~/.cache/ms-playwright/chromium-1194/chrome-linux/chrome` (иначе драйвер может взять `headless_shell` и упасть);
+- указать полный бинарь: `--executable-path <путь к chrome из кеша ms-playwright>` (иначе драйвер может взять `headless_shell` и упасть; актуальный путь см. таблицу фактов выше);
 - либо подключиться к запущенному браузеру: `--cdp-endpoint http://127.0.0.1:9222`;
 - после добавления — перезапуск сессии.
 
