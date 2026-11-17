@@ -108,7 +108,7 @@
 
 | Шаг | Issue | Ветка | PR | Статус |
 |---|---|---|---|---|
-| W4-0 | #167 | `docs/w4-0-plan` | — | в работе — мастер-план итерации W4 (этот документ) + указатели в TASK-CONTEXT/README; issues #167–#172 заведены |
+| W4-0 | #167 | `docs/w4-0-plan` | [#173](https://github.com/truebadoor/storeops/pull/173) | выполнен — мастер-план итерации W4 (этот документ) + указатели в TASK-CONTEXT/README; issues #167–#172 заведены |
 | W4-1 | #168 | `feat/w4-1-visit-contract` | — | ожидает |
 | W4-2 | #169 | `feat/w4-2-my-orders` | — | ожидает |
 | W4-3 | #170 | `feat/w4-3-technician-actions` | — | ожидает |
