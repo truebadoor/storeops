@@ -24,6 +24,10 @@ cleanup() {
 }
 trap cleanup EXIT
 
+# Preflight (issue #196): сборка chromium под пин playwright-core должна быть в кеше
+# ДО подъёма стенда — иначе стенд поднимается впустую (грабля дрейфа кеша #184).
+node "$ROOT_DIR/web/e2e/preflight.mjs"
+
 bash "$ROOT_DIR/scripts/stand.sh" up --fresh
 STAND_UP=1
 
