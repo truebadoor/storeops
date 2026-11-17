@@ -44,6 +44,9 @@ import {
   type WorkOrderView,
 } from '../api';
 import { WorkOrderActionsPanel } from './WorkOrderActionsPanel';
+// W4-3 (issue #170): панель действий техника — выбор панели по ролям ниже.
+import { TechnicianActionsPanel } from '../components/TechnicianActionsPanel';
+import { useAuth } from '../app/authContext';
 import {
   OriginTag,
   PriorityTag,
@@ -349,6 +352,7 @@ function HistoryTimeline({ history }: { history: StatusHistoryEntry[] }) {
 export function WorkOrderDetailsPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const { user } = useAuth();
 
   const [order, setOrder] = useState<WorkOrderView | null>(null);
   const [equipment, setEquipment] = useState<EquipmentView | null>(null);
@@ -477,13 +481,23 @@ export function WorkOrderDetailsPage() {
         <OriginTag origin={order.origin} />
       </Space>
 
-      {/* W2-4: панель действий диспетчера — гейтинг по статусу. Ответ действия не
-          содержит агрегатов (их отдаёт только GET /{id}) — после успеха перечитываем
-          карточку целиком (живая верификация: assign вернул view без истории/SLA). */}
-      <WorkOrderActionsPanel
-        order={order}
-        onUpdated={() => setReloadKey((key) => key + 1)}
-      />
+      {/* W2-4 → W4-3 (issue #170): выбор панели действий по ролям — у техника (роль
+          TECHNICIAN) панель диспетчера не рендерится, вместо неё TechnicianActionsPanel
+          (только на своём наряде; чужой — обе панели скрыты, гейт внутри панели),
+          прочие роли — диспетчерская панель как раньше. Ответ действия не содержит
+          агрегатов (их отдаёт только GET /{id}) — после успеха перечитываем карточку
+          целиком (живая верификация W2-4: assign вернул view без истории/SLA). */}
+      {user?.roles.includes('TECHNICIAN') ? (
+        <TechnicianActionsPanel
+          order={order}
+          onUpdated={() => setReloadKey((key) => key + 1)}
+        />
+      ) : (
+        <WorkOrderActionsPanel
+          order={order}
+          onUpdated={() => setReloadKey((key) => key + 1)}
+        />
+      )}
 
       <Card size="small" title="Карточка наряда">
         <Descriptions bordered column={{ xs: 1, sm: 2 }}>
