@@ -1,0 +1,1 @@
+{"detail":"Приёмка недоступна: наряд в статусе REOPENED (ожидается SUBMITTED)","instance":"/api/work-orders/a0000000-0000-0000-0000-000000000003/acceptance","status":409,"title":"Conflict"}

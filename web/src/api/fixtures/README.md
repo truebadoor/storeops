@@ -14,9 +14,15 @@
 — 2026-11-17 (W4-1, изолированный стенд `stand.sh up --fresh`, сид V200; сценарий: диспетчер
 назначает WO-1 технику tech-servis-1, дальше исполнительская цепочка acknowledge → en-route →
 чек-ин → чек-лист → фото → запчасть → submit; второй инцидентный наряд (assign) — для 409
-чек-ина на ASSIGNED и чек-ина вне геозоны).
+чек-ина на ASSIGNED и чек-ина вне геозоны),
+`acceptance-…` — 2026-11-20 (W5-2, изолированный стенд `stand.sh up --fresh`, сид V200;
+сценарий: сид-наряд WO-3 SUBMITTED (ALFA-002) — 403 директора чужого магазина (BETA-001),
+400 отклонения без причины, 200 REJECTED → REOPENED, 409 приёмки REOPENED; наряд WO-1
+(ALFA-001) подготовлен полным ЖЦ до SUBMITTED (assign → … → submit) — 200 ACCEPTED с актом DRAFT.
+Грабля съёма: кириллические тела — только через `--data-binary @file` (argv curl.exe на
+MINGW64 ломает UTF-8 → бэк 400 на битом JSON; первый прогон испортил WO-3, стенд пересоздан).
 Используются юнит-тестами `../problem.test.ts`, `../../app/*.test.tsx`,
-`../workOrders.test.ts`, `../visits.test.ts`, `../directories.test.ts`, `../contracting.test.ts`,
+`../workOrders.test.ts`, `../visits.test.ts`, `../acceptance.test.ts`, `../directories.test.ts`, `../contracting.test.ts`,
 `../pmPlans.test.ts`, `../../pages/WorkOrdersPage.test.tsx`,
 `../../pages/WorkOrderDetailsPage.test.tsx`, `../../pages/StoresPage.test.tsx`,
 `../../pages/EquipmentPage.test.tsx`, `../../pages/SensorsPage.test.tsx`,
@@ -73,6 +79,11 @@
 | `work-order-200-submitted.json` | `POST /api/work-orders/{WO-1}/submit` (после фото ДО/ПОСЛЕ и чек-листа) → 200, статус SUBMITTED | `curl -s -X POST "$API/api/work-orders/a0000000-…-0001/submit" -H "Authorization: Bearer <tech-servis-1-token>" -H "Content-Type: application/json" -d '{"comment":"W4-1: работы выполнены"}'` |
 | `work-order-409-submit-gate.json` | submit сразу после чек-ина (без фото и чек-листа) → 409, `detail` — перечень недостающего | `curl -s -X POST "$API/api/work-orders/a0000000-…-0001/submit" -H "Authorization: Bearer <tech-servis-1-token>" -H "Content-Type: application/json" -d '{"comment":""}'` |
 | `work-order-403-foreign-technician.json` | `POST /api/work-orders/{WO-1}/acknowledge` под tech-servis-2 (наряд назначен tech-servis-1) → 403 | `curl -s -X POST "$API/api/work-orders/a0000000-…-0001/acknowledge" -H "Authorization: Bearer <tech-servis-2-token>"` |
+| `acceptance-403-foreign-store.json` | `POST /api/work-orders/{WO-3}/acceptance` под director-beta-001 (наряд ALFA-002, чужой магазин) → 403 | `curl -s -X POST "$API/api/work-orders/a0000000-…-0003/acceptance" -H "Authorization: Bearer <director-beta-001-token>" -H "Content-Type: application/json" --data-binary @body.json` (`{"decision":"REJECTED","comment":"чужой магазин"}`) |
+| `acceptance-400-no-reason.json` | `POST /api/work-orders/{WO-3}/acceptance` под director-alfa-002 без comment → 400 «При отклонении наряда обязательно укажите причину» (правило W5-1) | `curl -s -X POST "$API/api/work-orders/a0000000-…-0003/acceptance" -H "Authorization: Bearer <director-alfa-002-token>" -H "Content-Type: application/json" -d '{"decision":"REJECTED"}'` |
+| `acceptance-200-rejected.json` | `POST /api/work-orders/{WO-3}/acceptance` с причиной → 200, статус REOPENED (SLA-resolution перезапуск на бэке) | `curl -s -X POST "$API/api/work-orders/a0000000-…-0003/acceptance" -H "Authorization: Bearer <director-alfa-002-token>" -H "Content-Type: application/json" --data-binary @body.json` (`{"decision":"REJECTED","comment":"W5-2: недостаточная укомплектованность, выполнить повторно"}`) |
+| `acceptance-409-invalid-status.json` | повторная приёмка нарядa в REOPENED → 409 (ожидается SUBMITTED) | `curl -s -X POST "$API/api/work-orders/a0000000-…-0003/acceptance" -H "Authorization: Bearer <director-alfa-002-token>" -H "Content-Type: application/json" -d '{"decision":"ACCEPTED"}'` |
+| `acceptance-200-accepted.json` | `POST /api/work-orders/{WO-1}/acceptance` (WO-1 подготовлен полным ЖЦ до SUBMITTED) → 200, статус ACCEPTED (акт DRAFT создаётся на бэке, в ответе-подмножестве его нет) | `curl -s -X POST "$API/api/work-orders/a0000000-…-0001/acceptance" -H "Authorization: Bearer <director-alfa-001-token>" -H "Content-Type: application/json" --data-binary @body.json` (`{"decision":"ACCEPTED","comment":"W5-2: работы приняты"}`) |
 | `networks-400-validation.json` | `POST /api/networks` с `{}` (админ) → 400, `errors` по 2 обязательным полям | `curl -s -X POST "$API/api/networks" -H "Authorization: Bearer <admin-token>" -H "Content-Type: application/json" -d '{}'` |
 | `networks-403-forbidden.json` | `POST /api/networks` под диспетчером → 403 «Требуется одна из ролей: ADMIN» | `curl -s -X POST "$API/api/networks" -H "Authorization: Bearer <dispatcher-token>" -H "Content-Type: application/json" -d '{"code":"NET-NEW","name":"Новая сеть"}'` |
 | `networks-409-duplicate-code.json` | `POST /api/networks` с существующим `NET-ALPHA` → 409 (дубликат code) | `curl -s -X POST "$API/api/networks" -H "Authorization: Bearer <admin-token>" -H "Content-Type: application/json" -d '{"code":"NET-ALPHA","name":"Дубль"}'` |
@@ -152,3 +163,18 @@
 - `DELETE /api/parts/{id}`: 204 до submit, 409 «Наряд уже сдан — …» после.
 - Фото: multipart принимает ровно `file` + `kind` + `clientOperationId`;
   `AttachmentView.downloadUrl` — относительный путь `/api/attachments/{id}`.
+
+Наблюдения по контракту W5 — acceptance (съём 2026-11-20, W5-2):
+
+- Обе ветки 200 возвращают **подмножество** `WorkOrderView` (WorkOrderStateView: без
+  `acceptances`/`act`/`visits`/`history`/`timers`/`attachments`) — как submit (W4);
+  акт DRAFT создаётся на бэке, но в ответе его нет — карточка перечитывается GET'ом
+  (урок W2-4).
+- Правило W5-1 на живом бэке: `REJECTED` без comment → 400 «При отклонении наряда
+  обязательно укажите причину»; 409 приёмки не-SUBMITTED — «Приёмка недоступна: наряд
+  в статусе REOPENED (ожидается SUBMITTED)»; 403 чужой магазин — «Приёмка доступна
+  только директору магазина, к которому относится наряд».
+- 409-ветка снята повторным ACCEPTED на REOPENED (сид-наряд WO-3 после отклонения);
+  403 — директором соседнего магазина (BETA-001) на наряд ALFA-002.
+- Порядок валидаций бэка: malformed-JSON тела → 400 раньше ролевых проверок
+  (первый прогон съёма с кириллицей через argv получил 400 вместо ожидаемого 403).

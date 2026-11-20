@@ -163,6 +163,12 @@ export interface PartConsumptionView {
 /** Решение приёмки магазином (inline-enum openapi в AcceptanceView.decision). */
 export type AcceptanceDecision = 'ACCEPTED' | 'REJECTED';
 
+/** Тело POST /api/work-orders/{id}/acceptance (openapi oneOf): комментарий опционален
+ *  при принятии и ОБЯЗАТЕЛЕН при отклонении (причина; бэк — 400 на пустой/blank). */
+export type AcceptanceRequest =
+  | { decision: 'ACCEPTED'; comment?: string }
+  | { decision: 'REJECTED'; comment: string };
+
 /** Приёмка наряда магазином (openapi: AcceptanceView). */
 export interface AcceptanceView {
   id: string;

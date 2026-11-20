@@ -118,6 +118,7 @@ export type {
   PartConsumptionView,
   AcceptanceView,
   AcceptanceDecision,
+  AcceptanceRequest,
   ActView,
   ActStatus,
   IncidentView,
