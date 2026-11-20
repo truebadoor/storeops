@@ -162,6 +162,18 @@ const TECHNICIAN_USER: CurrentUserView = {
   roles: ['TECHNICIAN'],
 };
 
+// W5-5 (issue #209): директор магазина — панель приёмки в карточке; storeId = WO-3
+// (ALFA-002, сид-наряд SUBMITTED из фикстуры work-order-200-details).
+const DIRECTOR_USER: CurrentUserView = {
+  id: '80000000-0000-0000-0000-000000000008',
+  username: 'director-alfa-002',
+  fullName: 'Директор Альфа-002',
+  roles: ['STORE_DIRECTOR'],
+  networkId: '10000000-0000-0000-0000-000000000001',
+  storeId: '30000000-0000-0000-0000-000000000002',
+  contractorId: null,
+};
+
 function authValue(user: CurrentUserView): AuthContextValue {
   return {
     status: 'authenticated',
@@ -395,5 +407,41 @@ describe('WorkOrderDetailsPage: секция «Выполнение работ»
     expect(await screen.findByText('WO-2026-000001')).toBeInTheDocument();
     expect(screen.queryByTestId('visit-execution-panel')).not.toBeInTheDocument();
     expect(screen.getByText('Гео OK')).toBeInTheDocument();
+  });
+});
+
+
+describe('WorkOrderDetailsPage: панель директора (W5-5)', () => {
+  it('директор на своём SUBMITTED — панель приёмки видна, панель диспетчера скрыта', async () => {
+    installAdapter([{ ok: true, data: wo3 }]);
+
+    renderPage('a0000000-0000-0000-0000-000000000003', DIRECTOR_USER);
+
+    expect(await screen.findByText('Приёмка магазина')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Принять наряд' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Отклонить наряд' })).toBeInTheDocument();
+    expect(screen.queryByTestId('work-order-actions')).not.toBeInTheDocument();
+  });
+
+  it('директор чужого магазина — панель приёмки скрыта (диспетчерской тоже нет)', async () => {
+    installAdapter([{ ok: true, data: wo3 }]);
+
+    renderPage('a0000000-0000-0000-0000-000000000003', {
+      ...DIRECTOR_USER,
+      storeId: '30000000-0000-0000-0000-000000000001',
+    });
+
+    expect(await screen.findByText('WO-2026-000003')).toBeInTheDocument();
+    expect(screen.queryByTestId('director-acceptance')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('work-order-actions')).not.toBeInTheDocument();
+  });
+
+  it('директор на не-SUBMITTED (NEW) — панель приёмки скрыта', async () => {
+    installAdapter([{ ok: true, data: MINIMAL_ORDER }]);
+
+    renderPage('a0000000-0000-0000-0000-000000000001', DIRECTOR_USER);
+
+    expect(await screen.findByText('WO-2026-000001')).toBeInTheDocument();
+    expect(screen.queryByTestId('director-acceptance')).not.toBeInTheDocument();
   });
 });
