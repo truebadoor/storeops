@@ -15,11 +15,13 @@ export {
   startEnRoute,
   submitWorkOrder,
   createIncident,
+  listIncidents,
   type WorkOrderListParams,
   type AssignWorkOrderRequest,
   type ReassignWorkOrderRequest,
   type CancelWorkOrderRequest,
   type CloseWorkOrderRequest,
+  type IncidentListParams,
 } from './workOrders';
 export {
   checkIn,

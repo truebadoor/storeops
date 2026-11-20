@@ -13,13 +13,15 @@ import {
   closeWorkOrder,
   createIncident,
   getWorkOrder,
+  listIncidents,
   listWorkOrders,
   reassignWorkOrder,
   startEnRoute,
   submitWorkOrder,
 } from './workOrders';
-import type { PageEnvelope, WorkOrderView } from './types';
+import type { IncidentView, PageEnvelope, WorkOrderView } from './types';
 import list200 from './fixtures/work-orders-200.json';
+import incidents200 from './fixtures/incidents-200.json';
 import order404 from './fixtures/work-order-404.json';
 import close409 from './fixtures/work-order-409-invalid-transition.json';
 import submitted200 from './fixtures/work-order-200-submitted.json';
@@ -366,5 +368,50 @@ describe('действия техника (W4-1): пути и тела запр�
       'Наряд нельзя сдать: требуется минимум одно фото ДО работ (PHOTO_BEFORE); '
         + 'требуется минимум одно фото ПОСЛЕ работ (PHOTO_AFTER); Чек-лист не может быть пустым',
     );
+  });
+});
+
+describe('listIncidents: сборка query и разбор envelope (W5-4)', () => {
+  it('без параметров — GET /api/incidents с пустым query', async () => {
+    const seen = adapterCapturing({ data: incidents200 });
+
+    const page = await listIncidents();
+
+    expect(seen[0].method).toBe('get');
+    expect(seen[0].url).toBe('/api/incidents');
+    expect(seen[0].params).toEqual({});
+    expect(page.totalElements).toBe(incidents200.totalElements);
+  });
+
+  it('storeId/status/страница уходят в query (скоуп директора — обязательный storeId)', async () => {
+    const seen = adapterCapturing({ data: incidents200 });
+
+    await listIncidents({
+      storeId: '30000000-0000-0000-0000-000000000001',
+      status: 'REGISTERED',
+      page: 1,
+      size: 50,
+    });
+
+    expect(seen[0].params).toEqual({
+      storeId: '30000000-0000-0000-0000-000000000001',
+      status: 'REGISTERED',
+      page: 1,
+      size: 50,
+    });
+  });
+
+  it('пустые параметры не отправляются; поля сверены с живой фикстурой (W5-1 enrichment)', async () => {
+    const seen = adapterCapturing({ data: incidents200 });
+
+    const page = await listIncidents({ storeId: '30000000-0000-0000-0000-000000000001' });
+
+    expect(seen[0].params).toEqual({ storeId: '30000000-0000-0000-0000-000000000001' });
+    const incident = page.content[0] as IncidentView;
+    expect(incident.status).toBe('REGISTERED');
+    expect(incident.source).toBe('MANUAL');
+    // registeredByName — батч-обогащение бэка (W5-1): «Ирина Смирнова»
+    expect(incident.registeredByName).toBe('Ирина Смирнова');
+    expect(incident.workOrderId).toBeTruthy();
   });
 });

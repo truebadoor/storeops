@@ -267,6 +267,9 @@ export interface IncidentView {
   /** id авто-наряда, созданного бэком вместе с инцидентом (origin=INCIDENT). */
   workOrderId?: string | null;
   registeredBy?: string | null;
+  /** openapi W5-1: имя регистратора (batch-обогащение; null — авто-инциденты сенсоров
+   *  и пользователи вне справочника). */
+  registeredByName?: string | null;
   registeredAt: string;
   resolvedAt?: string | null;
 }

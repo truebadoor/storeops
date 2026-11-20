@@ -5,10 +5,11 @@
 // номером авто-наряда → переход на его карточку (onCreated). 400 → инлайн-ошибки
 // полей из problem+json (механизм W1-2: errors — массив «поле: сообщение»; ApiError
 // уже распарсен в problem.ts), форма не очищается.
-import { Form, Input, Modal, Select, message } from 'antd';
+import { Form, Input, Modal, Select, Typography, message } from 'antd';
 import { useEffect, useState } from 'react';
 import {
   createIncident,
+  getStore,
   getWorkOrder,
   isApiError,
   listEquipment,
@@ -57,17 +58,42 @@ interface IncidentCreateModalProps {
   onClose: () => void;
   /** id авто-наряда из ответа 201 — страница делает переход на карточку. */
   onCreated: (workOrderId: string) => void;
+  /** W5-4 (директор /store): магазин фиксирован user.storeId — селект скрыт,
+   *  storeId подставляется автоматически (чужой магазин из UI недостижим),
+   *  имя магазина — GET /api/stores/{id} (при ошибке — без имени). */
+  fixedStoreId?: string;
 }
 
-export function IncidentCreateModal({ onClose, onCreated }: IncidentCreateModalProps) {
+export function IncidentCreateModal({ onClose, onCreated, fixedStoreId }: IncidentCreateModalProps) {
   const [form] = Form.useForm();
   const [stores, setStores] = useState<StoreView[]>([]);
+  const [fixedStoreName, setFixedStoreName] = useState<string | undefined>(undefined);
   const [equipment, setEquipment] = useState<EquipmentView[]>([]);
   const [equipmentLoading, setEquipmentLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const storeId = Form.useWatch('storeId', form);
 
   useEffect(() => {
+    if (fixedStoreId) {
+      // Фиксированный магазин (W5-4): storeId сразу в форму; имя — для подписи.
+      form.setFieldValue('storeId', fixedStoreId);
+      let cancelled = false;
+      getStore(fixedStoreId)
+        .then((store) => {
+          if (!cancelled) {
+            setFixedStoreName(store.name);
+          }
+        })
+        .catch((error) => {
+          // Имя — подпись, не блокирует создание: показываем id.
+          if (!cancelled) {
+            showProblem(error);
+          }
+        });
+      return () => {
+        cancelled = true;
+      };
+    }
     let cancelled = false;
     listStores()
       .then((page) => {
@@ -79,17 +105,20 @@ export function IncidentCreateModal({ onClose, onCreated }: IncidentCreateModalP
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [fixedStoreId, form]);
 
-  // Каскад: оборудование магазина; смена магазина чистит выбор.
+  // Каскад: оборудование магазина; смена магазина чистит выбор. В fixed-режиме
+  // (W5-4) useWatch не видит setFieldValue (нет зарегистрированного Form.Item
+  // storeId) — берём fixedStoreId напрямую.
+  const effectiveStoreId = fixedStoreId ?? storeId;
   useEffect(() => {
-    if (!storeId) {
+    if (!effectiveStoreId) {
       setEquipment([]);
       return;
     }
     let cancelled = false;
     setEquipmentLoading(true);
-    listEquipment(storeId)
+    listEquipment(effectiveStoreId)
       .then((page) => {
         if (!cancelled) {
           setEquipment(page.content.filter((e) => e.status === 'ACTIVE'));
@@ -109,12 +138,12 @@ export function IncidentCreateModal({ onClose, onCreated }: IncidentCreateModalP
     return () => {
       cancelled = true;
     };
-  }, [storeId, form]);
+  }, [effectiveStoreId, form]);
 
   const onFinish = (values: IncidentCreate) => {
     setSubmitting(true);
     createIncident({
-      storeId: values.storeId,
+      storeId: effectiveStoreId ?? values.storeId,
       equipmentId: values.equipmentId || undefined,
       category: (values.category ?? '').trim(),
       priority: values.priority,
@@ -149,26 +178,34 @@ export function IncidentCreateModal({ onClose, onCreated }: IncidentCreateModalP
       destroyOnHidden
     >
       <Form form={form} layout="vertical" onFinish={onFinish}>
-        <Form.Item
-          name="storeId"
-          label="Магазин"
-          rules={[{ required: true, message: 'Магазин обязателен' }]}
-        >
-          <Select
-            placeholder="Выберите магазин"
-            virtual={false}
-            showSearch
-            optionFilterProp="label"
-            options={stores.map((s) => ({ value: s.id, label: s.name }))}
-          />
-        </Form.Item>
+        {fixedStoreId ? (
+          // Фиксированный магазин (W5-4): не поле формы (storeId уже в form),
+          // чужой магазин из UI недостижим; при недоступном справочнике — id.
+          <Form.Item label="Магазин">
+            <Typography.Text>{fixedStoreName ?? fixedStoreId}</Typography.Text>
+          </Form.Item>
+        ) : (
+          <Form.Item
+            name="storeId"
+            label="Магазин"
+            rules={[{ required: true, message: 'Магазин обязателен' }]}
+          >
+            <Select
+              placeholder="Выберите магазин"
+              virtual={false}
+              showSearch
+              optionFilterProp="label"
+              options={stores.map((s) => ({ value: s.id, label: s.name }))}
+            />
+          </Form.Item>
+        )}
         <Form.Item
           name="equipmentId"
           label="Оборудование (опционально)"
           extra="Каскад по выбранному магазину."
         >
           <Select
-            placeholder={storeId ? 'Выберите оборудование' : 'Сначала выберите магазин'}
+            placeholder={effectiveStoreId ? 'Выберите оборудование' : 'Сначала выберите магазин'}
             virtual={false}
             loading={equipmentLoading}
             allowClear

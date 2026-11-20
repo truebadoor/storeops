@@ -1,12 +1,14 @@
-// Юнит-тесты экрана кабинета директора /store «Мой магазин» (issue #207, итерация W5):
-// обязательный фильтр storeId=user.storeId в каждом запросе списка (механика W4-2 —
-// фронт ставит скоуп сам), рендер строк по живым фикстурам W2-1, подсветка SUBMITTED
-// «Ждёт приёмки» (actionable-статус директора), фильтры status/overdueOnly с URL-sync,
-// сброс, серверная пагинация 20/50, breach-метка SLA, ссылка номера в карточку,
-// вкладки Наряды/Инциденты с ?tab= (каркас W5-4: список на вкладке инцидентов не
-// грузится), пустое состояние, ошибка → «Повторить», «Обновить» + refetch-on-focus
-// (#83). Сеть не используется — pageAdapter отвечает по URL (pageAdapter W3-3).
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+// Юнит-тесты экрана кабинета директора /store «Мой магазин» (issues #207, #208,
+// итерация W5): обязательный фильтр storeId=user.storeId в каждом запросе (механика
+// W4-2 — фронт ставит скоуп сам), рендер строк по живым фикстурам W2-1, подсветка
+// SUBMITTED «Ждёт приёмки», фильтры status/overdueOnly с URL-sync, сброс, серверная
+// пагинация 20/50, breach-метка SLA, ссылка номера в карточку, вкладки
+// Наряды/Инциденты с ?tab=, вкладка «Инциденты» W5-4: GET /api/incidents со
+// storeId, имя регистратора (W5-1 enrichment), ссылка на авто-наряд, регистрация
+// через модал fixedStoreId (POST с storeId, закрытие + refetch), пустые состояния,
+// ошибка → «Повторить», «Обновить» + refetch-on-focus (#83). Сеть не используется —
+// pageAdapter отвечает по URL (pageAdapter W3-3).
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
 import { notification } from 'antd';
 import { MemoryRouter, useLocation } from 'react-router';
@@ -25,6 +27,7 @@ import {
 import { StoreWorkOrdersPage } from './StoreWorkOrdersPage';
 import list200 from '../api/fixtures/work-orders-200.json';
 import equipment200 from '../api/fixtures/equipment-200.json';
+import incidents200 from '../api/fixtures/incidents-200.json';
 
 // showProblem зовёт статический notification.error — рендер тостов в тестах не нужен,
 // проверяется только сам факт (конвенция notifications.test.ts).
@@ -44,20 +47,43 @@ const DIRECTOR: CurrentUserView = {
 const EMPTY_PAGE = { content: [], page: 0, size: 20, totalElements: 0, totalPages: 0 };
 const LIST_OK: StubResponse = { ok: true, data: list200 };
 const EQUIPMENT_OK: StubResponse = { ok: true, data: equipment200 };
+const INCIDENTS_OK: StubResponse = { ok: true, data: incidents200 };
+const INCIDENT_CREATED: StubResponse = {
+  ok: true,
+  data: { id: 'i-new', workOrderId: 'w-new', status: 'REGISTERED' },
+};
+const WO_CARD_OK: StubResponse = { ok: true, data: { id: 'w-new', number: 'WO-2026-000099' } };
+const STORE_S1_OK: StubResponse = {
+  ok: true,
+  data: { id: 's-1', code: 'ALFA-001', name: 'Альфа Ритейл — Химки', status: 'ACTIVE' },
+};
 
 const seen: RecordedRequest[] = [];
 
-/** Маршруты страницы: список нарядов (очередь ответов — сценарии «ошибка → повтор»)
- *  и справочник оборудования для колонки «Оборудование». */
-function installRoutes(listResponses: StubResponse[]): void {
+/** Маршруты страницы: списки нарядов/инцидентов (очередь ответов — сценарии
+ *  «ошибка → повтор»), справочник оборудования, карточка наряда для тоста модала,
+ *  getStore имени фиксированного магазина (W5-4). */
+function installRoutes(
+  listResponses: StubResponse[],
+  incidentsResponses: StubResponse[] = [INCIDENTS_OK],
+): void {
   const routes: PageRoute[] = [
     { method: 'get', url: '/api/work-orders', responses: listResponses },
+    { method: 'get', url: '/api/work-orders/*', responses: [WO_CARD_OK] },
     { method: 'get', url: '/api/equipment', responses: [EQUIPMENT_OK] },
+    { method: 'get', url: '/api/incidents', responses: incidentsResponses },
+    { method: 'post', url: '/api/incidents', responses: [INCIDENT_CREATED] },
+    { method: 'get', url: '/api/stores/*', responses: [STORE_S1_OK] },
   ];
   installPageAdapter(routes, seen);
 }
 
-const listCalls = (): RecordedRequest[] => callsTo(seen, '/api/work-orders');
+const listCalls = (): RecordedRequest[] =>
+  callsTo(seen, '/api/work-orders').filter((r) => r.method === 'get');
+const incidentGets = (): RecordedRequest[] =>
+  callsTo(seen, '/api/incidents').filter((r) => r.method === 'get');
+const incidentPosts = (): RecordedRequest[] =>
+  callsTo(seen, '/api/incidents').filter((r) => r.method === 'post');
 
 // Зонд адреса: URL-sync проверяется по строке query текущего location.
 let lastSearch = '';
@@ -175,21 +201,23 @@ describe('StoreWorkOrdersPage: вкладки кабинета', () => {
     expect(lastSearch).toBe('');
   });
 
-  it('вкладка «Инциденты» — каркас W5-4: список нарядов не запрашивается', async () => {
+  it('вкладка «Инциденты» (W5-4): GET /api/incidents со storeId, список нарядов не грузится', async () => {
     installRoutes([{ ok: true, data: EMPTY_PAGE }]);
 
     renderPage('/store?tab=incidents');
 
-    expect(await screen.findByText('Инциденты магазина — в разработке (W5-4)')).toBeInTheDocument();
+    expect(await screen.findByText('REFRIGERATION')).toBeInTheDocument();
+    expect(incidentGets()).toHaveLength(1);
+    expect(incidentGets()[0].params).toEqual({ storeId: STORE_ID, page: 0, size: 20 });
     expect(listCalls()).toHaveLength(0);
     expect(lastSearch).toBe('?tab=incidents');
   });
 
-  it('переключение вкладки «Наряды» ← «Инциденты» — ?tab= стирается, список запрашивается', async () => {
+  it('переключение вкладки «Наряды» ← «Инциденты» — ?tab= стирается, список нарядов запрашивается', async () => {
     installRoutes([LIST_OK]);
 
     renderPage('/store?tab=incidents');
-    expect(await screen.findByText('Инциденты магазина — в разработке (W5-4)')).toBeInTheDocument();
+    expect(await screen.findByText('REFRIGERATION')).toBeInTheDocument();
     expect(listCalls()).toHaveLength(0);
 
     fireEvent.click(screen.getByRole('tab', { name: 'Наряды' }));
@@ -352,5 +380,107 @@ describe('StoreWorkOrdersPage: ошибка загрузки', () => {
     fireEvent(document, new Event('visibilitychange'));
     await waitFor(() => expect(listCalls()).toHaveLength(3));
     expect(listCalls()[2].params).toEqual({ storeId: STORE_ID, page: 0, size: 20 });
+  });
+});
+
+describe('StoreWorkOrdersPage: вкладка «Инциденты» (W5-4)', () => {
+  it('рендер по живой фикстуре: статус/приоритет/категория/источник, имя регистратора (W5-1), ссылка на наряд', async () => {
+    installRoutes([{ ok: true, data: EMPTY_PAGE }]);
+
+    renderPage('/store?tab=incidents');
+
+    expect(await screen.findByText('REFRIGERATION')).toBeInTheDocument();
+    expect(screen.getByText('Зарегистрирован')).toBeInTheDocument();
+    expect(screen.getByText('Высокий')).toBeInTheDocument();
+    expect(screen.getByText('Ручной')).toBeInTheDocument();
+    // W5-1 enrichment: имя регистратора из бэка
+    expect(screen.getByText('Ирина Смирнова')).toBeInTheDocument();
+    // ссылка на авто-наряд
+    const workOrderId = (incidents200.content as Array<{ workOrderId: string }>)[0]!.workOrderId;
+    expect(screen.getByRole('link', { name: 'Открыть' })).toHaveAttribute(
+      'href',
+      `/work-orders/${workOrderId}`,
+    );
+    expect(screen.getByText('Всего инцидентов: 1')).toBeInTheDocument();
+  });
+
+  it('registeredByName null (авто-инцидент) — прочерк вместо имени', async () => {
+    const row = {
+      ...(incidents200.content as Array<object>)[0]!,
+      id: 'i-auto',
+      registeredBy: null,
+      registeredByName: null,
+    };
+    installRoutes([LIST_OK], [{ ok: true, data: { ...incidents200, content: [row] } }]);
+
+    renderPage('/store?tab=incidents');
+
+    expect(await screen.findByText('REFRIGERATION')).toBeInTheDocument();
+    await waitFor(() => {
+      const cells = Array.from(document.querySelectorAll('.ant-table-tbody td')).map((td) => td.textContent ?? '');
+      expect(cells).toContain('—');
+    });
+  });
+
+  it('фильтр статуса — GET со status и storeId (страница сброшена)', async () => {
+    installRoutes([{ ok: true, data: incidents200 }, INCIDENTS_OK]);
+
+    renderPage('/store?tab=incidents');
+    await screen.findByText('REFRIGERATION');
+
+    fireEvent.mouseDown(screen.getAllByRole('combobox')[0]!);
+    fireEvent.click(await screen.findByRole('option', { name: 'Зарегистрирован' }));
+
+    await waitFor(() => {
+      expect(incidentGets()[1]?.params).toEqual({
+        storeId: STORE_ID,
+        status: 'REGISTERED',
+        page: 0,
+        size: 20,
+      });
+    });
+  });
+
+  it('«Обновить» — повторный GET инцидентов', async () => {
+    installRoutes([{ ok: true, data: incidents200 }, INCIDENTS_OK, INCIDENTS_OK]);
+
+    renderPage('/store?tab=incidents');
+    await screen.findByText('REFRIGERATION');
+    expect(incidentGets()).toHaveLength(1);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Обновить' }));
+    await waitFor(() => expect(incidentGets()).toHaveLength(2));
+    expect(incidentGets()[1].params).toEqual({ storeId: STORE_ID, page: 0, size: 20 });
+  });
+
+  it('регистрация инцидента: модал fixedStoreId, POST с storeId, закрытие + refetch', async () => {
+    installRoutes([{ ok: true, data: incidents200 }]);
+
+    renderPage('/store?tab=incidents');
+    await screen.findByText('REFRIGERATION');
+    expect(incidentGets()).toHaveLength(1);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Зарегистрировать инцидент' }));
+    const dialog = await screen.findByRole('dialog');
+    // фиксированный магазин: селекта нет, имя из getStore
+    expect(screen.queryByText('Выберите магазин')).not.toBeInTheDocument();
+    expect(await screen.findByText('Альфа Ритейл — Химки')).toBeInTheDocument();
+
+    fireEvent.change(
+      within(dialog).getByPlaceholderText('Например: Холодильное оборудование'),
+      { target: { value: 'Холодильное оборудование' } },
+    );
+    fireEvent.mouseDown(dialog.querySelector('#priority') as HTMLElement);
+    fireEvent.click(await screen.findByRole('option', { name: 'Высокий' }));
+    fireEvent.change(within(dialog).getByPlaceholderText('Что произошло'), {
+      target: { value: 'Витрина не держит температуру' },
+    });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Создать инцидент' }));
+
+    await waitFor(() => expect(incidentPosts()).toHaveLength(1));
+    expect(JSON.parse(incidentPosts()[0].data as string).storeId).toBe(STORE_ID);
+    // модал закрыт, вкладка перезапрошена
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await waitFor(() => expect(incidentGets()).toHaveLength(2));
   });
 });

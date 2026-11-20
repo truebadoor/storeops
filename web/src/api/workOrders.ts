@@ -6,6 +6,7 @@ import { http } from './http';
 import { omitEmptyQuery } from './query';
 import type {
   IncidentCreate,
+  IncidentStatus,
   IncidentView,
   PageEnvelope,
   Priority,
@@ -40,6 +41,26 @@ export interface AssignWorkOrderRequest {
   plannedWindowFrom?: string;
   plannedWindowTo?: string;
   comment?: string;
+}
+
+/** Параметры списка инцидентов (openapi GET /api/incidents). Скоуп директора —
+ *  обязательный storeId=user.storeId (read-scope бэка форсит то же значение,
+ *  IncidentService.applyReadScope; фронт ставит фильтр сам — механика W4-2). */
+export interface IncidentListParams {
+  storeId?: string;
+  status?: IncidentStatus;
+  page?: number;
+  size?: number;
+}
+
+/** Список инцидентов (GET /api/incidents): PageResponse envelope. */
+export async function listIncidents(
+  params: IncidentListParams = {},
+): Promise<PageEnvelope<IncidentView>> {
+  const { data } = await http.get<PageEnvelope<IncidentView>>('/api/incidents', {
+    params: omitEmptyQuery(params),
+  });
+  return data;
 }
 
 /** Тело POST /api/work-orders/{id}/reassign (inline-схема openapi). */
