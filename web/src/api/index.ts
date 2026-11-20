@@ -23,6 +23,7 @@ export {
   type CloseWorkOrderRequest,
   type IncidentListParams,
 } from './workOrders';
+export { acceptWorkOrder } from './acceptance';
 export {
   checkIn,
   uploadPhoto,

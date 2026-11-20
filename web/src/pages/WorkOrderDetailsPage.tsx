@@ -44,6 +44,7 @@ import {
   type WorkOrderView,
 } from '../api';
 import { WorkOrderActionsPanel } from './WorkOrderActionsPanel';
+import { DirectorAcceptancePanel } from '../components/DirectorAcceptancePanel';
 // W4-3 (issue #170): панель действий техника — выбор панели по ролям ниже.
 import { TechnicianActionsPanel } from '../components/TechnicianActionsPanel';
 import { useAuth } from '../app/authContext';
@@ -484,14 +485,20 @@ export function WorkOrderDetailsPage() {
         <OriginTag origin={order.origin} />
       </Space>
 
-      {/* W2-4 → W4-3 (issue #170): выбор панели действий по ролям — у техника (роль
-          TECHNICIAN) панель диспетчера не рендерится, вместо неё TechnicianActionsPanel
-          (только на своём наряде; чужой — обе панели скрыты, гейт внутри панели),
-          прочие роли — диспетчерская панель как раньше. Ответ действия не содержит
-          агрегатов (их отдаёт только GET /{id}) — после успеха перечитываем карточку
-          целиком (живая верификация W2-4: assign вернул view без истории/SLA). */}
+      {/* W2-4 → W4-3 (issue #170) → W5-5 (issue #209): выбор панели действий по ролям —
+          у техника (TECHNICIAN) TechnicianActionsPanel (свой наряд), у директора магазина
+          (STORE_DIRECTOR) DirectorAcceptancePanel (свой магазин + SUBMITTED; чужой
+          магазин/другой статус — панели нет), прочие роли — диспетчерская панель как
+          раньше. Ответ действия не содержит агрегатов (их отдаёт только GET /{id}) —
+          после успеха перечитываем карточку целиком (живая верификация W2-4: assign
+          вернул view без истории/SLA). */}
       {user?.roles.includes('TECHNICIAN') ? (
         <TechnicianActionsPanel
+          order={order}
+          onUpdated={() => setReloadKey((key) => key + 1)}
+        />
+      ) : user?.roles.includes('STORE_DIRECTOR') ? (
+        <DirectorAcceptancePanel
           order={order}
           onUpdated={() => setReloadKey((key) => key + 1)}
         />
