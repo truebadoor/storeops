@@ -171,8 +171,11 @@ const INCIDENT_SOURCE_LABELS: Record<IncidentSource, string> = {
 };
 
 /** Вкладка «Инциденты» (W5-4): список инцидентов магазина + регистрация.
- *  Фильтр статуса и пагинация — в памяти (URL-sync не заявлен планом). */
-function StoreIncidentsTab({ storeId }: { storeId: string }) {
+ *  Фильтр статуса и пагинация — в памяти (URL-sync не заявлен планом).
+ *  reloadSignal — счётчик смены вкладки в родителе: панели AntD остаются
+ *  смонтированными, поэтому при возврате на вкладку данные перезапрашиваются
+ *  (без этого список стагнирует до «Обновить»/#83). */
+function StoreIncidentsTab({ storeId, reloadSignal }: { storeId: string; reloadSignal: number }) {
   const [pageData, setPageData] = useState<PageEnvelope<IncidentView> | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadFailed, setLoadFailed] = useState(false);
@@ -208,7 +211,7 @@ function StoreIncidentsTab({ storeId }: { storeId: string }) {
     return () => {
       cancelled = true;
     };
-  }, [storeId, statusFilter, page, size, reloadKey]);
+  }, [storeId, statusFilter, page, size, reloadKey, reloadSignal]);
 
   const columns = useMemo<ColumnsType<IncidentView>>(
     () => [
@@ -362,6 +365,20 @@ export function StoreWorkOrdersPage() {
   const [loading, setLoading] = useState(true);
   const [loadFailed, setLoadFailed] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
+
+  // Смена вкладки = перезапрос данных вкладки инцидентов: её панель AntD Tabs
+  // держит смонтированной всегда, и без сигнала список стагнировал бы до
+  // «Обновить»/#83 (наблюдение live-прогона W5-4). Списку нарядов сигнал не нужен —
+  // его эффект и так перезапускается сменой tab в зависимостях. Первичный монтаж
+  // сигнала не даёт.
+  const [incidentsReloadSignal, setIncidentsReloadSignal] = useState(0);
+  const prevTabRef = useRef(tab);
+  useEffect(() => {
+    if (prevTabRef.current !== tab) {
+      prevTabRef.current = tab;
+      setIncidentsReloadSignal((k) => k + 1);
+    }
+  }, [tab]);
 
   // Справочник оборудования для колонки «Оборудование» (id → имя) — один запрос.
   const [equipmentById, setEquipmentById] = useState<Map<string, EquipmentView>>(new Map());
@@ -603,7 +620,11 @@ export function StoreWorkOrdersPage() {
           {
             key: 'incidents',
             label: 'Инциденты',
-            children: storeId ? <StoreIncidentsTab storeId={storeId} /> : <Empty description="Магазин не определён" />,
+            children: storeId ? (
+              <StoreIncidentsTab storeId={storeId} reloadSignal={incidentsReloadSignal} />
+            ) : (
+              <Empty description="Магазин не определён" />
+            ),
           },
         ]}
       />

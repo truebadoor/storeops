@@ -237,6 +237,26 @@ describe('StoreWorkOrdersPage: вкладки кабинета', () => {
   });
 });
 
+  it('переключение вкладок перезапрашивает данные обеих вкладок (без стагнации смонтированных панелей)', async () => {
+    installRoutes([LIST_OK, LIST_OK, INCIDENTS_OK, INCIDENTS_OK]);
+
+    renderPage('/store?tab=incidents');
+    await screen.findByText('REFRIGERATION');
+    expect(incidentGets()).toHaveLength(1);
+
+    // → «Наряды»: свежий запрос списка нарядов
+    fireEvent.click(screen.getByRole('tab', { name: 'Наряды' }));
+    await waitFor(() => expect(listCalls()).toHaveLength(1));
+
+    // ← «Инциденты»: повторный GET инцидентов (панель остаётся смонтированной)
+    fireEvent.click(screen.getByRole('tab', { name: 'Инциденты' }));
+    await waitFor(() => expect(incidentGets()).toHaveLength(2));
+
+    // снова «Наряды»: повторный GET нарядов
+    fireEvent.click(screen.getByRole('tab', { name: 'Наряды' }));
+    await waitFor(() => expect(listCalls()).toHaveLength(2));
+  });
+
 describe('StoreWorkOrdersPage: фильтры и URL-sync', () => {
   it('выбор статуса — запрос со status=NEW и storeId, сброс страницы, фильтр в URL', async () => {
     installRoutes([LIST_OK]);
