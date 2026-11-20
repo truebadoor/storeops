@@ -109,7 +109,7 @@
 | Шаг | Issue | Ветка | PR | Статус |
 |---|---|---|---|---|
 | W5-0 | #204 | `docs/w5-0-plan` | [#211](https://github.com/truebadoor/storeops/pull/211) | выполнен — смержен (squash `a3fc8e9`) — мастер-план итерации W5 (этот документ) + указатели в TASK-CONTEXT/README; issues #204–#210 заведены; скоуп расширен четырьмя решениями владельца 2026-11-20 (причина отклонения в контракте+бэке; инциденты директора — список + регистрация; имя регистратора в контракте) |
-| W5-1 | #205 | `feat/w5-1-reject-reason` | — | ожидает |
+| W5-1 | #205 | `feat/w5-1-reject-reason` | [#212](https://github.com/truebadoor/storeops/pull/212) | выполнен — два b2b-изменения: (1) причина отклонения обязательна — openapi oneOf (REJECTED → comment required minLength 1 ≤1000) + `AcceptanceService` 400 «При отклонении наряда обязательно укажите причину» + 2 негативных E2E (`AcceptanceActE2ETest`, red→green) + негативный smoke-шаг 15 (smoke 20 → 21, e2e-flow.md синхронизирован); (2) `IncidentView.registeredByName` — openapi + `IncidentService`/`UserLookupPort.findNamesByIds` (батч, образец WorkOrderService:569; toView ×4: create/cancel/get/list) + 2 теста (`OpsPersistenceIntegrationTest`: «Диспетчер» в list/get; TELEMETRY `registered_by = NULL` → null); core **498/498**, validate-openapi OK, полный smoke **21 шаг SMOKE OK** (stand-05939), живая проверка `registeredByName: Ирина Смирнова` под director-alfa-001; стенд снят |
 | W5-2 | #206 | `feat/w5-2-acceptance-contract` | — | ожидает |
 | W5-3 | #207 | `feat/w5-3-director-orders` | — | ожидает |
 | W5-4 | #208 | `feat/w5-4-director-incidents` | — | ожидает |
