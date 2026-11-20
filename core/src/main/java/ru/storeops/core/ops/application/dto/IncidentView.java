@@ -17,6 +17,7 @@ public record IncidentView(
         String status,
         UUID workOrderId,
         UUID registeredBy,
+        String registeredByName,
         Instant registeredAt,
         Instant resolvedAt) {
 }

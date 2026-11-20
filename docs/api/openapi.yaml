@@ -1311,7 +1311,8 @@ paths:
       summary: |
         Приёмка магазином (STORE_DIRECTOR своего магазина, статус SUBMITTED):
         decision=ACCEPTED → наряд ACCEPTED, создаётся акт DRAFT (act.created);
-        decision=REJECTED (с comment) → наряд REOPENED, SLA-resolution перезапускается (rejection приёмки).
+        decision=REJECTED (comment ОБЯЗАТЕЛЕН — причина отклонения, пустой/blank → 400)
+        → наряд REOPENED, SLA-resolution перезапускается (rejection приёмки).
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
       requestBody:
@@ -1319,19 +1320,30 @@ paths:
         content:
           application/json:
             schema:
-              type: object
-              required: [decision]
-              properties:
-                decision: { type: string, enum: [ACCEPTED, REJECTED] }
-                comment: { type: string, maxLength: 1000 }
+              oneOf:
+                - title: Принятие (ACCEPTED)
+                  properties:
+                    decision: { type: string, enum: [ACCEPTED] }
+                    comment: { type: string, maxLength: 1000 }
+                  required: [decision]
+                - title: Отклонение (REJECTED)
+                  properties:
+                    decision: { type: string, enum: [REJECTED] }
+                    comment:
+                      type: string
+                      minLength: 1
+                      maxLength: 1000
+                      description: Причина отклонения (обязательна)
+                  required: [decision, comment]
       responses:
         '200':
           description: OK
           content:
             application/json:
               schema: { $ref: '#/components/schemas/WorkOrderView' }
+        '400': { $ref: '#/components/responses/Problem' }   # REJECTED без причины (comment пуст/blank), невалидный decision
         '403': { $ref: '#/components/responses/Problem' }
-        '409': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }   # невалидный статус
 
   /api/work-orders/{id}/acceptances:
     parameters:
@@ -1814,6 +1826,7 @@ components:
         status: { $ref: '#/components/schemas/IncidentStatus' }
         workOrderId: { type: string, format: uuid, nullable: true }
         registeredBy: { type: string, format: uuid, nullable: true }
+        registeredByName: { type: string, nullable: true, description: Имя регистратора (batch-обогащение; null — авто-инциденты сенсоров и пользователи вне справочника) }
         registeredAt: { type: string, format: date-time }
         resolvedAt: { type: string, format: date-time, nullable: true }
 

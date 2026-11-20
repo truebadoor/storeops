@@ -122,6 +122,36 @@ class AcceptanceActE2ETest extends FulfillmentE2EBase {
     }
 
     @Test
+    void reject_withoutComment_badRequest400_nothingSaved() throws Exception {
+        when(workOrderPort.snapshot(data.workOrderId)).thenReturn(data.snapshot("SUBMITTED"));
+
+        mockMvc.perform(post("/api/work-orders/{id}/acceptance", data.workOrderId)
+                        .header("Authorization", bearer(data.director()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(acceptanceBody("REJECTED", null)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail")
+                        .value("При отклонении наряда обязательно укажите причину"));
+
+        verify(workOrderPort, never()).reject(any(), any(), any());
+        assertThat(data.count("acceptance", data.workOrderId)).isZero();
+    }
+
+    @Test
+    void reject_blankComment_badRequest400_nothingSaved() throws Exception {
+        when(workOrderPort.snapshot(data.workOrderId)).thenReturn(data.snapshot("SUBMITTED"));
+
+        mockMvc.perform(post("/api/work-orders/{id}/acceptance", data.workOrderId)
+                        .header("Authorization", bearer(data.director()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(acceptanceBody("REJECTED", "   ")))
+                .andExpect(status().isBadRequest());
+
+        verify(workOrderPort, never()).reject(any(), any(), any());
+        assertThat(data.count("acceptance", data.workOrderId)).isZero();
+    }
+
+    @Test
     void reject_callsPortRejectAndSavesDecision_noActCreated() throws Exception {
         when(workOrderPort.snapshot(data.workOrderId)).thenReturn(data.snapshot("SUBMITTED"));
 

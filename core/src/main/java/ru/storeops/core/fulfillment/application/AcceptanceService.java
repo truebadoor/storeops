@@ -59,6 +59,10 @@ public class AcceptanceService {
         if (command.decision() == null) {
             throw new IllegalArgumentException("Решение приёмки обязательно (ACCEPTED | REJECTED)");
         }
+        if (command.decision() == AcceptanceDecision.REJECTED
+                && (command.comment() == null || command.comment().isBlank())) {
+            throw new IllegalArgumentException("При отклонении наряда обязательно укажите причину");
+        }
         WorkOrderSnapshot snapshot = workOrderPort.snapshot(workOrderId);
         if (user.storeId() == null || !user.storeId().equals(snapshot.storeId())) {
             throw new AccessDeniedException(
@@ -76,8 +80,7 @@ public class AcceptanceService {
             }
             case REJECTED -> {
                 // ops-контекст: SUBMITTED → REOPENED, перезапуск RESOLUTION-таймера
-                workOrderPort.reject(workOrderId, user.userId(),
-                        command.comment() == null || command.comment().isBlank() ? null : command.comment());
+                workOrderPort.reject(workOrderId, user.userId(), command.comment());
             }
         }
 
