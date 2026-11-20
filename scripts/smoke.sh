@@ -402,6 +402,12 @@ expect 200 'login store_director'
 jget 'token'; must_exist 'login store_director: token'
 DIRECTOR_TOKEN="$VALUE"
 
+# Негатив контракта: REJECTED требует непустой comment (причина отклонения) —
+# 400, состояние наряда не меняет (остаётся SUBMITTED перед ACCEPTED)
+step 'Приёмка REJECTED без причины → 400 (POST /api/work-orders/{id}/acceptance)'
+req POST "/api/work-orders/$WORK_ORDER_ID/acceptance" "$DIRECTOR_TOKEN" '{"decision":"REJECTED"}'
+expect 400 'acceptance REJECTED без причины'
+
 step 'Приёмка ACCEPTED (POST /api/work-orders/{id}/acceptance)'
 req POST "/api/work-orders/$WORK_ORDER_ID/acceptance" "$DIRECTOR_TOKEN" '{"decision":"ACCEPTED","comment":"smoke: работы приняты"}'
 expect 200 'acceptance ACCEPTED'

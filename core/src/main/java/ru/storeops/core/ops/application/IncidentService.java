@@ -1,6 +1,9 @@
 package ru.storeops.core.ops.application;
 
 import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import org.springframework.data.domain.Page;
 import org.springframework.stereotype.Service;
@@ -10,6 +13,7 @@ import ru.storeops.core.contracting.application.port.SlaPolicyLookupPort;
 import ru.storeops.core.directory.application.dto.StoreSnapshot;
 import ru.storeops.core.directory.application.port.StoreLookupPort;
 import ru.storeops.core.flow.application.port.SlaTimerPort;
+import ru.storeops.core.identity.application.port.UserLookupPort;
 import ru.storeops.core.ops.application.dto.CancelRequest;
 import ru.storeops.core.ops.application.dto.IncidentCreateRequest;
 import ru.storeops.core.ops.application.dto.IncidentView;
@@ -48,6 +52,7 @@ public class IncidentService {
     private final StoreLookupPort storeLookupPort;
     private final SlaPolicyLookupPort slaPolicyLookupPort;
     private final SlaTimerPort slaTimerPort;
+    private final UserLookupPort userLookupPort;
     private final CurrentUserPort currentUserPort;
     private final ClockPort clock;
     private final EventPublisher eventPublisher;
@@ -58,6 +63,7 @@ public class IncidentService {
                            StoreLookupPort storeLookupPort,
                            SlaPolicyLookupPort slaPolicyLookupPort,
                            SlaTimerPort slaTimerPort,
+                           UserLookupPort userLookupPort,
                            CurrentUserPort currentUserPort,
                            ClockPort clock,
                            EventPublisher eventPublisher) {
@@ -67,6 +73,7 @@ public class IncidentService {
         this.storeLookupPort = storeLookupPort;
         this.slaPolicyLookupPort = slaPolicyLookupPort;
         this.slaTimerPort = slaTimerPort;
+        this.userLookupPort = userLookupPort;
         this.currentUserPort = currentUserPort;
         this.clock = clock;
         this.eventPublisher = eventPublisher;
@@ -102,7 +109,7 @@ public class IncidentService {
         workOrderRepository.save(wo);
 
         eventPublisher.publish(concat(incident.pullDomainEvents(), wo.pullDomainEvents()));
-        return toView(incident, wo.id());
+        return toView(incident, wo.id(), nameOf(incident.registeredBy()));
     }
 
     /** Отмена инцидента; связанный наряд в NEW|ASSIGNED отменяется, иначе — 409. */
@@ -128,7 +135,7 @@ public class IncidentService {
         } else {
             eventPublisher.publish(incident.pullDomainEvents().toArray(DomainEvent[]::new));
         }
-        return toView(incident, wo == null ? null : wo.id());
+        return toView(incident, wo == null ? null : wo.id(), nameOf(incident.registeredBy()));
     }
 
     @Transactional(readOnly = true)
@@ -136,16 +143,21 @@ public class IncidentService {
         Incident incident = incidentRepository.findById(incidentId)
                 .orElseThrow(() -> NotFoundException.of("Инцидент", incidentId));
         requireReadScope(incident.networkId(), incident.storeId());
-        return toView(incident, workOrderRepository.findByIncidentId(incidentId).map(WorkOrder::id).orElse(null));
+        return toView(incident,
+                workOrderRepository.findByIncidentId(incidentId).map(WorkOrder::id).orElse(null),
+                nameOf(incident.registeredBy()));
     }
 
     @Transactional(readOnly = true)
     public PageResponse<IncidentView> list(IncidentFilter filter, PageRequest pageRequest) {
         IncidentFilter scoped = applyReadScope(filter);
         Page<Incident> page = incidentRepository.search(scoped, pageRequest.toPageable());
+        Map<UUID, String> names = userLookupPort.findNamesByIds(page.getContent().stream()
+                .map(Incident::registeredBy).filter(Objects::nonNull).toList());
         return new PageResponse<>(
                 page.getContent().stream().map(incident -> toView(incident,
-                        workOrderRepository.findByIncidentId(incident.id()).map(WorkOrder::id).orElse(null))).toList(),
+                        workOrderRepository.findByIncidentId(incident.id()).map(WorkOrder::id).orElse(null),
+                        incident.registeredBy() == null ? null : names.get(incident.registeredBy()))).toList(),
                 page.getNumber(), page.getSize(), page.getTotalElements(), page.getTotalPages());
     }
 
@@ -184,11 +196,16 @@ public class IncidentService {
         return new IncidentFilter(networkId, storeId, filter.status(), filter.priority(), filter.q());
     }
 
-    private IncidentView toView(Incident incident, UUID workOrderId) {
+    private IncidentView toView(Incident incident, UUID workOrderId, String registeredByName) {
         return new IncidentView(incident.id(), incident.networkId(), incident.storeId(), incident.equipmentId(),
                 incident.sensorId(), incident.source().name(), incident.category(), incident.priority().name(),
                 incident.description(), incident.status().name(), workOrderId, incident.registeredBy(),
-                incident.registeredAt(), incident.resolvedAt());
+                registeredByName, incident.registeredAt(), incident.resolvedAt());
+    }
+
+    /** Имя регистратора для read-model (#205); null — авто-инциденты и пользователи вне справочника. */
+    private String nameOf(UUID userId) {
+        return userId == null ? null : userLookupPort.findNamesByIds(List.of(userId)).get(userId);
     }
 
     private DomainEvent[] concat(java.util.List<DomainEvent> first, java.util.List<DomainEvent> second) {

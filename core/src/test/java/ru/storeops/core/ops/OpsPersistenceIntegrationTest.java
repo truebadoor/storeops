@@ -30,6 +30,7 @@ import ru.storeops.core.ops.application.dto.GenerateRequest;
 import ru.storeops.core.ops.application.dto.IncidentCreateRequest;
 import ru.storeops.core.ops.application.dto.PmPlanUpsertRequest;
 import ru.storeops.core.ops.application.dto.WorkOrderView;
+import ru.storeops.core.ops.domain.IncidentFilter;
 import ru.storeops.core.ops.domain.IncidentStatus;
 import ru.storeops.core.ops.support.OpsFakePortsConfig;
 import ru.storeops.core.ops.support.OpsFakePortsConfig.FakeContractZoneLookup;
@@ -40,6 +41,7 @@ import ru.storeops.core.ops.support.OpsFakePortsConfig.FakeUserLookup;
 import ru.storeops.core.ops.support.OpsFakePortsConfig.RecordingSlaTimer;
 import ru.storeops.core.ops.support.OpsTestDataSeeder;
 import ru.storeops.core.ops.support.OpsTestDataSeeder.OpsTestData;
+import ru.storeops.core.shared.application.PageRequest;
 import ru.storeops.core.shared.application.port.ClockPort;
 import ru.storeops.core.shared.application.port.CurrentUser;
 import ru.storeops.core.shared.domain.AccessDeniedException;
@@ -457,6 +459,45 @@ class OpsPersistenceIntegrationTest extends AbstractIntegrationTest {
 
     private CurrentUser techOther() {
         return new CurrentUser(d.techOtherId(), "tech2", "Техник Другой", Set.of(Role.TECHNICIAN), null, null, d.contractorXId());
+    }
+
+    // ============================ имена регистраторов (#205) ============================
+
+    @Test
+    void incidentViewsEnrichRegisteredByName() {
+        // list: батч-обогащение (регистратор — dispatcher из сида)
+        var list = incidentService.list(IncidentFilter.empty(), new PageRequest(0, 20, List.of()));
+        var view = list.content().stream().filter(i -> i.id().equals(incidentId)).findFirst().orElseThrow();
+        assertThat(view.registeredBy()).isEqualTo(d.dispatcherId());
+        assertThat(view.registeredByName()).isEqualTo("Диспетчер");
+
+        // get-by-id: имя обогащается так же
+        var got = incidentService.get(incidentId);
+        assertThat(got.registeredByName()).isEqualTo("Диспетчер");
+    }
+
+    @Test
+    void telemetryIncidentWithoutRegisteredBy_nameIsNull() {
+        // авто-инцидент сенсора (registered_by NULL) — read-модель имя не изобретает
+        UUID autoId = UUID.randomUUID();
+        jdbc.update("""
+                INSERT INTO incident (id, network_id, store_id, source, category, priority,
+                                      description, status, registered_by, registered_at)
+                VALUES (?, ?, ?, 'TELEMETRY', 'температура вне диапазона', 'HIGH',
+                        'Авто-инцидент сенсора', 'REGISTERED', NULL, ?)
+                """, autoId, d.networkId(), d.store1Id(),
+                java.sql.Timestamp.from(Instant.parse("2026-11-09T10:00:00Z")));
+
+        var got = incidentService.get(autoId);
+        assertThat(got.source()).isEqualTo("TELEMETRY");
+        assertThat(got.registeredBy()).isNull();
+        assertThat(got.registeredByName()).isNull();
+
+        var list = incidentService.list(
+                new IncidentFilter(d.networkId(), d.store1Id(), null, null, null),
+                new PageRequest(0, 20, List.of()));
+        assertThat(list.content().stream().filter(i -> i.id().equals(autoId)).findFirst().orElseThrow()
+                .registeredByName()).isNull();
     }
 
     private void runAs(CurrentUser user) {
