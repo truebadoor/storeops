@@ -65,6 +65,17 @@ function installAdapter(incidentResponses: IncidentResponse[]): void {
             : undefined,
     });
     const url = config.url ?? '';
+    if (url === '/api/stores/s-1') {
+      // W5-4: getStore для fixedStoreId (имя магазина в подписи модала)
+      return resolveWith(config, {
+        id: 's-1',
+        networkId: 'n-1',
+        code: 'ALFA-001',
+        name: 'Альфа Ритейл — Химки',
+        timezone: 'Europe/Moscow',
+        status: 'ACTIVE',
+      });
+    }
     if (url.startsWith('/api/stores')) {
       return resolveWith(config, STORES_PAGE);
     }
@@ -116,8 +127,10 @@ function equipmentCalls(): SeenRequest[] {
   return seen.filter((r) => r.url === '/api/equipment');
 }
 
-function renderModal(onCreated = () => undefined): void {
-  render(<IncidentCreateModal onClose={() => undefined} onCreated={onCreated} />);
+function renderModal(onCreated = () => undefined, fixedStoreId?: string): void {
+  render(
+    <IncidentCreateModal onClose={() => undefined} onCreated={onCreated} fixedStoreId={fixedStoreId} />,
+  );
 }
 
 function selectOption(inputId: string, optionName: string): void {
@@ -262,6 +275,57 @@ describe('IncidentCreateModal: 201', () => {
     await waitFor(() => {
       expect(vi.mocked(antdMessage.success)).toHaveBeenCalledWith('Инцидент создан, наряд WO-2026-000099');
     });
+    expect(onCreated).toHaveBeenCalledWith('w-1');
+  });
+});
+
+describe('IncidentCreateModal: fixedStoreId (W5-4, директор /store)', () => {
+  const FIXED_STORE_ID = 's-1';
+
+  it('селект магазина скрыт, имя из GET /api/stores/{id}, оборудование каскадом сразу', async () => {
+    installAdapter([{ ok: true, data: {} }]);
+    renderModal(() => undefined, FIXED_STORE_ID);
+
+    const dialog = await screen.findByRole('dialog');
+    // селект магазина скрыт: placeholder выбора магазина отсутствует
+    expect(screen.queryByText('Выберите магазин')).not.toBeInTheDocument();
+    // имя магазина — подпись из getStore
+    expect(await screen.findByText('Альфа Ритейл — Химки')).toBeInTheDocument();
+    // оборудование каскадом по фиксированному магазину — без выбора магазина
+    await waitFor(() => expect(equipmentCalls()).toHaveLength(1));
+    expect(equipmentCalls()[0].params).toEqual({ storeId: FIXED_STORE_ID, page: 0, size: 200 });
+    // валидация «Магазин обязателен» не появляется при пустом сабмите остального
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Создать инцидент' }));
+    expect(screen.queryByText('Магазин обязателен')).not.toBeInTheDocument();
+  });
+
+  it('POST /api/incidents уходит с storeId=fixedStoreId без ввода пользователя', async () => {
+    installAdapter([{ ok: true, data: { id: 'i-1', workOrderId: 'w-1', status: 'REGISTERED' } }]);
+    const onCreated = vi.fn();
+    renderModal(onCreated, FIXED_STORE_ID);
+
+    const dialog = await screen.findByRole('dialog');
+    await screen.findByText('Альфа Ритейл — Химки');
+    fireEvent.change(within(dialog).getByPlaceholderText('Например: Холодильное оборудование'), {
+      target: { value: VALID_VALUES.category },
+    });
+    selectOption('priority', VALID_VALUES.priority);
+    fireEvent.change(within(dialog).getByPlaceholderText('Что произошло'), {
+      target: { value: VALID_VALUES.description },
+    });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Создать инцидент' }));
+
+    await waitFor(() => {
+      expect(incidentCalls()).toHaveLength(1);
+    });
+    const body = JSON.parse(incidentCalls()[0].body ?? '{}');
+    expect(body.storeId).toBe(FIXED_STORE_ID);
+    expect(body.category).toBe(VALID_VALUES.category);
+    expect(body.priority).toBe('HIGH');
+    // 201: тост с номером авто-наряда и onCreated — как у диспетчерского потока
+    expect(antdMessage.success).toHaveBeenCalledWith(
+      expect.stringContaining('WO-2026-000099'),
+    );
     expect(onCreated).toHaveBeenCalledWith('w-1');
   });
 });

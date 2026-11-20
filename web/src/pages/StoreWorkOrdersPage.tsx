@@ -9,7 +9,13 @@
 // F5 (ре-логин по ADR-8) и возврат на вкладку возвращают состояние. «Обновить» +
 // refetch-on-focus — механика #83 (троттлинг 5с). Имя оборудования в агрегате
 // списка не отдаётся (только equipmentId) — из справочника (одна страница, W2-1).
-// Вкладка «Инциденты» — каркас для W5-4 (список + регистрация инцидентов).
+// Вкладка «Инциденты» (W5-4, issue #208): список инцидентов своего магазина —
+// GET /api/incidents с обязательным storeId; имя регистратора из обогащения W5-1
+// (registeredByName ?? registeredBy), ссылка на авто-наряд; регистрация через
+// IncidentCreateModal с fixedStoreId (чужой магазин из UI недостижим); после
+// создания — refetch (тост с номером авто-наряда в модале). Фильтр статуса и
+// пагинация инцидентов — в памяти (URL-sync для вкладки инцидентов не заявлен;
+// ?tab= по-прежнему в URL — механика W5-3).
 import {
   Button,
   Empty,
@@ -27,14 +33,19 @@ import {
 import type { ColumnsType } from 'antd/es/table';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
-import { listEquipment, listWorkOrders } from '../api';
+import { listEquipment, listIncidents, listWorkOrders } from '../api';
 import type {
   EquipmentView,
+  IncidentListParams,
+  IncidentSource,
+  IncidentStatus,
+  IncidentView,
   PageEnvelope,
   WorkOrderListParams,
   WorkOrderStatus,
   WorkOrderView,
 } from '../api';
+import { IncidentCreateModal } from './IncidentCreateModal';
 import { useAuth } from '../app/authContext';
 import {
   PriorityTag,
@@ -141,6 +152,206 @@ function SlaBreachedMark({ order }: { order: WorkOrderView }) {
   );
 }
 
+/** Статусы/источники инцидентов для рендера (openapi IncidentStatus/IncidentSource). */
+const INCIDENT_STATUS_TAGS: Record<IncidentStatus, { label: string; color: string }> = {
+  REGISTERED: { label: 'Зарегистрирован', color: 'blue' },
+  IN_PROGRESS: { label: 'В работе', color: 'orange' },
+  RESOLVED: { label: 'Решён', color: 'green' },
+  CANCELLED: { label: 'Отменён', color: 'default' },
+};
+
+const INCIDENT_STATUS_OPTIONS = (
+  Object.keys(INCIDENT_STATUS_TAGS) as IncidentStatus[]
+).map((value) => ({ value, label: INCIDENT_STATUS_TAGS[value].label }));
+
+const INCIDENT_SOURCE_LABELS: Record<IncidentSource, string> = {
+  MANUAL: 'Ручной',
+  TELEMETRY: 'Датчик',
+  PM: 'ППР',
+};
+
+/** Вкладка «Инциденты» (W5-4): список инцидентов магазина + регистрация.
+ *  Фильтр статуса и пагинация — в памяти (URL-sync не заявлен планом).
+ *  reloadSignal — счётчик смены вкладки в родителе: панели AntD остаются
+ *  смонтированными, поэтому при возврате на вкладку данные перезапрашиваются
+ *  (без этого список стагнирует до «Обновить»/#83). */
+function StoreIncidentsTab({ storeId, reloadSignal }: { storeId: string; reloadSignal: number }) {
+  const [pageData, setPageData] = useState<PageEnvelope<IncidentView> | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
+  const [statusFilter, setStatusFilter] = useState<IncidentStatus | undefined>(undefined);
+  const [page, setPage] = useState(0);
+  const [size, setSize] = useState(DEFAULT_PAGE_SIZE);
+  const [modalOpen, setModalOpen] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    setLoading(true);
+    setLoadFailed(false);
+    const request: IncidentListParams = { storeId, status: statusFilter, page, size };
+    listIncidents(request)
+      .then((data) => {
+        if (!cancelled) {
+          setPageData(data);
+        }
+      })
+      .catch((error) => {
+        if (cancelled) {
+          return;
+        }
+        setLoadFailed(true);
+        showProblem(error);
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [storeId, statusFilter, page, size, reloadKey, reloadSignal]);
+
+  const columns = useMemo<ColumnsType<IncidentView>>(
+    () => [
+      {
+        title: 'Статус',
+        dataIndex: 'status',
+        key: 'status',
+        width: 160,
+        render: (status: IncidentStatus) => (
+          <Tag color={INCIDENT_STATUS_TAGS[status]?.color ?? 'default'}>
+            {INCIDENT_STATUS_TAGS[status]?.label ?? status}
+          </Tag>
+        ),
+      },
+      {
+        title: 'Приоритет',
+        dataIndex: 'priority',
+        key: 'priority',
+        width: 120,
+        render: (priority) => <PriorityTag priority={priority} />,
+      },
+      {
+        title: 'Категория',
+        dataIndex: 'category',
+        key: 'category',
+        width: 200,
+        ellipsis: true,
+      },
+      {
+        title: 'Описание',
+        dataIndex: 'description',
+        key: 'description',
+        width: 260,
+        ellipsis: true,
+      },
+      {
+        title: 'Источник',
+        dataIndex: 'source',
+        key: 'source',
+        width: 110,
+        render: (source: IncidentSource) => INCIDENT_SOURCE_LABELS[source] ?? source,
+      },
+      {
+        title: 'Дата регистрации',
+        dataIndex: 'registeredAt',
+        key: 'registeredAt',
+        width: 180,
+        render: (iso: string) => formatDateTime(iso),
+      },
+      {
+        title: 'Кто зарегистрировал',
+        key: 'registeredBy',
+        width: 200,
+        ellipsis: true,
+        render: (_, incident) => incident.registeredByName ?? incident.registeredBy ?? '—',
+      },
+      {
+        title: 'Наряд',
+        dataIndex: 'workOrderId',
+        key: 'workOrderId',
+        width: 120,
+        render: (workOrderId?: string | null) =>
+          workOrderId ? <Link to={`/work-orders/${workOrderId}`}>Открыть</Link> : '—',
+      },
+    ],
+    [],
+  );
+
+  return (
+    <Flex vertical gap={12}>
+      <Flex gap={12} wrap="wrap" align="center">
+        <Button type="primary" onClick={() => setModalOpen(true)}>
+          Зарегистрировать инцидент
+        </Button>
+        <Select<IncidentStatus>
+          style={{ width: 180 }}
+          placeholder="Статус"
+          allowClear
+          virtual={false}
+          options={INCIDENT_STATUS_OPTIONS}
+          value={statusFilter}
+          onChange={(value?: IncidentStatus) => {
+            setStatusFilter(value);
+            setPage(0);
+          }}
+        />
+        <Button onClick={() => setReloadKey((k) => k + 1)} disabled={loading}>
+          Обновить
+        </Button>
+      </Flex>
+
+      {loadFailed ? (
+        <Result
+          status="error"
+          title="Не удалось загрузить инциденты"
+          subTitle="Попробуйте повторить запрос."
+          extra={
+            <Button type="primary" onClick={() => setReloadKey((k) => k + 1)}>
+              Повторить
+            </Button>
+          }
+        />
+      ) : (
+        <Table<IncidentView>
+          rowKey="id"
+          columns={columns}
+          dataSource={pageData?.content ?? []}
+          loading={loading}
+          scroll={{ x: 1100 }}
+          pagination={{
+            current: page + 1,
+            pageSize: size,
+            total: pageData?.totalElements ?? 0,
+            pageSizeOptions: PAGE_SIZE_OPTIONS,
+            showSizeChanger: true,
+            showTotal: (total) => `Всего инцидентов: ${total}`,
+            onChange: (page1, pageSize) => {
+              setPage(page1 - 1);
+              setSize(pageSize);
+            },
+          }}
+          locale={{ emptyText: <Empty description="Инцидентов нет" /> }}
+        />
+      )}
+
+      {modalOpen && (
+        <IncidentCreateModal
+          fixedStoreId={storeId}
+          onClose={() => setModalOpen(false)}
+          onCreated={() => {
+            // Тост с номером авто-наряда — в модале; здесь закрытие + refetch вкладки.
+            setModalOpen(false);
+            setReloadKey((k) => k + 1);
+          }}
+        />
+      )}
+    </Flex>
+  );
+}
+
 export function StoreWorkOrdersPage() {
   const { user } = useAuth();
   // Обязательный фильтр «наряды моего магазина»: фронт ставит сам (механика W4-2).
@@ -154,6 +365,20 @@ export function StoreWorkOrdersPage() {
   const [loading, setLoading] = useState(true);
   const [loadFailed, setLoadFailed] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
+
+  // Смена вкладки = перезапрос данных вкладки инцидентов: её панель AntD Tabs
+  // держит смонтированной всегда, и без сигнала список стагнировал бы до
+  // «Обновить»/#83 (наблюдение live-прогона W5-4). Списку нарядов сигнал не нужен —
+  // его эффект и так перезапускается сменой tab в зависимостях. Первичный монтаж
+  // сигнала не даёт.
+  const [incidentsReloadSignal, setIncidentsReloadSignal] = useState(0);
+  const prevTabRef = useRef(tab);
+  useEffect(() => {
+    if (prevTabRef.current !== tab) {
+      prevTabRef.current = tab;
+      setIncidentsReloadSignal((k) => k + 1);
+    }
+  }, [tab]);
 
   // Справочник оборудования для колонки «Оборудование» (id → имя) — один запрос.
   const [equipmentById, setEquipmentById] = useState<Map<string, EquipmentView>>(new Map());
@@ -395,7 +620,11 @@ export function StoreWorkOrdersPage() {
           {
             key: 'incidents',
             label: 'Инциденты',
-            children: <Empty description="Инциденты магазина — в разработке (W5-4)" />,
+            children: storeId ? (
+              <StoreIncidentsTab storeId={storeId} reloadSignal={incidentsReloadSignal} />
+            ) : (
+              <Empty description="Магазин не определён" />
+            ),
           },
         ]}
       />
