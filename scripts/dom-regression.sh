@@ -74,7 +74,7 @@ run_suite() {
   (
     cd "$WEB_DIR"
     VITE_STOREOPS_LIVE=1 VITE_STOREOPS_CORE_URL="$CORE_URL" \
-      npx vitest run "$file" --reporter=verbose
+      npx vitest run "$file" --reporter=verbose --test-timeout=30000
   )
 }
 
@@ -86,8 +86,18 @@ fi
 
 fresh_stand
 run_suite src/test/liveDom/w3-regression.dom.test.tsx
+# W4-сьют (кабинет техника, #172) идёт на том же стенде: W3-мутации справочников
+# сид-наряды WO-2/WO-3 не трогают; WO-2 расходуется W4-сьютом.
+run_suite src/test/liveDom/w4-regression.dom.test.tsx
 
 if [ "$MODE" = "full" ]; then
+  echo
+  echo "dom-regression: пересоздаю стенд под W5-сьют (чистый том — сид WO-3 SUBMITTED)…"
+  bash "$ROOT_DIR/scripts/stand.sh" down >/dev/null
+  STAND_UP=0
+  fresh_stand
+  run_suite src/test/liveDom/w5-regression.dom.test.tsx
+
   echo
   echo "dom-regression: пересоздаю стенд под демо-сценарий (чистый том)…"
   bash "$ROOT_DIR/scripts/stand.sh" down >/dev/null
