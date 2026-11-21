@@ -27,8 +27,30 @@ MINGW64 ломает UTF-8 → бэк 400 на битом JSON; первый п�
 `../../pages/WorkOrderDetailsPage.test.tsx`, `../../pages/StoresPage.test.tsx`,
 `../../pages/EquipmentPage.test.tsx`, `../../pages/SensorsPage.test.tsx`,
 `../../pages/ContractorsPage.test.tsx`, `../../pages/ContractsPage.test.tsx`,
-`../../pages/SlaPoliciesPage.test.tsx`, `../../pages/PmPlansPage.test.tsx` —
+`../../pages/SlaPoliciesPage.test.tsx`, `../../pages/PmPlansPage.test.tsx`,
+`../acts.test.ts` —
 поля тестов сверены с этими ответами.
+
+Наблюдения по контракту W6 — акты и права подрядчика (съём 2026-11-21, W6-2):
+
+- `GET /api/acts` под cm-servis возвращает **только акты своего подрядчика** (скоуп
+  форсится бэком — фильтр contractorId подменяется); первый акт smoke-прогона — DRAFT
+  с суммой 0 (акт создаётся приёмкой директора, W5-5).
+- `POST /api/acts/{id}/confirm` подрядчиком (W6-1, решение владельца 2026-11-21):
+  свой DRAFT → 200 CONFIRMED (amount 12500.5 фиксирует финальную сумму, confirmedAt/
+  confirmedBy заполняются); повтор на CONFIRMED → 409 «Акт подтверждён недоступен:
+  текущий статус CONFIRMED, подтверждение возможно только из DRAFT»; чужой акт
+  (cm-teplo на акт СервисПро) → **404** «Акт … не найден» — существование не раскрывается.
+- assign подрядчиком (W6-1): на REOPENED-наряд своего подрядчика → 200 ASSIGNED
+  (дедлайны SLA пересчитаны); чужой contractorId в теле → 403 «Подрядчик назначает
+  только своих техников». NEW-наряды подрядчику не видны (404) — «забрать» нельзя.
+- Каскад техников W6: `GET /api/users?role=TECHNICIAN` под cm-servis возвращает
+  только пользователей своего подрядчика (фильтр подменяется своим — «contractor
+  scope wins»); чужой contractorId в фильтре дал бы тоже своих.
+- Сценарий съёма: полный smoke (акт DRAFT СервисПро) + цепочка до REOPENED
+  (инцидент → assign СервисПро+tech-servis-1 → acknowledge → en-route → чек-ин →
+  чек-лист → 2 фото → submit → reject директора) → assign подрядчиком. Тела с
+  кириллицей — через `--data-binary @file` (урок W5-2).
 
 | Файл | Сценарий | Как получен |
 |---|---|---|

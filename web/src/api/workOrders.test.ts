@@ -27,6 +27,8 @@ import close409 from './fixtures/work-order-409-invalid-transition.json';
 import submitted200 from './fixtures/work-order-200-submitted.json';
 import submitGate409 from './fixtures/work-order-409-submit-gate.json';
 import foreignTech403 from './fixtures/work-order-403-foreign-technician.json';
+import assignByContractor200 from './fixtures/work-order-assign-200-by-contractor.json';
+import assignForeignContractor403 from './fixtures/work-order-assign-403-foreign-contractor.json';
 
 afterEach(() => {
   http.defaults.adapter = undefined;
@@ -224,6 +226,46 @@ describe('действия диспетчера: пути и тела запро
     expect(err.kind).toBe('problem');
     expect(err.status).toBe(409);
     expect(err.detail).toBe('Закрытие недоступно: наряд в статусе NEW (ожидается ACCEPTED)');
+  });
+
+  it('W6-1: assignWorkOrder подрядчиком на REOPENED своего наряда — 200 ASSIGNED (живая фикстура cm-servis)', async () => {
+    adapterCapturing({
+      data: assignByContractor200,
+      status: 200,
+      headers: { 'content-type': 'application/json' },
+    });
+
+    const order = await assignWorkOrder('wo-cm', {
+      contractorId: '60000000-0000-0000-0000-000000000001',
+      technicianId: '80000000-0000-0000-0000-000000000015',
+      comment: 'fixture: подрядчик назначил техника',
+    });
+
+    expect(order.status).toBe('ASSIGNED');
+    expect(order.contractorId).toBe('60000000-0000-0000-0000-000000000001');
+    expect(order.technicianId).toBe('80000000-0000-0000-0000-000000000015');
+    // дедлайны SLA пересчитаны от now (решение владельца 2026-11-21: assign подрядчиком)
+    expect(order.reactionDeadline).toBeTruthy();
+  });
+
+  it('W6-1: assignWorkOrder подрядчиком с чужим contractorId — 403 с человекочитаемой причиной (живая фикстура cm-teplo)', async () => {
+    adapterCapturing({
+      data: assignForeignContractor403,
+      status: 403,
+      headers: { 'content-type': 'application/problem+json' },
+    });
+
+    const err = (await rejectionOf(
+      assignWorkOrder('wo-cm', {
+        contractorId: '60000000-0000-0000-0000-000000000001',
+        technicianId: '80000000-0000-0000-0000-000000000015',
+      }),
+    )) as ApiError;
+
+    expect(err).toBeInstanceOf(ApiError);
+    expect(err.kind).toBe('problem');
+    expect(err.status).toBe(403);
+    expect(err.detail).toBe('Подрядчик назначает только своих техников');
   });
 });
 

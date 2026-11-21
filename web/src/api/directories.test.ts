@@ -47,6 +47,7 @@ import networks400 from './fixtures/networks-400-validation.json';
 import networks403 from './fixtures/networks-403-forbidden.json';
 import networks409duplicate from './fixtures/networks-409-duplicate-code.json';
 import networks409archive from './fixtures/networks-409-active-stores.json';
+import usersContractorTechnicians200 from './fixtures/users-200-contractor-technicians.json';
 
 afterEach(() => {
   http.defaults.adapter = undefined;
@@ -122,6 +123,16 @@ describe('справочники: пути и параметры', () => {
     const envelope = technicians as PageEnvelope<UserView>;
     expect(envelope.content[0].roles).toEqual(['TECHNICIAN']);
     expect(envelope.content[0].isActive).toBe(true);
+  });
+
+  it('W6-1: каскад техников у подрядчика — живая фикстура cm-servis (только свои, contractorId форсится бэком)', async () => {
+    adapterCapturing({ data: usersContractorTechnicians200, status: 200 });
+
+    const technicians = (await listTechnicians('60000000-0000-0000-0000-000000000001')) as PageEnvelope<UserView>;
+
+    expect(technicians.totalElements).toBeGreaterThanOrEqual(1);
+    expect(technicians.content.every((u) => u.contractorId === '60000000-0000-0000-0000-000000000001')).toBe(true);
+    expect(technicians.content.every((u) => u.roles.includes('TECHNICIAN'))).toBe(true);
   });
 
   it('listStores — конверт со магазинами разобран (селект W2-2/W2-5)', async () => {
