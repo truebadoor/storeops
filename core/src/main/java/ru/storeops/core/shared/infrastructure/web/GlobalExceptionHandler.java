@@ -81,6 +81,25 @@ public class GlobalExceptionHandler {
         return problem(HttpStatus.CONTENT_TOO_LARGE, "Файл превышает допустимый размер");
     }
 
+    /** Битое multipart-тело (например, браузерный fetch без корректного boundary/частей):
+     *  servlet-парсинг падает ДО контроллера — раньше уходило generic 500 (#218).
+     *  Три вида на живом Tomcat: MissingServletRequestParameterException (kind-часть
+     *  потерялась при парсинге — required-параметр не найден), MissingServletRequestPartException
+     *  («file is not present») и MultipartException (сам multipart невалиден). */
+    @ExceptionHandler({
+            org.springframework.web.bind.MissingServletRequestParameterException.class,
+            org.springframework.web.multipart.support.MissingServletRequestPartException.class,
+            org.springframework.web.multipart.MultipartException.class,
+    })
+    ProblemDetail malformedMultipart(Exception ex) {
+        if (ex instanceof org.springframework.web.bind.MissingServletRequestParameterException p) {
+            return problem(HttpStatus.BAD_REQUEST,
+                    "Отсутствует обязательный параметр запроса: " + p.getParameterName());
+        }
+        return problem(HttpStatus.BAD_REQUEST,
+                "Некорректное multipart-тело запроса (ожидаются части file, kind, clientOperationId)");
+    }
+
     @ExceptionHandler(IllegalArgumentException.class)
     ProblemDetail illegalArgument(IllegalArgumentException ex) {
         return problem(HttpStatus.BAD_REQUEST, ex.getMessage());

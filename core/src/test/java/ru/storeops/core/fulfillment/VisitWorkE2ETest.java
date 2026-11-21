@@ -74,6 +74,20 @@ class VisitWorkE2ETest extends FulfillmentE2EBase {
     }
 
     @Test
+    void uploadPhoto_malformedMultipartBody_badRequest400_not500() throws Exception {
+        // #218: браузерный fetch с некорректным multipart-телом падал на
+        // servlet-парсинге generic 500 ДО контроллера; MultipartException-хендлер
+        // возвращает честную 400 problem с подсказкой по частям
+        mockMvc.perform(post("/api/visits/{visitId}/photos", data.visitId)
+                        .header("Authorization", bearer(data.technician()))
+                        .header("Content-Type", "multipart/form-data; boundary=broken")
+                        .content("--broken\r\nnot-a-valid-multipart-body\r\n"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value(
+                        "Некорректное multipart-тело запроса (ожидаются части file, kind, clientOperationId)"));
+    }
+
+    @Test
     void uploadPhoto_documentKind_rejected400() throws Exception {
         mockMvc.perform(multipart("/api/visits/{visitId}/photos", data.visitId)
                         .file(new MockMultipartFile("file", "doc.pdf", "application/pdf", new byte[]{1}))
