@@ -55,7 +55,7 @@ export function ConfirmActModal({ act, onClose, onDone }: ConfirmActModalProps) 
           extra="Пусто — останется сумма акта. Подтверждение необратимо (DRAFT → CONFIRMED)."
           rules={[{ type: 'number', min: 0.01, message: 'Сумма должна быть больше нуля' }]}
         >
-          <InputNumber min={0} step={0.01} style={{ width: '100%' }} placeholder="Финальная сумма" />
+          <InputNumber min={0.01} step={0.01} style={{ width: '100%' }} placeholder="Финальная сумма" />
         </Form.Item>
         <Typography.Text type="secondary" style={{ fontSize: 12 }}>
           Наряд: {act.workOrderId}

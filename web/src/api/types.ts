@@ -217,7 +217,7 @@ export interface ConfirmActRequest {
 }
 
 /** Наряд — единая сущность инцидентов и ППР (различие через origin; openapi: WorkOrderView).
- *  Обязательные поля — по required схемы; агрегаты (history/timers/visits/parts/…)
+ *  Обязательные поля — по required схемы; агрегаты (statusHistory/slaTimers/visits/parts/…)
  *  заполняет только GET /api/work-orders/{id} — элементы списка отдают их без них. */
 export interface WorkOrderView {
   id: string;

@@ -72,6 +72,10 @@ paths:
     get:
       tags: [users]
       summary: Список пользователей (ADMIN, DISPATCHER; CONTRACTOR_MANAGER — только своих, contractorId форсится своим)
+      description: >-
+        CONTRACTOR_MANAGER: фильтр contractorId подменяется своим («contractor scope wins») —
+        чужой фильтр возвращает пользователей своего подрядчика, а не пусто/чужих.
+        Используется каскадом назначения техников (W6: listTechnicians).
       parameters:
         - { name: role, in: query, schema: { $ref: '#/components/schemas/RoleName' } }
         - { name: networkId, in: query, schema: { type: string, format: uuid } }

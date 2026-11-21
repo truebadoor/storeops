@@ -1,1 +1,1 @@
-{"detail":"Акт подтверждён недоступен: текущий статус CONFIRMED, подтверждение возможно только из DRAFT","instance":"/api/acts/eb4f4ef4-c376-4c60-bccd-387d4556a32a/confirm","status":409,"title":"Conflict"}
+{"detail":"Подтверждение акта недоступно: текущий статус CONFIRMED, подтверждение возможно только из DRAFT","instance":"/api/acts/83620e12-5a31-4df6-8a2b-d455f5109ee3/confirm","status":409,"title":"Conflict"}
