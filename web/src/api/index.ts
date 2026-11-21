@@ -26,6 +26,12 @@ export {
 export { acceptWorkOrder } from './acceptance';
 export { listActs, confirmAct } from './acts';
 export {
+  listNotifications,
+  getUnreadCount,
+  markNotificationRead,
+  markAllNotificationsRead,
+} from './notifications';
+export {
   checkIn,
   uploadPhoto,
   saveChecklist,
@@ -161,4 +167,8 @@ export type {
   PartConsumptionUpsert,
   ActListParams,
   ConfirmActRequest,
+  NotificationView,
+  NotificationChannel,
+  NotificationListParams,
+  NotificationUnreadCount,
 } from './types';
