@@ -445,3 +445,48 @@ describe('WorkOrderDetailsPage: панель директора (W5-5)', () => {
     expect(screen.queryByTestId('director-acceptance')).not.toBeInTheDocument();
   });
 });
+
+describe('WorkOrderDetailsPage: панель подрядчика (W6-4)', () => {
+  // WO-3 фикстура (SUBMITTED ALFA-002) принадлежит подрядчику СервисПро
+  // (contractorId 60000000-…-0001) — подрядчик переопределяет статус в копии.
+  const CONTRACTOR_USER: CurrentUserView = {
+    id: '80000000-0000-0000-0000-000000000012',
+    username: 'cm-servis',
+    fullName: 'Николай Прохоров',
+    roles: ['CONTRACTOR_MANAGER'],
+    contractorId: '60000000-0000-0000-0000-000000000001',
+  };
+
+  it('подрядчик на своём REOPENED — панель назначения видна, диспетчерская скрыта', async () => {
+    installAdapter([{ ok: true, data: { ...wo3, status: 'REOPENED' } }]);
+
+    renderPage('a0000000-0000-0000-0000-000000000003', CONTRACTOR_USER);
+
+    expect(await screen.findByTestId('contractor-assign')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Назначить техника' })).toBeInTheDocument();
+    expect(screen.queryByTestId('work-order-actions')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('director-acceptance')).not.toBeInTheDocument();
+  });
+
+  it('подрядчик на чужом наряде — панель назначения скрыта (диспетчерской тоже нет)', async () => {
+    installAdapter([{ ok: true, data: wo3 }]);
+
+    renderPage('a0000000-0000-0000-0000-000000000003', {
+      ...CONTRACTOR_USER,
+      contractorId: '60000000-0000-0000-0000-000000000002',
+    });
+
+    expect(await screen.findByText('WO-2026-000003')).toBeInTheDocument();
+    expect(screen.queryByTestId('contractor-assign')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('work-order-actions')).not.toBeInTheDocument();
+  });
+
+  it('подрядчик на не-actionable статусе (SUBMITTED) — панель назначения скрыта', async () => {
+    installAdapter([{ ok: true, data: wo3 }]);
+
+    renderPage('a0000000-0000-0000-0000-000000000003', CONTRACTOR_USER);
+
+    expect(await screen.findByText('WO-2026-000003')).toBeInTheDocument();
+    expect(screen.queryByTestId('contractor-assign')).not.toBeInTheDocument();
+  });
+});
