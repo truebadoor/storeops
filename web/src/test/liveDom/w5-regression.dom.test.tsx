@@ -11,7 +11,6 @@ import { http } from '../../api/http';
 import { clearToken } from '../../api/token';
 import {
   DEMO_PASSWORD,
-  expectMessage,
   installLiveHttp,
   loginAt,
   postPhotoMultipart,
@@ -24,7 +23,6 @@ const CORE = import.meta.env.VITE_STOREOPS_CORE_URL ?? '';
 const WO3 = 'WO-2026-000003';
 const WO3_ID = 'a0000000-0000-0000-0000-000000000003';
 const STORE_ALFA002 = '30000000-0000-0000-0000-000000000002';
-const STORE_ALFA001 = '30000000-0000-0000-0000-000000000001';
 
 async function apiLogin(username: string): Promise<string> {
   const response = await fetch(`${CORE}/auth/login`, {

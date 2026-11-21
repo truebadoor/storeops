@@ -23,7 +23,6 @@ import {
   loginAt,
   postPhotoMultipart,
   resetLiveCapture,
-  rowOf,
   tableRows,
 } from './harness';
 
