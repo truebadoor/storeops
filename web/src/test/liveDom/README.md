@@ -23,8 +23,11 @@ KEEP_STAND=1 bash scripts/dom-regression.sh # оставить стенд пос
 
 | Файл | Роль |
 |---|---|
-| `harness.tsx` | примитивы: логин, навигация, select/datepicker, таблица/строка, Popconfirm, захват тостов, preflight-счётчики |
+| `harness.tsx` | примитивы: логин, навигация, select/datepicker, таблица/строка, Popconfirm, захват тостов, preflight-счётчики, `pngBytes` (чистый Uint8Array после #229) |
+| `harness.node.ts` | node-only хелперы: `postPhotoMultipart` (`require('form-data')` + `Buffer` + axios http-адаптер); компилируется отдельным `tsconfig.livedom.json` (`types: ["node", "vite/client"]`), исключён из app-tsconfig — браузерный проект чист от node-типов (#237) |
 | `w3-regression.dom.test.tsx` | фазы 1–5: меню/списки/фильтры/URL-sync, справочники и 409, договоры и SLA, ППР + generate, роли |
+| `w4-regression.dom.test.tsx` | W4-регресс: «Мои наряды», ЖЦ (чек-ин), выполнение работ (фото через `postPhotoMultipart`), submit |
+| `w5-regression.dom.test.tsx` | W5-регресс: скоупы директора, инциденты, reject/accept (фото через `postPhotoMultipart`) |
 | `w3-demo.dom.test.tsx` | фаза 6: сквозной демо-сценарий (сеть → … → наряд origin=PM) на чистом томе |
 
 ## Правила (почему харнесс такой)
@@ -47,6 +50,9 @@ KEEP_STAND=1 bash scripts/dom-regression.sh # оставить стенд пос
    иначе `toBeInTheDocument` падает с «Invalid Chai property» внутри `waitFor` (и это
    выглядит как таймаут).
 9. **Состояние между тестами сбрасывается:** `resetLiveCapture` (тосты) + `clearToken`.
+10. **Полный dom-regression — обязательная фаза регресс-приёмки итерации** (урок W6-6: hotfix
+   харнесса #229 оставил фото-путь недоказанным до отдельного прогона; см.
+   [`docs/e2e-flow.md`](../../../../docs/e2e-flow.md) §5.6).
 
 ## Требования к окружению
 
