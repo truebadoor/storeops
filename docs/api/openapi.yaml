@@ -2082,7 +2082,13 @@ components:
 
     NotificationView:
       type: object
-      required: [id, eventType, title, channel, createdAt, isRead]
+      description: >-
+        Уведомление пользователя (свои). Непрочитанность — readAt отсутствует
+        (ключа нет в ответе); POST /api/notifications/{id}/read и
+        /api/notifications/read-all выставляют readAt. Порядок списка не
+        специфицирован. (Ранее схема ошибочно описывала isRead — приведена к
+        фактической реализации, #245.)
+      required: [id, eventType, title, channel, createdAt]
       properties:
         id: { type: string, format: uuid }
         eventType: { type: string }
@@ -2091,7 +2097,7 @@ components:
         entityType: { type: string, nullable: true }
         entityId: { type: string, nullable: true }
         channel: { type: string, enum: [IN_APP, EMAIL, SMS] }
-        isRead: { type: boolean }
+        readAt: { type: string, format: date-time, nullable: true }
         createdAt: { type: string, format: date-time }
 
     PageResponse_UserView:
