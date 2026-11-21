@@ -39,6 +39,7 @@ import {
   type SlaTimerView,
   type StatusHistoryEntry,
   type VisitChecklistItem,
+  type ActView,
   type VisitView,
   type WorkOrderStatus,
   type WorkOrderView,
@@ -46,6 +47,7 @@ import {
 import { WorkOrderActionsPanel } from './WorkOrderActionsPanel';
 import { DirectorAcceptancePanel } from '../components/DirectorAcceptancePanel';
 import { ContractorAssignPanel } from '../components/ContractorAssignPanel';
+import { ConfirmActModal } from '../components/ConfirmActModal';
 // W4-3 (issue #170): панель действий техника — выбор панели по ролям ниже.
 import { TechnicianActionsPanel } from '../components/TechnicianActionsPanel';
 import { useAuth } from '../app/authContext';
@@ -366,6 +368,11 @@ export function WorkOrderDetailsPage() {
   const [notFound, setNotFound] = useState(false);
   const [loadFailed, setLoadFailed] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
+  // W6-5 (#225): подтверждение акта операционной ролью прямо в карточке.
+  const [actToConfirm, setActToConfirm] = useState<ActView | null>(null);
+  const canConfirmAct = Boolean(
+    user?.roles.some((role) => role === 'DISPATCHER' || role === 'ADMIN' || role === 'OPERATIONS_HEAD'),
+  );
 
   useEffect(() => {
     let cancelled = false;
@@ -623,23 +630,47 @@ export function WorkOrderDetailsPage() {
         {!order.act ? (
           <EmptyHint text="Акт ещё не сформирован" />
         ) : (
-          <Descriptions column={{ xs: 1, sm: 3 }}>
-            <Descriptions.Item label="Номер">{order.act.number}</Descriptions.Item>
-            <Descriptions.Item label="Статус">
-              <Tag color={ACT_STATUS_TAGS[order.act.status]?.color ?? 'default'}>
-                {ACT_STATUS_TAGS[order.act.status]?.label ?? order.act.status}
-              </Tag>
-            </Descriptions.Item>
-            <Descriptions.Item label="Сумма">
-              {order.act.amount.toLocaleString('ru-RU')} {order.act.currency}
-            </Descriptions.Item>
-          </Descriptions>
+          <Flex vertical gap={12}>
+            <Descriptions column={{ xs: 1, sm: 3 }}>
+              <Descriptions.Item label="Номер">{order.act.number}</Descriptions.Item>
+              <Descriptions.Item label="Статус">
+                <Tag color={ACT_STATUS_TAGS[order.act.status]?.color ?? 'default'}>
+                  {ACT_STATUS_TAGS[order.act.status]?.label ?? order.act.status}
+                </Tag>
+              </Descriptions.Item>
+              <Descriptions.Item label="Сумма">
+                {order.act.amount.toLocaleString('ru-RU')} {order.act.currency}
+              </Descriptions.Item>
+            </Descriptions>
+            {/* W6-5 (issue #225; решение владельца 2026-11-21 «оба»): подтверждение суммы
+                операционной ролью прямо в карточке (подрядчик подтверждает свои акты из
+                кабинета /contractor). Гейт: операционная роль + DRAFT (409 бэка из UI
+                недостижим — CONFIRMED/CANCELLED без кнопки). Успех → перечитывание GET. */}
+            {canConfirmAct && order.act.status === 'DRAFT' && (
+              <Space wrap>
+                <Button type="primary" onClick={() => setActToConfirm(order.act!)}>
+                  Подтвердить акт
+                </Button>
+              </Space>
+            )}
+          </Flex>
         )}
       </Card>
 
       <Card size="small" title="Вложения">
         <AttachmentsSection order={order} />
       </Card>
+
+      {actToConfirm && (
+        <ConfirmActModal
+          act={actToConfirm}
+          onClose={() => setActToConfirm(null)}
+          onDone={() => {
+            setActToConfirm(null);
+            setReloadKey((key) => key + 1);
+          }}
+        />
+      )}
     </Flex>
   );
 }

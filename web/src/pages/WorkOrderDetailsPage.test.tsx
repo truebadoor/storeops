@@ -3,8 +3,7 @@
 // BREACHED-таймеры, миним-наряд (пустые секции как у сида WO-1), 404-ветка и
 // ошибка загрузки → «Повторить». Сеть не используется — адаптер axios маршрутизирует
 // по URL (карточка — по очереди ответов, справочники/оборудование — конверты).
-import { render, screen, waitFor } from '@testing-library/react';
-import { fireEvent } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
 import { notification } from 'antd';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
@@ -20,6 +19,7 @@ import wo3 from '../api/fixtures/work-order-200-details.json';
 import wo4 from '../api/fixtures/work-order-200-accepted.json';
 import problem404 from '../api/fixtures/work-order-404.json';
 import visitInProgress from '../api/fixtures/visit-checkin-201.json';
+import actConfirm200 from '../api/fixtures/act-confirm-200.json';
 
 // showProblem зовёт статический notification.error — рендер тостов в тестах не нужен.
 vi.spyOn(notification, 'error').mockImplementation(() => undefined);
@@ -56,6 +56,9 @@ const EQUIPMENT = {
 
 let seen: string[] = [];
 
+/** Ответ POST /api/acts/{id}/confirm для тестов W6-5 (по умолчанию — живая фикстура). */
+let actConfirmResponse: DetailsResponse = { ok: true, data: actConfirm200 };
+
 /** Адаптер: справочники и оборудование отвечают всегда, /api/work-orders/{id} —
  *  по очереди ответов (последний повторяется), что даёт сценарий «ошибка → повтор». */
 function installAdapter(detailsResponses: DetailsResponse[]): void {
@@ -71,6 +74,26 @@ function installAdapter(detailsResponses: DetailsResponse[]): void {
     }
     if (url.startsWith('/api/equipment/')) {
       return resolveWith(config, EQUIPMENT);
+    }
+    if (url.startsWith('/api/acts/')) {
+      if (actConfirmResponse.ok) {
+        return resolveWith(config, actConfirmResponse.data);
+      }
+      return Promise.reject(
+        new AxiosError(
+          `Request failed with status code ${actConfirmResponse.status}`,
+          AxiosError.ERR_BAD_RESPONSE,
+          config,
+          undefined,
+          {
+            status: actConfirmResponse.status,
+            statusText: '',
+            headers: { 'content-type': 'application/problem+json' },
+            data: actConfirmResponse.body,
+            config,
+          } as AxiosResponse,
+        ),
+      );
     }
     if (url.startsWith('/api/work-orders/')) {
       const response = detailsResponses[Math.min(detailsCall, detailsResponses.length - 1)];
@@ -203,6 +226,7 @@ function renderPage(
 beforeEach(() => {
   seen = [];
   lastPathname = '';
+  actConfirmResponse = { ok: true, data: actConfirm200 };
 });
 
 afterEach(() => {
@@ -488,5 +512,54 @@ describe('WorkOrderDetailsPage: панель подрядчика (W6-4)', () =>
 
     expect(await screen.findByText('WO-2026-000003')).toBeInTheDocument();
     expect(screen.queryByTestId('contractor-assign')).not.toBeInTheDocument();
+  });
+});
+
+describe('WorkOrderDetailsPage: подтверждение акта диспетчером (W6-5)', () => {
+  it('диспетчер на ACCEPTED с DRAFT-актом — кнопка «Подтвердить акт» видна; POST confirm {} → карточка перечитана', async () => {
+    installAdapter([{ ok: true, data: wo4 }]);
+
+    renderPage('a0000000-0000-0000-0000-000000000004', DISPATCHER_USER);
+
+    expect(await screen.findByText('ACT-2026-000001')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Подтвердить акт' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText(/Подтвердить акт ACT-2026-000001/)).toBeInTheDocument();
+
+    // сумма акта 0 → предзаполнения нет; подтверждение с пустой суммой = {}
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Подтвердить' }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    const confirms = seen.filter((line) => line.startsWith('post /api/acts/'));
+    expect(confirms).toHaveLength(1);
+    // успех → перечитывание карточки GET'ом (урок W2-4)
+    await waitFor(() =>
+      expect(seen.filter((line) => line.startsWith('get /api/work-orders/a0000000')).length).toBeGreaterThanOrEqual(2),
+    );
+  });
+
+  it('директор и техник — кнопки подтверждения нет (операционные роли)', async () => {
+    installAdapter([{ ok: true, data: wo4 }]);
+
+    renderPage('a0000000-0000-0000-0000-000000000004', DIRECTOR_USER);
+    expect(await screen.findByText('ACT-2026-000001')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Подтвердить акт' })).not.toBeInTheDocument();
+
+    cleanup();
+    installAdapter([{ ok: true, data: wo4 }]);
+    renderPage('a0000000-0000-0000-0000-000000000004', TECHNICIAN_USER);
+    expect(await screen.findByText('ACT-2026-000001')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Подтвердить акт' })).not.toBeInTheDocument();
+  });
+
+  it('CONFIRMED акт — кнопки нет (409 бэка из UI недостижим)', async () => {
+    installAdapter([
+      { ok: true, data: { ...wo4, act: { ...(wo4 as { act: object }).act, status: 'CONFIRMED' } } },
+    ]);
+
+    renderPage('a0000000-0000-0000-0000-000000000004', DISPATCHER_USER);
+
+    expect(await screen.findByText('ACT-2026-000001')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Подтвердить акт' })).not.toBeInTheDocument();
   });
 });
