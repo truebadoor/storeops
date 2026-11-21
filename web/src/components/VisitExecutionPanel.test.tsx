@@ -425,6 +425,25 @@ describe('VisitExecutionPanel: фото ДО/ПОСЛЕ', () => {
     expect(form.get('kind')).toBe('PHOTO_AFTER');
   });
 
+  // #179: третья кнопка — фото-доказательство по пункту чек-листа (CHECKLIST_PHOTO)
+  it('фото чек-листа уходит с kind=CHECKLIST_PHOTO в тот же визит', async () => {
+    installRoutes();
+    const onUpdated = vi.fn();
+    renderPanel(orderWith({}), onUpdated);
+
+    expect(screen.getByRole('button', { name: /Фото чек-листа/ })).toBeInTheDocument();
+    dropFile('upload-checklist-photo', pngFile('checklist.png'));
+
+    await waitFor(() => {
+      expect(callsTo(seen, `/api/visits/${VISIT_ID}/photos`)).toHaveLength(1);
+    });
+    const form = callsTo(seen, `/api/visits/${VISIT_ID}/photos`)[0].data as FormData;
+    expect(form.get('kind')).toBe('CHECKLIST_PHOTO');
+    expect(String(form.get('clientOperationId'))).toMatch(UUID_RE);
+    expect(form.get('file')).toBeInstanceOf(File);
+    await waitFor(() => expect(onUpdated).toHaveBeenCalledTimes(1));
+  });
+
   it('повторная загрузка — новый clientOperationId на попытку', async () => {
     installRoutes();
     renderPanel(orderWith({}));
