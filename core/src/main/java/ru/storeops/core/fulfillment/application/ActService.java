@@ -21,8 +21,9 @@ import ru.storeops.core.shared.domain.NotFoundException;
 import ru.storeops.core.shared.domain.Role;
 
 /**
- * Acts: scoped list/get for all participants, confirmation by ADMIN/DISPATCHER/OPERATIONS_HEAD
- * (DRAFT → CONFIRMED, act.confirmed — будущий экспорт в 1С).
+ * Acts: scoped list/get for all participants, confirmation by ADMIN/DISPATCHER/OPERATIONS_HEAD;
+ * since W6 (2026-11-21) CONTRACTOR_MANAGER confirms own acts (DRAFT → CONFIRMED,
+ * act.confirmed — будущий экспорт в 1С).
  */
 @Service
 public class ActService {
@@ -62,11 +63,21 @@ public class ActService {
         return act;
     }
 
-    /** DRAFT → CONFIRMED; amount from the request optionally finalizes the sum. */
+    /** DRAFT → CONFIRMED; amount from the request optionally finalizes the sum.
+     *  Решение владельца 2026-11-21 (W6): CONTRACTOR_MANAGER подтверждает только свой акт
+     *  (чужой — 404, как скоуп чтения; служебные роли — без скоупа). */
     @Transactional
     public Act confirm(UUID actId, ConfirmCommand command) {
-        CurrentUser user = currentUserPort.requireRole(Role.ADMIN, Role.DISPATCHER, Role.OPERATIONS_HEAD);
+        CurrentUser user = currentUserPort.requireRole(Role.ADMIN, Role.DISPATCHER, Role.OPERATIONS_HEAD,
+                Role.CONTRACTOR_MANAGER);
         Act act = requireAct(actId);
+        boolean staffConfirmer = user.hasAnyRole(Role.ADMIN, Role.DISPATCHER, Role.OPERATIONS_HEAD);
+        if (!staffConfirmer && !user.isContractorUser()) {
+            throw new AccessDeniedException("Подтверждение акта недоступно");
+        }
+        if (!staffConfirmer && !user.contractorId().equals(act.contractorId())) {
+            throw NotFoundException.of("Акт", actId);
+        }
         act.confirm(command == null ? null : command.amount(), user.userId(), clock.now());
         acts.save(act);
 

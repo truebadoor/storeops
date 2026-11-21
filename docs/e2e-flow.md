@@ -22,7 +22,7 @@ bash scripts/e2e-smoke.sh
 | Слой | Раннер | Что проверяет | Среда | Мутации | CI |
 |---|---|---|---|---|---|
 | Core E2E | `core/`: `./mvnw -B test` | полный ЖЦ наряда, Ops/Fulfillment, Auth/Users/Audit | JVM 21 + Testcontainers `postgres:16-alpine` | да, в своей БД | job `test` (при `core/**`) |
-| API-smoke | `scripts/smoke.sh` | 21 шаг ЖЦ наряда по HTTP (включая негатив REJECTED без причины → 400) | curl + python3/node, core напрямую | да (создаёт инцидент/наряд) | нет |
+| API-smoke | `scripts/smoke.sh` | 23 шага ЖЦ наряда по HTTP (негативы: REJECTED без причины → 400; assign подрядчиком с чужим contractorId → 403) | curl + python3/node, core напрямую | да (создаёт инцидент/наряд) | нет |
 | DOM-регресс | `scripts/dom-regression.sh` | 9 экранов, фильтры, формы, 409, роли, демо | Node + vitest + jsdom + реальный axios к стенду | да | нет |
 | Браузерный e2e | `scripts/e2e-smoke.sh` | логин, меню, 9 справочников, консоль, скриншоты | Chromium + playwright-core | нет (read-only) | нет (job `web-e2e` не добавлен) |
 
@@ -271,21 +271,22 @@ E2E OK: 9 страниц; скриншоты — .../web/artifacts/e2e
 | `CheckInE2ETest`, `SubmitE2ETest`, `AcceptanceActE2ETest`, `VisitWorkE2ETest` | выполнение визита |
 | `NotificationsApiE2ETest` | уведомления |
 
-### 5.5 API-smoke (`scripts/smoke.sh`) — 21 шаг
+### 5.5 API-smoke (`scripts/smoke.sh`) — 23 шага
 
 | # | Шаг | # | Шаг |
 |---|---|---|---|
-| 1 | Health `/actuator/health` | 12 | Запчасть |
-| 2 | Login dispatcher | 13 | Submit |
-| 3 | Создать инцидент | 14 | Login store_director |
-| 4 | Assign | 15 | Приёмка REJECTED без причины → 400 (негатив контракта) |
-| 5 | Login technician | 16 | Приёмка ACCEPTED |
-| 6 | Acknowledge | 17 | Акт DRAFT |
-| 7 | En-route | 18 | Login dispatcher (второй) |
-| 8 | Check-in (гео магазина) | 19 | Close |
-| 9 | Checklist | 20 | Статус CLOSED |
-| 10 | Фото ДО | 21 | Уведомления техника (`wo.assigned`) |
-| 11 | Фото ПОСЛЕ | — | — |
+| 1 | Health `/actuator/health` | 13 | Фото ПОСЛЕ |
+| 2 | Login dispatcher | 14 | Запчасть |
+| 3 | Создать инцидент | 15 | Submit |
+| 4 | Login contractor manager (cm-teplo) | 16 | Login store_director |
+| 5 | Assign подрядчиком с чужим contractorId → 403 (негатив W6) | 17 | Приёмка REJECTED без причины → 400 (негатив контракта) |
+| 6 | Assign | 18 | Приёмка ACCEPTED |
+| 7 | Login technician | 19 | Акт DRAFT |
+| 8 | Acknowledge | 20 | Login dispatcher (второй) |
+| 9 | En-route | 21 | Close |
+| 10 | Check-in (гео магазина) | 22 | Статус CLOSED |
+| 11 | Checklist | 23 | Уведомления техника (`wo.assigned`) |
+| 12 | Фото ДО | — | — |
 
 `--quick` = шаги 1–2 (health + login dispatcher). Движок JSON — python3/python, fallback node; `jq` не используется. Фиксированные UUID и `Demo1234!` — из `V200__demo_seed.sql`. Фото генерируются скриптом (PNG без внешних зависимостей).
 
@@ -352,7 +353,7 @@ E2E OK: 9 страниц; скриншоты — .../web/artifacts/e2e
 ## 8. Что e2e не покрывает
 
 - Мутации (создание/редактирование/архивация) и негативные ветки — `dom-regression.sh`.
-- Полный ЖЦ наряда по API — `smoke.sh` (21 шаг) и core E2E.
+- Полный ЖЦ наряда по API — `smoke.sh` (23 шага) и core E2E.
 - Визуальную корректность (наложения, адаптив) — только скриншоты для ревью; авто-проверок нет.
 - Кросс-браузерность: только Chromium.
 - Точное число строк в таблицах: проверяется «непусто + ожидаемые подстроки», не количество.
@@ -368,7 +369,7 @@ E2E OK: 9 страниц; скриншоты — .../web/artifacts/e2e
 flowchart TB
     E2E["Браузерный e2e<br/>Chromium + playwright-core<br/>логин, меню, 9 справочников"]
     DOM["DOM-регресс<br/>jsdom + реальный axios<br/>мутации, фильтры, 409, роли"]
-    API["API-smoke<br/>curl + python/node<br/>21 шаг ЖЦ"]
+    API["API-smoke<br/>curl + python/node<br/>23 шага ЖЦ"]
     CORE["Core E2E<br/>JUnit + MockMvc + Testcontainers<br/>ЖЦ, Ops, Auth, Audit"]
     E2E -->|"браузер"| DOM
     DOM -->|"HTTP к стенду"| API
@@ -491,7 +492,7 @@ stateDiagram-v2
 - `web/e2e/smoke.mjs` — набор (логин + 9 страниц).
 - `web/e2e/preflight.mjs` — проверка сборки Chromium.
 - `scripts/stand.sh` — изолированный стенд (workflow §6.1).
-- `scripts/smoke.sh` — API-smoke (21 шаг, `--quick`).
+- `scripts/smoke.sh` — API-smoke (23 шага, `--quick`).
 - `scripts/dom-regression.sh` — живой DOM-регресс (jsdom).
 - [e2e-chromium.md](e2e-chromium.md) — исследование, факты окружения, история #161/#184/#194/#196.
 - Issues: #161 (e2e-smoke), #184 (дрейф кеша), #194 (Windows-хост), #196 (preflight), #159 (DOM-регресс).

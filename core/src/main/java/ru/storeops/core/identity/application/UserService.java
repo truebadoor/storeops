@@ -10,6 +10,7 @@ import ru.storeops.core.identity.domain.UserSearchCriteria;
 import ru.storeops.core.shared.application.port.ClockPort;
 import ru.storeops.core.shared.application.port.CurrentUserPort;
 import ru.storeops.core.shared.application.port.EventPublisher;
+import ru.storeops.core.shared.domain.AccessDeniedException;
 import ru.storeops.core.shared.domain.DomainRuleViolationException;
 import ru.storeops.core.shared.domain.NotFoundException;
 import ru.storeops.core.shared.domain.Role;
@@ -17,7 +18,9 @@ import ru.storeops.core.shared.domain.Role;
 /**
  * Use cases управления пользователями:
  * create/patch — только ADMIN; read (список/по id) — ADMIN и DISPATCHER
- * (диспетчеру нужен справочник для назначения техников).
+ * (диспетчеру нужен справочник для назначения техников);
+ * с W6 (решение владельца 2026-11-21) CONTRACTOR_MANAGER читает список только
+ * своих пользователей (contractorId фильтр подменяется своим — contractor scope wins).
  */
 @Service
 public class UserService {
@@ -70,6 +73,16 @@ public class UserService {
 
     @Transactional
     public Page<User> search(UserSearchCriteria criteria, ru.storeops.core.shared.application.PageRequest request) {
+        var user = currentUserPort.require();
+        if (user.hasRole(Role.CONTRACTOR_MANAGER)) {
+            if (!user.isContractorUser()) {
+                throw new AccessDeniedException("Роль CONTRACTOR_MANAGER требует привязки к подрядчику");
+            }
+            // contractor scope wins: список подменяется своим подрядчиком, чужой фильтр не выдаёт чужих
+            var scoped = new UserSearchCriteria(criteria.role(), criteria.networkId(), user.contractorId(),
+                    criteria.isActive());
+            return userRepository.search(scoped, request.toPageable());
+        }
         currentUserPort.requireRole(Role.ADMIN, Role.DISPATCHER);
         return userRepository.search(criteria, request.toPageable());
     }

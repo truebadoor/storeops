@@ -182,11 +182,17 @@ public class WorkOrderService implements ru.storeops.core.ops.application.port.W
         return toView(wo, null);
     }
 
-    /** NEW|REOPENED → ASSIGNED; валидация договора/зоны и техника; дедлайны SLA от now; таймеры. */
+    /** NEW|REOPENED → ASSIGNED; валидация договора/зоны и техника; дедлайны SLA от now; таймеры.
+     *  Решение владельца 2026-11-21 (W6): CONTRACTOR_MANAGER назначает только своего техника
+     *  (contractorId форсится своим; чужой в теле — 403; наряды не своего подрядчика — 404). */
     @Transactional
     public WorkOrderView assign(UUID workOrderId, AssignRequest request) {
-        currentUserPort.requireRole(OPS_MANAGEMENT_ROLES.toArray(Role[]::new));
+        CurrentUser assigner = currentUserPort.require();
+        if (!assigner.hasRole(Role.CONTRACTOR_MANAGER)) {
+            currentUserPort.requireRole(OPS_MANAGEMENT_ROLES.toArray(Role[]::new));
+        }
         WorkOrder wo = load(workOrderId);
+        requireContractorAssignScope(assigner, request.contractorId(), wo);
         validateContractCoverage(request.contractorId(), wo.storeId());
         validateTechnician(request.technicianId(), request.contractorId());
         Instant now = clock.now();
@@ -201,11 +207,16 @@ public class WorkOrderService implements ru.storeops.core.ops.application.port.W
         return toView(wo, null);
     }
 
-    /** ASSIGNED..IN_PROGRESS → ASSIGNED (новый исполнитель); дедлайны SLA перезапускаются от now. */
+    /** ASSIGNED..IN_PROGRESS → ASSIGNED (новый исполнитель); дедлайны SLA перезапускаются от now.
+     *  CONTRACTOR_MANAGER — как assign: только свой подрядчик (см. решение владельца 2026-11-21). */
     @Transactional
     public WorkOrderView reassign(UUID workOrderId, ReassignRequest request) {
-        currentUserPort.requireRole(OPS_MANAGEMENT_ROLES.toArray(Role[]::new));
+        CurrentUser assigner = currentUserPort.require();
+        if (!assigner.hasRole(Role.CONTRACTOR_MANAGER)) {
+            currentUserPort.requireRole(OPS_MANAGEMENT_ROLES.toArray(Role[]::new));
+        }
         WorkOrder wo = load(workOrderId);
+        requireContractorAssignScope(assigner, request.contractorId(), wo);
         validateContractCoverage(request.contractorId(), wo.storeId());
         validateTechnician(request.technicianId(), request.contractorId());
         Instant now = clock.now();
@@ -409,6 +420,20 @@ public class WorkOrderService implements ru.storeops.core.ops.application.port.W
         if (!contractZoneLookupPort.contractCoversStore(contractorId, storeId)) {
             throw new AccessDeniedException(
                     "Подрядчик %s не имеет активного договора, покрывающего магазин".formatted(contractorId));
+        }
+    }
+
+    /** CONTRACTOR_MANAGER: свой contractorId в теле (403 — ошибка клиента); наряды не своего
+     *  подрядчика и NEW без подрядчика — 404 (подрядчику не видны, как requireReadScope). */
+    private void requireContractorAssignScope(CurrentUser assigner, UUID requestedContractorId, WorkOrder wo) {
+        if (!assigner.hasRole(Role.CONTRACTOR_MANAGER)) {
+            return;
+        }
+        if (!assigner.isContractorUser() || !assigner.contractorId().equals(requestedContractorId)) {
+            throw new AccessDeniedException("Подрядчик назначает только своих техников");
+        }
+        if (wo.contractorId() == null || !wo.contractorId().equals(assigner.contractorId())) {
+            throw NotFoundException.of("Наряд", wo.id());
         }
     }
 

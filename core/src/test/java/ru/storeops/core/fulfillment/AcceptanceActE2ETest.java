@@ -339,6 +339,45 @@ class AcceptanceActE2ETest extends FulfillmentE2EBase {
     }
 
     @Test
+    void act_confirm_byContractorManagerOwnAct() throws Exception {
+        // W6 (решение владельца 2026-11-21): подрядчик подтверждает СВОЙ акт DRAFT → CONFIRMED
+        UUID actId = UUID.randomUUID();
+        data.insertAct(actId, data.workOrderId, "ACT-2026-000009", "DRAFT", data.contractorId, data.storeId);
+
+        mockMvc.perform(post("/api/acts/{id}/confirm", actId)
+                        .header("Authorization", bearer(data.contractorManager()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"amount\": 2500.75}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("CONFIRMED"))
+                .andExpect(jsonPath("$.confirmedBy").value(data.contractorManagerId.toString()))
+                .andExpect(jsonPath("$.confirmedAt").exists());
+
+        var row = jdbc.queryForMap("SELECT amount, status, confirmed_by FROM act WHERE id = ?", actId);
+        assertThat(row.get("status")).isEqualTo("CONFIRMED");
+        assertThat(((Number) row.get("amount")).doubleValue()).isEqualTo(2500.75);
+        assertThat(row.get("confirmed_by")).isEqualTo(data.contractorManagerId);
+
+        var events = outboxEvents("act.confirmed");
+        assertThat(events).hasSize(1);
+    }
+
+    @Test
+    void act_confirm_byContractorManagerForeignAct404() throws Exception {
+        // чужой акт подрядчика скрыт: 404, не 403 — не раскрываем существование (как requireReadScope)
+        UUID foreignWo = UUID.randomUUID();
+        UUID foreignAct = UUID.randomUUID();
+        data.insertWorkOrder(foreignWo, "ACCEPTED", data.technician2Id, data.contractor2Id, data.store2Id);
+        data.insertAct(foreignAct, foreignWo, "ACT-2026-000010", "DRAFT", data.contractor2Id, data.store2Id);
+
+        mockMvc.perform(post("/api/acts/{id}/confirm", foreignAct)
+                        .header("Authorization", bearer(data.contractorManager()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
     void act_confirm_negativeAmount_400() throws Exception {
         UUID actId = UUID.randomUUID();
         data.insertAct(actId, data.workOrderId, "ACT-2026-000008", "DRAFT", data.contractorId, data.storeId);

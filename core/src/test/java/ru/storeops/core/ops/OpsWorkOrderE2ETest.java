@@ -131,6 +131,121 @@ class OpsWorkOrderE2ETest extends OpsE2eBase {
                         "Подрядчик " + d.contractorYId() + " не имеет активного договора, покрывающего магазин"));
     }
 
+    // ================= W6-1: CONTRACTOR_MANAGER назначает своих техников (решение владельца 2026-11-21) =================
+
+    @Test
+    void assign_byContractorManagerForeignContractorForbidden403() throws Exception {
+        // чужой contractorId в теле — ошибка клиента: 403 с человекочитаемой причиной
+        mockMvc.perform(post("/api/work-orders/{id}/assign", woId)
+                        .header("Authorization", "Bearer " + managerXToken())
+                        .contentType("application/json")
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "contractorId", d.contractorYId().toString(),
+                                "technicianId", d.techYId().toString()))))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.detail").value("Подрядчик назначает только своих техников"));
+    }
+
+    @Test
+    void assign_byContractorManagerOnNewOrderHidden404() throws Exception {
+        // NEW-наряд (contractorId = null) подрядчику не виден: «забрать» его нельзя —
+        // 404, как requireReadScope (в скоупе подрядчика NEW-нарядов нет)
+        mockMvc.perform(post("/api/work-orders/{id}/assign", woId)
+                        .header("Authorization", "Bearer " + managerXToken())
+                        .contentType("application/json")
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "contractorId", d.contractorXId().toString(),
+                                "technicianId", d.tech1Id().toString()))))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void assign_byContractorManagerOnReopenedOwnWorkOrder() throws Exception {
+        // наряд своего подрядчика в REOPENED (после reject директора) — подрядчик
+        // переназначает своего техника: assign NEW|REOPENED → ASSIGNED, дедлайны/таймеры заново
+        assignViaApi();
+        jdbc.update("UPDATE work_order SET status = 'REOPENED' WHERE id = ?", woId);
+
+        mockMvc.perform(post("/api/work-orders/{id}/assign", woId)
+                        .header("Authorization", "Bearer " + managerXToken())
+                        .contentType("application/json")
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "contractorId", d.contractorXId().toString(),
+                                "technicianId", d.techOtherId().toString(),
+                                "comment", "переназначение после отказа директора"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("ASSIGNED"))
+                .andExpect(jsonPath("$.contractorId").value(d.contractorXId().toString()))
+                .andExpect(jsonPath("$.technicianId").value(d.techOtherId().toString()))
+                .andExpect(jsonPath("$.reactionDeadline").isNotEmpty());
+
+        assertThat(slaTimer.scheduled.get(woId)).isNotEmpty();
+        assertThat(outboxRepository.findAll().stream().map(r -> r.eventType()))
+                .contains("wo.assigned");
+    }
+
+    @Test
+    void assign_byContractorManagerForeignTechnician409() throws Exception {
+        // свой наряд, чужой техник — validateTechnician: DomainRuleViolation → 409
+        // (конвенция репо: доменное нарушение = конфликт)
+        assignViaApi();
+        jdbc.update("UPDATE work_order SET status = 'REOPENED' WHERE id = ?", woId);
+
+        mockMvc.perform(post("/api/work-orders/{id}/assign", woId)
+                        .header("Authorization", "Bearer " + managerXToken())
+                        .contentType("application/json")
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "contractorId", d.contractorXId().toString(),
+                                "technicianId", d.techYId().toString()))))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail")
+                        .value("Пользователь " + d.techYId() + " не является активным техником подрядчика"));
+    }
+
+    @Test
+    void reassign_byContractorManagerOwnTechnician() throws Exception {
+        // dispatcher назначает подрядчика без техника (валидный флоу: техника назначает подрядчик,
+        // validateTechnician пропускает null) — подрядчик назначает своего техника (ASSIGNED → ASSIGNED)
+        mockMvc.perform(post("/api/work-orders/{id}/assign", woId)
+                        .header("Authorization", "Bearer " + dispatcherToken())
+                        .contentType("application/json")
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "contractorId", d.contractorXId().toString()))))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(post("/api/work-orders/{id}/reassign", woId)
+                        .header("Authorization", "Bearer " + managerXToken())
+                        .contentType("application/json")
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "contractorId", d.contractorXId().toString(),
+                                "technicianId", d.tech1Id().toString()))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("ASSIGNED"))
+                .andExpect(jsonPath("$.technicianId").value(d.tech1Id().toString()));
+    }
+
+    @Test
+    void reassign_byContractorManagerForeignWorkOrder404() throws Exception {
+        // наряд чужого подрядчика подрядчику недоступен и на reassign (404, как requireReadScope)
+        contracts.cover(d.contractorYId(), d.store1Id());
+        UUID woY = createIncidentWorkOrder();
+        mockMvc.perform(post("/api/work-orders/{id}/assign", woY)
+                        .header("Authorization", "Bearer " + dispatcherToken())
+                        .contentType("application/json")
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "contractorId", d.contractorYId().toString(),
+                                "technicianId", d.techYId().toString()))))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(post("/api/work-orders/{id}/reassign", woY)
+                        .header("Authorization", "Bearer " + managerXToken())
+                        .contentType("application/json")
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "contractorId", d.contractorXId().toString(),
+                                "technicianId", d.tech1Id().toString()))))
+                .andExpect(status().isNotFound());
+    }
+
     @Test
     void reassign_fromAssignedToNewTechnician() throws Exception {
         assignViaApi();

@@ -340,6 +340,43 @@ class UserManagementE2eTest extends IdentityE2eSupport {
     }
 
     @Test
+    void contractorManager_readsOnlyOwnUsers_foreignFilterOverridden() {
+        // W6 (решение владельца 2026-11-21): подрядчику нужен справочник своих техников
+        // для assign/reassign; чужой фильтр подменяется своим (contractor scope wins)
+        var admin = seedAdmin();
+        String adminToken = tokenOf(admin, ADMIN_PASSWORD);
+        var ownContractor = newContractor();
+        var foreignContractor = newContractor();
+
+        var ownTech = seedUser("cm-own-" + suffix(), TECH_PASSWORD, Set.of(Role.TECHNICIAN),
+                null, null, ownContractor);
+        var foreignTech = seedUser("cm-foreign-" + suffix(), TECH_PASSWORD, Set.of(Role.TECHNICIAN),
+                null, null, foreignContractor);
+        var cm = seedUser("cmanager-" + suffix(), "cm-pass-123", Set.of(Role.CONTRACTOR_MANAGER),
+                null, null, ownContractor);
+        String cmToken = tokenOf(cm, "cm-pass-123");
+
+        // без фильтра — только пользователи своего подрядчика (не диспетчеры, не чужие)
+        var own = parseBody(perform(get("/api/users?size=100", cmToken)));
+        var ownNames = usernamesOf(own);
+        assertThat(ownNames).contains(ownTech.username()).doesNotContain(foreignTech.username());
+        assertThat(((List<Map<String, Object>>) own.get("content")))
+                .allSatisfy(row -> assertThat(row.get("contractorId")).isEqualTo(ownContractor.toString()));
+
+        // чужой contractorId в фильтре — подменяется своим: снова свои, а не пусто и не чужие
+        var forced = parseBody(perform(get("/api/users?contractorId=" + foreignContractor + "&size=100", cmToken)));
+        assertThat(usernamesOf(forced)).contains(ownTech.username()).doesNotContain(foreignTech.username());
+
+        // каскад W6: role=TECHNICIAN&contractorId=свой — список техников для назначения
+        var technicians = parseBody(perform(get("/api/users?role=TECHNICIAN&size=100", cmToken)));
+        assertThat(usernamesOf(technicians)).contains(ownTech.username());
+
+        // админ по-прежнему видит всех (и своих, и чужих подрядчиков)
+        var adminList = parseBody(perform(get("/api/users?size=100", adminToken)));
+        assertThat(usernamesOf(adminList)).contains(ownTech.username(), foreignTech.username());
+    }
+
+    @Test
     void list_pagination_returnsPageEnvelope() {
         var admin = seedAdmin();
         String token = tokenOf(admin, ADMIN_PASSWORD);
