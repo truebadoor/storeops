@@ -209,10 +209,20 @@ export async function confirmPopover(trigger: HTMLElement, okName: string): Prom
   throw new Error(`popconfirm «${okName}» не открылся после 3 попыток`);
 }
 
-/** Минимальный валидный PNG 480×320 (аналог make_png из scripts/smoke.sh). */
+/** Минимальный валидный PNG 480×320 (аналог make_png из scripts/smoke.sh).
+ *  Чистые Uint8Array/DataView + несжатые deflate-блоки (stored) + adler32 —
+ *  без node Buffer/zlib, чтобы файл тайпчекался браузерным tsconfig (#228). */
 export function pngBytes(): Uint8Array {
-  const W = 480;
-  const H = 320;
+  const concat = (parts: Uint8Array[]): Uint8Array => {
+    const total = parts.reduce((n, p) => n + p.length, 0);
+    const out = new Uint8Array(total);
+    let pos = 0;
+    for (const part of parts) {
+      out.set(part, pos);
+      pos += part.length;
+    }
+    return out;
+  };
   const crc32 = (buf: Uint8Array): number => {
     let crc = -1;
     for (const byte of buf) {
@@ -221,27 +231,60 @@ export function pngBytes(): Uint8Array {
     return (crc ^ -1) >>> 0;
   };
   const chunk = (type: string, data: Uint8Array): Uint8Array => {
-    const len = Buffer.alloc(4);
-    len.writeUInt32BE(data.length);
-    const body = Buffer.concat([Buffer.from(type, 'ascii'), data]);
-    const crcBuf = Buffer.alloc(4);
-    crcBuf.writeUInt32BE(crc32(body));
-    return Buffer.concat([len, body, crcBuf]);
+    const out = new Uint8Array(12 + data.length);
+    const view = new DataView(out.buffer);
+    view.setUint32(0, data.length);
+    for (let i = 0; i < 4; i++) {
+      out[4 + i] = type.charCodeAt(i);
+    }
+    out.set(data, 8);
+    view.setUint32(8 + data.length, crc32(out.subarray(4, 8 + data.length)));
+    return out;
   };
-  const ihdr = Buffer.alloc(13);
-  ihdr.writeUInt32BE(W, 0);
-  ihdr.writeUInt32BE(H, 4);
-  ihdr[8] = 8;
-  ihdr[9] = 2;
-  const row = Buffer.concat([Buffer.from([0]), Buffer.alloc(W * 3, 200)]);
-  return new Uint8Array(
-    Buffer.concat([
-      Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
-      chunk('IHDR', ihdr),
-      chunk('IDAT', require('zlib').deflateSync(Buffer.concat(Array.from({ length: H }, () => row)))),
-      chunk('IEND', new Uint8Array(0)),
-    ]),
-  );
+  const ihdr = new Uint8Array(13);
+  const ihdrView = new DataView(ihdr.buffer);
+  ihdrView.setUint32(0, 480);
+  ihdrView.setUint32(4, 320);
+  ihdr[8] = 8; // bit depth
+  ihdr[9] = 2; // color type RGB
+
+  // несжатый zlib-поток: 0x78 0x01, stored-блоки ≤65535 байт, adler32
+  const rowLen = 1 + 480 * 3;
+  const raw = new Uint8Array(320 * rowLen);
+  for (let y = 0; y < 320; y++) {
+    raw[y * rowLen] = 0; // filter type 0
+    raw.fill(200, y * rowLen + 1, (y + 1) * rowLen);
+  }
+  const blocks = Math.ceil(raw.length / 65535);
+  const idat = new Uint8Array(2 + raw.length + blocks * 5 + 4);
+  const idatView = new DataView(idat.buffer);
+  idat[0] = 0x78;
+  idat[1] = 0x01;
+  let pos = 2;
+  for (let b = 0; b < blocks; b++) {
+    const start = b * 65535;
+    const len = Math.min(65535, raw.length - start);
+    idat[pos] = b === blocks - 1 ? 1 : 0; // BFINAL/BTYPE=stored
+    idat[pos + 1] = len & 0xff;
+    idat[pos + 2] = len >>> 8;
+    idat[pos + 3] = (len & 0xff) ^ 0xff;
+    idat[pos + 4] = ((len >>> 8) & 0xff) ^ 0xff;
+    idat.set(raw.subarray(start, start + len), pos + 5);
+    pos += 5 + len;
+  }
+  let a = 1;
+  let sum = 0;
+  for (const byte of raw) {
+    a = (a + byte) % 65521;
+    sum = (sum + a) % 65521;
+  }
+  idatView.setUint32(pos, ((sum << 16) | a) >>> 0);
+  return concat([
+    new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]),
+    chunk('IHDR', ihdr),
+    chunk('IDAT', idat),
+    chunk('IEND', new Uint8Array(0)),
+  ]);
 }
 
 /** POST фото multipart'ом через form-data (штатный node-путь axios http-адаптера):
