@@ -198,6 +198,24 @@ export interface ActView {
   confirmedBy?: string | null;
 }
 
+/** Фильтры списка актов GET /api/acts (openapi, тег acts; скоуп подрядчика
+ *  форсится бэком — UI шлёт явный contractorId, урок W4-2). */
+export interface ActListParams {
+  status?: ActStatus;
+  contractorId?: string;
+  networkId?: string;
+  from?: string;
+  to?: string;
+  page?: number;
+  size?: number;
+}
+
+/** Тело POST /api/acts/{id}/confirm (inline-схема openapi): финальная сумма
+ *  подтверждения опциональна — без неё остаётся сумма акта. */
+export interface ConfirmActRequest {
+  amount?: number;
+}
+
 /** Наряд — единая сущность инцидентов и ППР (различие через origin; openapi: WorkOrderView).
  *  Обязательные поля — по required схемы; агрегаты (history/timers/visits/parts/…)
  *  заполняет только GET /api/work-orders/{id} — элементы списка отдают их без них. */

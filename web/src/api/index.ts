@@ -24,6 +24,7 @@ export {
   type IncidentListParams,
 } from './workOrders';
 export { acceptWorkOrder } from './acceptance';
+export { listActs, confirmAct } from './acts';
 export {
   checkIn,
   uploadPhoto,
@@ -158,4 +159,6 @@ export type {
   ChecklistItemUpdate,
   ChecklistUpdateRequest,
   PartConsumptionUpsert,
+  ActListParams,
+  ConfirmActRequest,
 } from './types';
