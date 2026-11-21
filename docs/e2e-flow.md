@@ -293,9 +293,12 @@ E2E OK: 9 страниц; скриншоты — .../web/artifacts/e2e
 ### 5.6 DOM-регресс (`scripts/dom-regression.sh`)
 
 - `w3-regression.dom.test.tsx` — фазы 1–5: справочники, договоры, SLA, ППР, роли.
+- `w4-regression.dom.test.tsx` — W4: «Мои наряды», ЖЦ, выполнение работ (фото через `postPhotoMultipart`).
+- `w5-regression.dom.test.tsx` — W5: скоупы директора, инциденты, reject/accept.
 - `w3-demo.dom.test.tsx` — фаза 6: сквозной демо-сценарий.
 - Полный прогон пересоздаёт чистый стенд между фазами 1–5 и 6; `--phases-1-5` — только первый набор; `KEEP_STAND=1` — оставить стенд.
 - Среда: Node + vitest + jsdom + настоящий axios-адаптер к стенду (`VITE_STOREOPS_LIVE=1`, `VITE_STOREOPS_CORE_URL`).
+- **Обязательная фаза регресс-приёмки итерации (W7+; урок W6-6):** любые изменения `web/src/test/liveDom/` (харнесс, наборы) и любые итерационные приёмки прогоняют полный `dom-regression.sh` (21 тест, включая фото-путь `postPhotoMultipart`) — hotfix #229 переписал `pngBytes`, и путь остался недоказанным до отдельного прогона.
 
 ---
 

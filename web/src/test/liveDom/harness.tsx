@@ -13,7 +13,6 @@
 // Файлы харнесса не содержат тестов: запуск — только через раннер
 // `bash scripts/dom-regression.sh` (STOREOPS_LIVE=1), в обычном `npm test`
 // наборы пропускаются (describe.skipIf).
-import axiosDefault from 'axios';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 // Матчеры jest-dom для харнесса (toBeInTheDocument и др.) — регистрируются на весь граф.
 import '@testing-library/jest-dom/vitest';
@@ -287,28 +286,9 @@ export function pngBytes(): Uint8Array {
   ]);
 }
 
-/** POST фото multipart'ом через form-data (штатный node-путь axios http-адаптера):
- *  jsdom-FormData/File не сериализуются, а ручной boundary — 413 (наблюдение
- *  liveDom-прогона W4-4). Возвращает HTTP-код. */
-export async function postPhotoMultipart(
-  coreUrl: string,
-  token: string,
-  visitId: string,
-  kind: 'PHOTO_BEFORE' | 'PHOTO_AFTER' | 'CHECKLIST_PHOTO',
-  clientOperationId: string,
-): Promise<number> {
-  // eslint-disable-next-line @typescript-eslint/no-require-imports
-  const NodeFormData = require('form-data');
-  const form = new NodeFormData();
-  form.append('file', Buffer.from(pngBytes()), { filename: 'live.png', contentType: 'image/png' });
-  form.append('kind', kind);
-  form.append('clientOperationId', clientOperationId);
-  const response = await axiosDefault.post(`${coreUrl}/api/visits/${visitId}/photos`, form, {
-    headers: { Authorization: `Bearer ${token}`, ...form.getHeaders() },
-    adapter: 'http',
-  });
-  return response.status;
-}
+// postPhotoMultipart — node-only (require('form-data') + Buffer + axios http-адаптер) —
+// вынесен в harness.node.ts (#237): этот файл тайпчекается браузерным tsconfig
+// (types: ["node"] убран из проекта в #237).
 
 /** Счётчики сид-списков напрямую через API — preflight «стенд чистый». */
 export async function seedCounts(coreUrl: string): Promise<Record<string, number>> {

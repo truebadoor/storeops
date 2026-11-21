@@ -13,9 +13,10 @@ import {
   DEMO_PASSWORD,
   installLiveHttp,
   loginAt,
-  postPhotoMultipart,
   resetLiveCapture,
 } from './harness';
+// node-only хелпер (form-data/Buffer) — из node-модуля харнесса (#237)
+import { postPhotoMultipart } from './harness.node';
 
 const LIVE = import.meta.env.VITE_STOREOPS_LIVE === '1';
 const CORE = import.meta.env.VITE_STOREOPS_CORE_URL ?? '';
