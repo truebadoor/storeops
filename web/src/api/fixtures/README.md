@@ -54,6 +54,24 @@ MINGW64 ломает UTF-8 → бэк 400 на битом JSON; первый п�
   чек-лист → 2 фото → submit → reject директора) → assign подрядчиком. Тела с
   кириллицей — через `--data-binary @file` (урок W5-2).
 
+Наблюдения по контракту W7 — уведомления (съём 2026-11-22, W7-1):
+
+- **РАСХОЖДЕНИЕ openapi ↔ бэк (#245):** контракт заявляет `NotificationView.isRead`
+  (boolean, required), бэк фактически отдаёт **`readAt`** (timestamp; у непрочитанных
+  ключ отсутствует). Непрочитанность = `readAt == null`. Контракт-слой web описывает
+  фактический ответ; openapi приводится к факту отдельным PR (#245).
+- Список «свои» (скоуп = текущий пользователь); порядок ответа **не специфицирован**
+  (в фикс. см.: wo.assigned READ раньше wo.rejected UNREAD при более позднем createdAt
+  у rejected) — UI не должен полагаться на порядок.
+- `POST /api/notifications/{id}/read` — 204 No Content (повтор идемпотентен);
+  чужое уведомление → **403** «Отмечать прочитанным можно только свои уведомления»
+  (фикстура notifications-read-403.json); `POST …/read-all` — 204, после него
+  unread-count → 0.
+- Сценарий съёма: инцидент → assign СервисПро+tech1 → cm-servis помечает
+  wo.assigned прочитанным → техник полный ЖЦ до submit → reject директора
+  (~2 c poller'а на доставку) → у cm-servis смешанный список (rejected unread +
+  assigned read); empty — под cm-climat (без событий). Тела — `--data-binary @file`.
+
 | Файл | Сценарий | Как получен |
 |---|---|---|
 | `me-401-unauthorized.json` | `GET /api/me` без Authorization → 401 | `curl -i http://localhost:8080/api/me` |

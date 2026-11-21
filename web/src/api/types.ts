@@ -216,6 +216,42 @@ export interface ConfirmActRequest {
   amount?: number;
 }
 
+// ============================== Уведомления (W7) ================================
+
+/** Канал доставки уведомления (openapi NotificationView.channel; в пилоте бэк
+ *  создаёт только IN_APP). */
+export type NotificationChannel = 'IN_APP' | 'EMAIL' | 'SMS';
+
+/** Уведомление пользователя (openapi: NotificationView — расхождение контракта
+ *  и бэка задокументировано #245: фактически вместо isRead — `readAt`, у
+ *  непрочитанных ключ отсутствует; непрочитанность = `readAt == null`). Все события
+ *  пайплайна — нарядные: entityType = "work_order", entityId = id наряда (у
+ *  SLA-событий — "<workOrderId>.<timerKind>", переход берёт часть до точки). */
+export interface NotificationView {
+  id: string;
+  eventType: string;
+  title: string;
+  body?: string | null;
+  entityType?: string | null;
+  entityId?: string | null;
+  channel: NotificationChannel;
+  readAt?: string | null;
+  createdAt: string;
+}
+
+/** Фильтры списка уведомлений GET /api/notifications (openapi; скоуп = текущий
+ *  пользователь, задаётся бэком). */
+export interface NotificationListParams {
+  unreadOnly?: boolean;
+  page?: number;
+  size?: number;
+}
+
+/** Ответ GET /api/notifications/unread-count (inline-схема openapi). */
+export interface NotificationUnreadCount {
+  count: number;
+}
+
 /** Наряд — единая сущность инцидентов и ППР (различие через origin; openapi: WorkOrderView).
  *  Обязательные поля — по required схемы; агрегаты (statusHistory/slaTimers/visits/parts/…)
  *  заполняет только GET /api/work-orders/{id} — элементы списка отдают их без них. */
