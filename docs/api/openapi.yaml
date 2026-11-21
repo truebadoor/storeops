@@ -1195,13 +1195,21 @@ paths:
       summary: Загрузить фото визита (TECHNICIAN — свой визит). multipart/form-data
       parameters:
         - { name: visitId, in: path, required: true, schema: { type: string, format: uuid } }
+        - name: kind
+          in: query
+          required: false
+          description: >-
+            Альтернатива multipart-полю kind — для браузерных fetch-клиентов (#218):
+            kind читается из query ИЛИ multipart-поля; при некорректном (битом)
+            multipart-теле — 400 problem «Некорректное multipart-тело…».
+          schema: { type: string, enum: [PHOTO_BEFORE, PHOTO_AFTER, CHECKLIST_PHOTO] }
       requestBody:
         required: true
         content:
           multipart/form-data:
             schema:
               type: object
-              required: [file, kind]
+              required: [file]
               properties:
                 file: { type: string, format: binary }
                 kind: { type: string, enum: [PHOTO_BEFORE, PHOTO_AFTER, CHECKLIST_PHOTO] }
@@ -1212,6 +1220,7 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/AttachmentView' }
+        '400': { $ref: '#/components/responses/Problem' }
         '413': { $ref: '#/components/responses/Problem' }
 
   /api/attachments/{id}:
