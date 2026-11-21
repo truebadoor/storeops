@@ -71,7 +71,7 @@ paths:
   /api/users:
     get:
       tags: [users]
-      summary: Список пользователей (ADMIN, DISPATCHER)
+      summary: Список пользователей (ADMIN, DISPATCHER; CONTRACTOR_MANAGER — только своих, contractorId форсится своим)
       parameters:
         - { name: role, in: query, schema: { $ref: '#/components/schemas/RoleName' } }
         - { name: networkId, in: query, schema: { type: string, format: uuid } }
@@ -1027,7 +1027,7 @@ paths:
   /api/work-orders/{id}/assign:
     post:
       tags: [work-orders]
-      summary: Назначить подрядчика и техника (DISPATCHER, ADMIN). NEW|REOPENED → ASSIGNED. Дедлайны SLA стартуют отсюда
+      summary: Назначить подрядчика и техника (DISPATCHER, ADMIN, OPERATIONS_HEAD; CONTRACTOR_MANAGER — только своего техника и только наряды своего подрядчика). NEW|REOPENED → ASSIGNED. Дедлайны SLA стартуют отсюда
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
       requestBody:
@@ -1049,13 +1049,14 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/WorkOrderView' }
-        '409': { $ref: '#/components/responses/Problem' }   # невалидный переход
-        '403': { $ref: '#/components/responses/Problem' }   # подрядчик вне зоны договора
+        '409': { $ref: '#/components/responses/Problem' }   # невалидный переход / чужой техник
+        '403': { $ref: '#/components/responses/Problem' }   # подрядчик вне зоны договора; подрядчик с чужим contractorId в теле
+        '404': { $ref: '#/components/responses/Problem' }   # наряд не своего подрядчика (и NEW без подрядчика) — подрядчику скрыт
 
   /api/work-orders/{id}/reassign:
     post:
       tags: [work-orders]
-      summary: Переназначить (DISPATCHER, ADMIN) — дублёр, отказ подрядчика. ASSIGNED..IN_PROGRESS → ASSIGNED (новый исполнитель)
+      summary: Переназначить (DISPATCHER, ADMIN, OPERATIONS_HEAD; CONTRACTOR_MANAGER — только своего техника и только наряды своего подрядчика) — дублёр, отказ подрядчика. ASSIGNED..IN_PROGRESS → ASSIGNED (новый исполнитель)
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
       requestBody:
@@ -1075,7 +1076,9 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/WorkOrderView' }
-        '409': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }   # невалидный переход / чужой техник
+        '403': { $ref: '#/components/responses/Problem' }   # подрядчик вне зоны договора; подрядчик с чужим contractorId в теле
+        '404': { $ref: '#/components/responses/Problem' }   # наряд не своего подрядчика — подрядчику скрыт
 
   /api/work-orders/{id}/cancel:
     post:
@@ -1397,7 +1400,7 @@ paths:
   /api/acts/{id}/confirm:
     post:
       tags: [acts]
-      summary: Подтвердить акт (ADMIN, DISPATCHER, OPERATIONS_HEAD). DRAFT → CONFIRMED; act.confirmed (для будущего экспорта в 1С, Q2)
+      summary: Подтвердить акт (ADMIN, DISPATCHER, OPERATIONS_HEAD; CONTRACTOR_MANAGER — только свой акт, чужой → 404). DRAFT → CONFIRMED; act.confirmed (для будущего экспорта в 1С, Q2)
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
       requestBody:

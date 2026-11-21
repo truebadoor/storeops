@@ -294,7 +294,21 @@ echo "    incident=$INCIDENT_ID workOrder=$WORK_ORDER_ID"
 
 # =====================================================================
 # 4. Assign (dispatcher): подрядчик + техник из сида
+# Негатив W6 (до assign): подрядчик не назначает с чужим contractorId — 403,
+# состояние наряда не меняет (остаётся NEW перед диспетчерским assign)
 # =====================================================================
+step "Login contractor manager (cm-teplo)"
+req POST /auth/login '' "{\"username\":\"cm-teplo\",\"password\":\"$DEMO_PASSWORD\"}"
+expect 200 'login cm-teplo'
+jget 'token'; must_exist 'login cm-teplo: token'
+CM_FOREIGN_TOKEN="$VALUE"
+
+step 'Assign подрядчиком с чужим contractorId → 403 (POST /api/work-orders/{id}/assign)'
+req POST "/api/work-orders/$WORK_ORDER_ID/assign" "$CM_FOREIGN_TOKEN" "{\"contractorId\":\"$CONTRACTOR_ID\",\"technicianId\":\"$TECHNICIAN_ID\"}"
+expect 403 'assign чужим подрядчиком'
+jget 'detail'; must_exist 'assign 403: detail'
+[ "$VALUE" = "Подрядчик назначает только своих техников" ] || fail 'assign 403: detail не совпал' '403'
+
 step 'Assign (POST /api/work-orders/{id}/assign)'
 req POST "/api/work-orders/$WORK_ORDER_ID/assign" "$DISPATCHER_TOKEN" "{\"contractorId\":\"$CONTRACTOR_ID\",\"technicianId\":\"$TECHNICIAN_ID\",\"comment\":\"smoke: назначение\"}"
 expect 200 'assign'
