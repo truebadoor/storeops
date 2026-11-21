@@ -8,7 +8,7 @@
 // breach-метка SLA, ссылка номера в карточку, вкладки Наряды/Акты с ?tab=
 // («Акты» — каркас до W6-5), пустые состояния, ошибка → «Повторить».
 // Сеть не используется — pageAdapter отвечает по URL (pageAdapter W3-3).
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
 import { notification } from 'antd';
 import { MemoryRouter, useLocation } from 'react-router';
@@ -21,6 +21,9 @@ import { callsTo, installPageAdapter, type PageRoute, type RecordedRequest, type
 import { ContractorWorkOrdersPage } from './ContractorWorkOrdersPage';
 import list200 from '../api/fixtures/work-orders-200.json';
 import equipment200 from '../api/fixtures/equipment-200.json';
+import acts200 from '../api/fixtures/acts-200.json';
+import actConfirm200 from '../api/fixtures/act-confirm-200.json';
+import actConfirm409 from '../api/fixtures/act-confirm-409.json';
 
 // showProblem зовёт статический notification.error — рендер тостов в тестах не нужен,
 // проверяется только сам факт (конвенция notifications.test.ts).
@@ -40,21 +43,30 @@ const CONTRACTOR: CurrentUserView = {
 const EMPTY_PAGE = { content: [], page: 0, size: 20, totalElements: 0, totalPages: 0 };
 const LIST_OK: StubResponse = { ok: true, data: list200 };
 const EQUIPMENT_OK: StubResponse = { ok: true, data: equipment200 };
+const ACTS_OK: StubResponse = { ok: true, data: acts200 };
+const ACT_CONFIRM_OK: StubResponse = { ok: true, data: actConfirm200 };
+const ACT_CONFIRM_409: StubResponse = { ok: false, status: 409, body: actConfirm409 };
 
 const seen: RecordedRequest[] = [];
 
 /** Маршруты страницы: список нарядов (очередь ответов — сценарии «ошибка → повтор»),
- *  справочник оборудования. */
-function installRoutes(listResponses: StubResponse[]): void {
+ *  справочник оборудования, вкладка «Акты» (W6-5): список + подтверждение. */
+function installRoutes(listResponses: StubResponse[], actConfirmResponses: StubResponse[] = [ACT_CONFIRM_OK]): void {
   const routes: PageRoute[] = [
     { method: 'get', url: '/api/work-orders', responses: listResponses },
     { method: 'get', url: '/api/equipment', responses: [EQUIPMENT_OK] },
+    { method: 'get', url: '/api/acts', responses: [ACTS_OK] },
+    { method: 'post', url: '/api/acts/*', responses: actConfirmResponses },
   ];
   installPageAdapter(routes, seen);
 }
 
 const listCalls = (): RecordedRequest[] =>
   callsTo(seen, '/api/work-orders').filter((r) => r.method === 'get');
+const actsGets = (): RecordedRequest[] =>
+  callsTo(seen, '/api/acts').filter((r) => r.method === 'get');
+const actConfirms = (): RecordedRequest[] =>
+  callsTo(seen, '/api/acts').filter((r) => r.method === 'post');
 
 // Зонд адреса: URL-sync проверяется по строке query текущего location.
 let lastSearch = '';
@@ -175,12 +187,18 @@ describe('ContractorWorkOrdersPage: вкладки кабинета', () => {
     expect(lastSearch).toBe('');
   });
 
-  it('вкладка «Акты» (?tab=acts): каркас W6-5 — список нарядов не грузится', async () => {
+  it('вкладка «Акты» (?tab=acts, W6-5): GET /api/acts с contractorId, список нарядов не грузится', async () => {
     installRoutes([{ ok: true, data: EMPTY_PAGE }]);
 
     renderPage('/contractor?tab=acts');
 
-    expect(await screen.findByText('Акты — в W6-5')).toBeInTheDocument();
+    expect(await screen.findByText('ACT-2026-000003')).toBeInTheDocument();
+    expect(actsGets()).toHaveLength(1);
+    expect(actsGets()[0]!.params).toEqual({
+      contractorId: CONTRACTOR_ID,
+      page: 0,
+      size: 20,
+    });
     expect(listCalls()).toHaveLength(0);
     expect(lastSearch).toBe('?tab=acts');
   });
@@ -189,7 +207,7 @@ describe('ContractorWorkOrdersPage: вкладки кабинета', () => {
     installRoutes([LIST_OK]);
 
     renderPage('/contractor?tab=acts');
-    expect(await screen.findByText('Акты — в W6-5')).toBeInTheDocument();
+    expect(await screen.findByText('ACT-2026-000003')).toBeInTheDocument();
     expect(listCalls()).toHaveLength(0);
 
     fireEvent.click(screen.getByRole('tab', { name: 'Наряды' }));
@@ -318,5 +336,90 @@ describe('ContractorWorkOrdersPage: ошибки и обновление', () =>
 
     await waitFor(() => expect(listCalls()).toHaveLength(2));
     expect(listCalls()[1]!.params).toEqual({ contractorId: CONTRACTOR_ID, page: 0, size: 20 });
+  });
+});
+
+describe('ContractorWorkOrdersPage: вкладка «Акты» (W6-5)', () => {
+  it('рендерит акты по фикстуре: номер-ссылка, сумма, статус-тег, confirmedAt «—», кнопка подтверждения на DRAFT', async () => {
+    installRoutes([{ ok: true, data: EMPTY_PAGE }]);
+
+    renderPage('/contractor?tab=acts');
+
+    expect(await screen.findByText('ACT-2026-000003')).toBeInTheDocument();
+    // номер акта — ссылка в карточку наряда
+    expect(screen.getByRole('link', { name: 'ACT-2026-000003' })).toHaveAttribute(
+      'href',
+      expect.stringContaining('/work-orders/'),
+    );
+    // сумма + валюта из фикстуры (акт DRAFT — сумма 0)
+    expect(screen.getByText('0 RUB')).toBeInTheDocument();
+    expect(screen.getByText('Черновик')).toBeInTheDocument();
+    expect(screen.getByText('—')).toBeInTheDocument(); // confirmedAt пустой
+    expect(screen.getByRole('button', { name: 'Подтвердить акт' })).toBeInTheDocument();
+    expect(screen.getByText('Всего актов: 1')).toBeInTheDocument();
+  });
+
+  it('пустой список актов — Empty с подсказкой (на свежем томе актов нет до приёмки)', async () => {
+    installRoutes([{ ok: true, data: EMPTY_PAGE }]);
+    const routes: PageRoute[] = [
+      { method: 'get', url: '/api/acts', responses: [{ ok: true, data: EMPTY_PAGE }] },
+    ];
+    // перезатираем адаптер: только акты (нарядов не запрашиваем на вкладке актов)
+    seen.length = 0;
+    installPageAdapter(routes, seen);
+
+    renderPage('/contractor?tab=acts');
+
+    expect(await screen.findByText(/Актов нет/)).toBeInTheDocument();
+    expect(actsGets()).toHaveLength(1);
+    expect(actsGets()[0]!.params).toEqual({ contractorId: CONTRACTOR_ID, page: 0, size: 20 });
+  });
+
+  it('подтверждение акта: модал с суммой, пусто → POST {} 200 → refetch вкладки', async () => {
+    installRoutes([{ ok: true, data: EMPTY_PAGE }]);
+
+    renderPage('/contractor?tab=acts');
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Подтвердить акт' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText(/Подтвердить акт ACT-2026-000003/)).toBeInTheDocument();
+    // сумма акта 0 → предзаполнения нет (0 не подставляется); отправится {}
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Подтвердить' }));
+
+    await waitFor(() => expect(actConfirms()).toHaveLength(1));
+    expect(actConfirms()[0]!.url).toBe(`/api/acts/${acts200.content[0]!.id}/confirm`);
+    expect(JSON.parse(actConfirms()[0]!.data as string)).toEqual({});
+    // успех → закрытие модала + refetch вкладки актов
+    await waitFor(() => expect(actsGets()).toHaveLength(2));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('409 на подтверждении (гонка: акт уже CONFIRMED) — showProblem, модал открыт', async () => {
+    installRoutes([{ ok: true, data: EMPTY_PAGE }], [ACT_CONFIRM_409]);
+
+    renderPage('/contractor?tab=acts');
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Подтвердить акт' }));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Подтвердить' }));
+
+    await waitFor(() => expect(actConfirms()).toHaveLength(1));
+    // showProblem — в catch-цепочке после отклонения адаптера: ждём тост
+    await waitFor(() => expect(vi.mocked(notification.error)).toHaveBeenCalled());
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+  });
+
+  it('смена вкладки «Наряды» ← «Акты» перезапрашивает список актов (без стагнации смонтированной панели)', async () => {
+    installRoutes([LIST_OK]);
+
+    renderPage('/contractor?tab=acts');
+    await screen.findByText('ACT-2026-000003');
+    expect(actsGets()).toHaveLength(1);
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Наряды' }));
+    await waitFor(() => expect(listCalls()).toHaveLength(1));
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Акты' }));
+    await waitFor(() => expect(actsGets()).toHaveLength(2));
   });
 });

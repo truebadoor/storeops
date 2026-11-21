@@ -12,7 +12,11 @@
 // F5 (ре-логин по ADR-8) и возврат на вкладку возвращают состояние. «Обновить» +
 // refetch-on-focus — механика #83 (троттлинг 5с). Имя оборудования в агрегате
 // списка не отдаётся (только equipmentId) — из справочника (одна страница, W2-1).
-// Вкладка «Акты» — каркас (реализуется в W6-5, issue #225): пустое состояние.
+// Вкладка «Акты» (W6-5, issue #225): список актов СВОЕГО подрядчика — GET /api/acts
+// с обязательным contractorId=user.contractorId (скоуп форсится бэком); подтверждение
+// сумм подрядчиком — ConfirmActModal для своих DRAFT-актов (решение владельца
+// 2026-11-21 «оба»: подрядчик подтверждает свои + диспетчер из карточки). CONFIRMED
+// необратим. reloadSignal — механика W5-4 (панели AntD остаются смонтированными).
 import {
   Button,
   Empty,
@@ -30,8 +34,11 @@ import {
 import type { ColumnsType } from 'antd/es/table';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
-import { listEquipment, listWorkOrders } from '../api';
+import { listActs, listEquipment, listWorkOrders } from '../api';
 import type {
+  ActListParams,
+  ActStatus,
+  ActView,
   EquipmentView,
   PageEnvelope,
   WorkOrderListParams,
@@ -39,6 +46,7 @@ import type {
   WorkOrderView,
 } from '../api';
 import { useAuth } from '../app/authContext';
+import { ConfirmActModal } from '../components/ConfirmActModal';
 import {
   PriorityTag,
   StatusBadge,
@@ -125,6 +133,189 @@ function serializeContractorState(tab: ContractorTab, list: ListViewState): URLS
   return params;
 }
 
+/** Статусы/теги актов в списке (openapi ActView.status; подписи как в карточке W2-3). */
+const ACT_STATUS_TAGS: Record<ActStatus, { label: string; color: string }> = {
+  DRAFT: { label: 'Черновик', color: 'default' },
+  CONFIRMED: { label: 'Подтверждён', color: 'green' },
+  CANCELLED: { label: 'Отменён', color: 'red' },
+};
+
+const ACT_STATUS_OPTIONS = (Object.keys(ACT_STATUS_TAGS) as ActStatus[]).map((value) => ({
+  value,
+  label: ACT_STATUS_TAGS[value].label,
+}));
+
+/** Вкладка «Акты» (W6-5): список актов подрядчика + подтверждение сумм (ConfirmActModal
+ *  для своих DRAFT-актов; решение владельца 2026-11-21 — подрядчик подтверждает свои).
+ *  reloadSignal — счётчик смены вкладки в родителе: панель AntD остаётся смонтированной,
+ *  при возврате данные перезапрашиваются (механика W5-4). */
+function ContractorActsTab({ contractorId, reloadSignal }: { contractorId: string; reloadSignal: number }) {
+  const [pageData, setPageData] = useState<PageEnvelope<ActView> | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
+  const [statusFilter, setStatusFilter] = useState<ActStatus | undefined>(undefined);
+  const [page, setPage] = useState(0);
+  const [size, setSize] = useState(DEFAULT_PAGE_SIZE);
+  const [confirmingAct, setConfirmingAct] = useState<ActView | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    setLoading(true);
+    setLoadFailed(false);
+    const request: ActListParams = { contractorId, status: statusFilter, page, size };
+    listActs(request)
+      .then((data) => {
+        if (!cancelled) {
+          setPageData(data);
+        }
+      })
+      .catch((error) => {
+        if (cancelled) {
+          return;
+        }
+        setLoadFailed(true);
+        showProblem(error);
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [contractorId, statusFilter, page, size, reloadKey, reloadSignal]);
+
+  const columns = useMemo<ColumnsType<ActView>>(
+    () => [
+      {
+        title: 'Номер',
+        dataIndex: 'number',
+        key: 'number',
+        width: 170,
+        render: (number: string, act) => <Link to={`/work-orders/${act.workOrderId}`}>{number}</Link>,
+      },
+      {
+        title: 'Дата',
+        dataIndex: 'createdAt',
+        key: 'createdAt',
+        width: 180,
+        render: (iso: string) => formatDateTime(iso),
+      },
+      {
+        title: 'Сумма',
+        dataIndex: 'amount',
+        key: 'amount',
+        width: 160,
+        render: (amount: number, act) => `${amount.toLocaleString('ru-RU')} ${act.currency}`,
+      },
+      {
+        title: 'Статус',
+        dataIndex: 'status',
+        key: 'status',
+        width: 140,
+        render: (status: ActStatus) => (
+          <Tag color={ACT_STATUS_TAGS[status]?.color ?? 'default'}>{ACT_STATUS_TAGS[status]?.label ?? status}</Tag>
+        ),
+      },
+      {
+        title: 'Подтверждён',
+        dataIndex: 'confirmedAt',
+        key: 'confirmedAt',
+        width: 180,
+        render: (iso?: string | null) => (iso ? formatDateTime(iso) : '—'),
+      },
+      {
+        title: 'Наряд',
+        dataIndex: 'workOrderId',
+        key: 'workOrderId',
+        width: 120,
+        render: (workOrderId: string) => <Link to={`/work-orders/${workOrderId}`}>Открыть</Link>,
+      },
+      {
+        title: 'Действие',
+        key: 'action',
+        width: 160,
+        render: (_, act) =>
+          act.status === 'DRAFT' ? (
+            <Button type="primary" size="small" onClick={() => setConfirmingAct(act)}>
+              Подтвердить акт
+            </Button>
+          ) : null,
+      },
+    ],
+    [],
+  );
+
+  return (
+    <Flex vertical gap={12}>
+      <Flex gap={12} wrap="wrap" align="center">
+        <Select<ActStatus>
+          style={{ width: 180 }}
+          placeholder="Статус акта"
+          allowClear
+          virtual={false}
+          options={ACT_STATUS_OPTIONS}
+          value={statusFilter}
+          onChange={(value?: ActStatus) => {
+            setStatusFilter(value);
+            setPage(0);
+          }}
+        />
+        <Button onClick={() => setReloadKey((k) => k + 1)} disabled={loading}>
+          Обновить
+        </Button>
+      </Flex>
+
+      {loadFailed ? (
+        <Result
+          status="error"
+          title="Не удалось загрузить акты"
+          subTitle="Попробуйте повторить запрос."
+          extra={
+            <Button type="primary" onClick={() => setReloadKey((k) => k + 1)}>
+              Повторить
+            </Button>
+          }
+        />
+      ) : (
+        <Table<ActView>
+          rowKey="id"
+          columns={columns}
+          dataSource={pageData?.content ?? []}
+          loading={loading}
+          scroll={{ x: 900 }}
+          pagination={{
+            current: page + 1,
+            pageSize: size,
+            total: pageData?.totalElements ?? 0,
+            pageSizeOptions: PAGE_SIZE_OPTIONS,
+            showSizeChanger: true,
+            showTotal: (total) => `Всего актов: ${total}`,
+            onChange: (page1, pageSize) => {
+              setPage(page1 - 1);
+              setSize(pageSize);
+            },
+          }}
+          locale={{ emptyText: <Empty description="Актов нет (акт создаётся при приёмке наряда директором)" /> }}
+        />
+      )}
+
+      {confirmingAct && (
+        <ConfirmActModal
+          act={confirmingAct}
+          onClose={() => setConfirmingAct(null)}
+          onDone={() => {
+            setConfirmingAct(null);
+            setReloadKey((k) => k + 1);
+          }}
+        />
+      )}
+    </Flex>
+  );
+}
+
 /** Красная метка SLA в колонке «Срок решения» — при нарушении любого из трёх таймеров;
  *  в подсказке — какие именно (reactionBreached/arrivalBreached/resolutionBreached). */
 function SlaBreachedMark({ order }: { order: WorkOrderView }) {
@@ -157,6 +348,19 @@ export function ContractorWorkOrdersPage() {
   const [loading, setLoading] = useState(true);
   const [loadFailed, setLoadFailed] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
+
+  // Смена вкладки = перезапрос данных вкладки актов: её панель AntD Tabs держит
+  // смонтированной всегда — без сигнала список стагнировал бы до «Обновить»/#83
+  // (наблюдение live-прогона W5-4). Списку нарядов сигнал не нужен — его эффект
+  // и так перезапускается сменой tab в зависимостях. Первичный монтаж сигнала не даёт.
+  const [actsReloadSignal, setActsReloadSignal] = useState(0);
+  const prevTabRef = useRef(tab);
+  useEffect(() => {
+    if (prevTabRef.current !== tab) {
+      prevTabRef.current = tab;
+      setActsReloadSignal((k) => k + 1);
+    }
+  }, [tab]);
 
   // Справочник оборудования для колонки «Оборудование» (id → имя) — один запрос.
   const [equipmentById, setEquipmentById] = useState<Map<string, EquipmentView>>(new Map());
@@ -415,7 +619,11 @@ export function ContractorWorkOrdersPage() {
             // W6-5 (issue #225): список актов подрядчика + подтверждение сумм.
             key: 'acts',
             label: 'Акты',
-            children: <Empty description="Акты — в W6-5" />,
+            children: contractorId ? (
+              <ContractorActsTab contractorId={contractorId} reloadSignal={actsReloadSignal} />
+            ) : (
+              <Empty description="Подрядчик не определён" />
+            ),
           },
         ]}
       />
