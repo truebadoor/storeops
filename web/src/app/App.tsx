@@ -10,6 +10,7 @@ import { LoginPage } from '../pages/LoginPage';
 import { WorkOrdersPage } from '../pages/WorkOrdersPage';
 import { MyWorkOrdersPage } from '../pages/MyWorkOrdersPage';
 import { StoreWorkOrdersPage } from '../pages/StoreWorkOrdersPage';
+import { ContractorWorkOrdersPage } from '../pages/ContractorWorkOrdersPage';
 import { WorkOrderDetailsPage } from '../pages/WorkOrderDetailsPage';
 import { CabinetStubPage } from '../pages/CabinetStubPage';
 import { SectionStubPage } from '../pages/SectionStubPage';
@@ -89,7 +90,9 @@ export function App() {
                 // W2-2: «Диспетчерская» — реальный экран списка нарядов; W4-2:
                 // «Мои наряды» техника — реальный экран своего скоупа; W5-3: кабинет
                 // директора /store «Мой магазин» — реальный экран своего магазина;
-                // остальные кабинеты остаются заглушками до своих итераций (W6–W8).
+                // W6-3: кабинет подрядчика /contractor «Подрядчик» — свои наряды
+                // (вкладка «Акты» — каркас до W6-5); остальные кабинеты остаются
+                // заглушками до своих итераций (W7–W8).
                 // Кабинет гейтится по ролям конфига (issue #53): чужой путь — на дефолтный.
                 element={
                   <CabinetRouteGate path={cabinet.path}>
@@ -99,6 +102,8 @@ export function App() {
                       <MyWorkOrdersPage />
                     ) : cabinet.path === '/store' ? (
                       <StoreWorkOrdersPage />
+                    ) : cabinet.path === '/contractor' ? (
+                      <ContractorWorkOrdersPage />
                     ) : (
                       <CabinetStubPage />
                     )}
