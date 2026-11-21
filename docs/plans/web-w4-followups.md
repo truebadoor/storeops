@@ -8,7 +8,7 @@
 
 | # | Пункт | Задача | Тип | Статус / что нужно |
 |---|---|---|---|---|
-| 1 | Фото чек-листа (CHECKLIST_PHOTO) — вид в контракте есть, кнопки в UI нет | [#179](https://github.com/truebadoor/storeops/issues/179) | enhancement (web, малый) | предложение — делать по потребности |
+| 1 | Фото чек-листа (CHECKLIST_PHOTO) — вид в контракте есть, кнопки в UI нет | [#179 (выполнено 2026-11-22 — PR feat/179-checklist-photo)](https://github.com/truebadoor/storeops/issues/179) | enhancement (web, малый) | предложение — делать по потребности |
 | 2 | Чек-ин без геолокации — ручной ввод координат | [#180](https://github.com/truebadoor/storeops/issues/180) | изменение контракта | **требует решения владельца** (варианты a/b/c в задаче) |
 | 3 | Адаптив AppLayout — мобильный кабинет (Sider не перестраивается на узких экранах) | [#181](https://github.com/truebadoor/storeops/issues/181) | enhancement (web, средний) | backlog **до выката на телефоны**; нужен выбор UX-паттерна |
 | 4 | TLS на пилотной ВМ + чек-ин с реального телефона (гео = secure context) | [#182](https://github.com/truebadoor/storeops/issues/182) | deploy/приёмка | **критичный пункт чек-листа выката** |

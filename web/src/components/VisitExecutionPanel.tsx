@@ -170,7 +170,13 @@ export function VisitExecutionPanel({ order, onUpdated }: VisitExecutionPanelPro
     setUploadingKind(kind);
     uploadPhoto(activeVisit.id, file, kind, newOperationId())
       .then(() => {
-        message.success(kind === 'PHOTO_BEFORE' ? 'Фото ДО работ загружено' : 'Фото ПОСЛЕ работ загружено');
+        message.success(
+          kind === 'PHOTO_BEFORE'
+            ? 'Фото ДО работ загружено'
+            : kind === 'PHOTO_AFTER'
+              ? 'Фото ПОСЛЕ работ загружено'
+              : 'Фото чек-листа загружено',
+        );
         onUpdated();
       })
       .catch((error) => showProblem(error))
@@ -298,6 +304,23 @@ export function VisitExecutionPanel({ order, onUpdated }: VisitExecutionPanelPro
               >
                 <Button size="large" icon={<CameraOutlined />} loading={uploadingKind === 'PHOTO_AFTER'}>
                   Фото ПОСЛЕ работ
+                </Button>
+              </Upload>
+            </div>
+            {/* #179: CHECKLIST_PHOTO — фото-доказательство по пункту чек-листа; привязка
+                к конкретному пункту вне контракта (см. issue, вне границ) */}
+            <div data-testid="upload-checklist-photo">
+              <Upload
+                accept="image/*"
+                capture="environment"
+                showUploadList={false}
+                beforeUpload={(file) => {
+                  handleUpload(file, 'CHECKLIST_PHOTO');
+                  return false;
+                }}
+              >
+                <Button size="large" icon={<CameraOutlined />} loading={uploadingKind === 'CHECKLIST_PHOTO'}>
+                  Фото чек-листа
                 </Button>
               </Upload>
             </div>
