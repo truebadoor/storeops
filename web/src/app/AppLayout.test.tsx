@@ -54,6 +54,15 @@ describe('AppLayout', () => {
     expect(screen.getByRole('button', { name: 'Выйти' })).toBeInTheDocument();
   });
 
+  // W7-2 (#242): колокольчик уведомлений — для всех ролей (получатели: техник,
+  // менеджер подрядчика, диспетчер сети, директор). Фоновый unread-count без
+  // адаптера падает silent (catch) — рендер не ломается.
+  it('колокольчик уведомлений в header для всех ролей', () => {
+    renderLayout(authValue({ user: dispatcher }));
+
+    expect(screen.getByRole('button', { name: 'Уведомления' })).toBeInTheDocument();
+  });
+
   // W3-2: разделы диспетчерской — группы пунктов меню, ведущие на роуты-заглушки.
   it('диспетчер: разделы «Справочники» и «ППР-планы» с пунктами меню', () => {
     renderLayout(authValue({ user: dispatcher }));

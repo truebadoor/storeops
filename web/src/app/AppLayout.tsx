@@ -4,6 +4,9 @@ import { useMemo, useState } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router';
 import { cabinetsForRoles } from './menu';
 import { useAuth } from './authContext';
+// W7-2 (#242): колокольчик уведомлений — для всех ролей (получатели: техник,
+// менеджер подрядчика, диспетчер сети, директор — NotificationRule).
+import { NotificationBell } from '../components/NotificationBell';
 
 const { Sider, Header, Content } = Layout;
 
@@ -81,6 +84,7 @@ export function AppLayout() {
           <Flex justify="space-between" align="center" style={{ height: '100%' }}>
             <Typography.Text strong>{user?.fullName}</Typography.Text>
             <Flex gap="small" align="center">
+              <NotificationBell />
               {user?.roles.map((role) => (
                 <Tag key={role}>{role}</Tag>
               ))}
