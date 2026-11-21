@@ -13,6 +13,7 @@
 // Файлы харнесса не содержат тестов: запуск — только через раннер
 // `bash scripts/dom-regression.sh` (STOREOPS_LIVE=1), в обычном `npm test`
 // наборы пропускаются (describe.skipIf).
+import axiosDefault from 'axios';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 // Матчеры jest-dom для харнесса (toBeInTheDocument и др.) — регистрируются на весь граф.
 import '@testing-library/jest-dom/vitest';
@@ -33,6 +34,7 @@ export interface ProblemToast {
 }
 
 const messages: string[] = [];
+const errorMessages: string[] = [];
 const problems: ProblemToast[] = [];
 
 /** Реальный http-адаптер на стенд + перехват тостов (jsdom не рендерит статические). */
@@ -48,16 +50,26 @@ export function installLiveHttp(coreUrl: string): void {
   vi.spyOn(message, 'success').mockImplementation(((content: unknown) => {
     messages.push(String(content));
   }) as unknown as typeof message.success);
+  // message.error: тосты-ошибки веток действий (например гео-тост панели техника W4-3).
+  vi.spyOn(message, 'error').mockImplementation(((content: unknown) => {
+    errorMessages.push(String(content));
+  }) as unknown as typeof message.error);
 }
 
 /** Очистка захваченных тостов между проверками. */
 export function resetLiveCapture(): void {
   messages.length = 0;
+  errorMessages.length = 0;
   problems.length = 0;
 }
 
 export function liveMessages(): readonly string[] {
   return messages;
+}
+
+/** Тосты message.error (ветки-ошибки действий). */
+export function liveErrorMessages(): readonly string[] {
+  return errorMessages;
 }
 
 export function liveProblems(): readonly ProblemToast[] {
@@ -195,6 +207,64 @@ export async function confirmPopover(trigger: HTMLElement, okName: string): Prom
     }
   }
   throw new Error(`popconfirm «${okName}» не открылся после 3 попыток`);
+}
+
+/** Минимальный валидный PNG 480×320 (аналог make_png из scripts/smoke.sh). */
+export function pngBytes(): Uint8Array {
+  const W = 480;
+  const H = 320;
+  const crc32 = (buf: Uint8Array): number => {
+    let crc = -1;
+    for (const byte of buf) {
+      crc = (crc >>> 8) ^ (0xedb88320 & ((crc ^ byte) << 24 ? crc ^ byte : (crc ^ byte) & 0xff));
+    }
+    return (crc ^ -1) >>> 0;
+  };
+  const chunk = (type: string, data: Uint8Array): Uint8Array => {
+    const len = Buffer.alloc(4);
+    len.writeUInt32BE(data.length);
+    const body = Buffer.concat([Buffer.from(type, 'ascii'), data]);
+    const crcBuf = Buffer.alloc(4);
+    crcBuf.writeUInt32BE(crc32(body));
+    return Buffer.concat([len, body, crcBuf]);
+  };
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(W, 0);
+  ihdr.writeUInt32BE(H, 4);
+  ihdr[8] = 8;
+  ihdr[9] = 2;
+  const row = Buffer.concat([Buffer.from([0]), Buffer.alloc(W * 3, 200)]);
+  return new Uint8Array(
+    Buffer.concat([
+      Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
+      chunk('IHDR', ihdr),
+      chunk('IDAT', require('zlib').deflateSync(Buffer.concat(Array.from({ length: H }, () => row)))),
+      chunk('IEND', new Uint8Array(0)),
+    ]),
+  );
+}
+
+/** POST фото multipart'ом через form-data (штатный node-путь axios http-адаптера):
+ *  jsdom-FormData/File не сериализуются, а ручной boundary — 413 (наблюдение
+ *  liveDom-прогона W4-4). Возвращает HTTP-код. */
+export async function postPhotoMultipart(
+  coreUrl: string,
+  token: string,
+  visitId: string,
+  kind: 'PHOTO_BEFORE' | 'PHOTO_AFTER' | 'CHECKLIST_PHOTO',
+  clientOperationId: string,
+): Promise<number> {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const NodeFormData = require('form-data');
+  const form = new NodeFormData();
+  form.append('file', Buffer.from(pngBytes()), { filename: 'live.png', contentType: 'image/png' });
+  form.append('kind', kind);
+  form.append('clientOperationId', clientOperationId);
+  const response = await axiosDefault.post(`${coreUrl}/api/visits/${visitId}/photos`, form, {
+    headers: { Authorization: `Bearer ${token}`, ...form.getHeaders() },
+    adapter: 'http',
+  });
+  return response.status;
 }
 
 /** Счётчики сид-списков напрямую через API — preflight «стенд чистый». */
