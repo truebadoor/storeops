@@ -36,3 +36,5 @@
 - Стенды: Ф1–Ф4 `stand-…` (UI 36056/API 32608), Ф5–Ф6 свежий (UI 24436/API 22878) — все сняты `stand.sh down`.
 - Правок кода не было; изменения PR — только документация (рансбук, отчёт, TASK-CONTEXT, README, web/README, журнал §8 плана).
 - Артефакты браузера не сохранялись (DOM-верификация текстом, прецедент W5-6 §3).
+- **Дополнение 2026-11-21 (после мерджа #235):** полный liveDom-прогон `scripts/dom-regression.sh` на main `720e703` — **21/21 зелёный** (w3-regression 10 + w4-regression 5 + w5-regression 5 + w3-demo 1), включая фото-путь `pngBytes`→`postPhotoMultipart` из hotfix #229 (ранее недоказанный end-to-end); стенд снят раннером.
+- Внескоуповые находки сессии → issues #236 (micro-fixes: текст 409 акта, тест-гигиена W5, openapi users, min в ConfirmActModal, комментарий types.ts) и #237 (techdebt: node-only хелперы liveDom из app-tsconfig, dom-regression как постоянный шаг); кандидат «history пуст после полного ЖЦ» опровергнут (ключ агрегата — `statusHistory`, ошибка чтения прогонщика).

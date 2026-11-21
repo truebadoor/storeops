@@ -235,7 +235,6 @@ describe('StoreWorkOrdersPage: вкладки кабинета', () => {
     expect(await screen.findByText('WO-2026-000002')).toBeInTheDocument();
     expect(listCalls()).toHaveLength(1);
   });
-});
 
   it('переключение вкладок перезапрашивает данные обеих вкладок (без стагнации смонтированных панелей)', async () => {
     installRoutes([LIST_OK, LIST_OK, INCIDENTS_OK, INCIDENTS_OK]);
@@ -256,6 +255,7 @@ describe('StoreWorkOrdersPage: вкладки кабинета', () => {
     fireEvent.click(screen.getByRole('tab', { name: 'Наряды' }));
     await waitFor(() => expect(listCalls()).toHaveLength(2));
   });
+});
 
 describe('StoreWorkOrdersPage: фильтры и URL-sync', () => {
   it('выбор статуса — запрос со status=NEW и storeId, сброс страницы, фильтр в URL', async () => {

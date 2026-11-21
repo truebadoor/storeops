@@ -78,7 +78,7 @@ public class Act extends AggregateRoot {
     public void confirm(BigDecimal amount, UUID confirmedBy, Instant now) {
         if (status != ActStatus.DRAFT) {
             throw new DomainRuleViolationException(
-                    "Акт подтверждён недоступен: текущий статус " + status + ", подтверждение возможно только из DRAFT");
+                    "Подтверждение акта недоступно: текущий статус " + status + ", подтверждение возможно только из DRAFT");
         }
         if (amount != null) {
             if (amount.signum() < 0) {
