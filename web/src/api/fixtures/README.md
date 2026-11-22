@@ -220,3 +220,30 @@ MINGW64 ломает UTF-8 → бэк 400 на битом JSON; первый п�
   403 — директором соседнего магазина (BETA-001) на наряд ALFA-002.
 - Порядок валидаций бэка: malformed-JSON тела → 400 раньше ролевых проверок
   (первый прогон съёма с кириллицей через argv получил 400 вместо ожидаемого 403).
+
+Наблюдения по контракту W8 — пользователи и аудит (съём 2026-11-22, W8-1):
+
+- `users-…`/`user-patch-…`/`audit-…` — 2026-11-22 (W8-1, изолированный стенд
+  `stand.sh up --fresh`, сид V200; логин admin, сценарий: список сид-пользователей,
+  POST-дубликат username «admin» → 409, POST TECHNICIAN без contractorId → 409
+  (инвариант агрегата), PATCH isActive=false директора director-gamma-004 → 200
+  (user.updated), вход с неверным паролем → 401 (login_failure), создание техника
+  tech-servis-w8 подрядчика СервисПро → 201 (user.created), затем GET /api/audit;
+  GET /api/audit под tech-servis-1 → 403 «Требуется одна из ролей: ADMIN,
+  DISPATCHER, OPERATIONS_HEAD»).
+- **PATCH `/api/users/{id}` аддитивный** (план W8 §3): отсутствующее поле = «не
+  менять»; `roles` заменяется набором целиком; `password` (≥8) = сброс пароля;
+  `isActive` = блокировка/разблокировка. Очистить email/phone/скоуп через API нельзя.
+- Дубликаты username/email и инварианты ролей (CM/TECHNICIAN→contractorId,
+  STORE_DIRECTOR→storeId, NETWORK_MANAGER→networkId) — **409** (DomainRuleViolation),
+  не 400.
+- `GET /api/users` — ADMIN/DISPATCHER; CONTRACTOR_MANAGER — только свои (скоуп
+  форсится бэком, «contractor scope wins», W6-1).
+- Аудит: `AuditWriter` пишет ВСЕ outbox-события (action = тип события, entityType =
+  агрегат) + `login_success`/`login_failure` (entityType=auth, payload
+  {username, outcome}); user-события несут payload {username, roles, isActive,
+  actor*}. На свежом томе журнал уже непуст (логины + сид). Отставание записей от
+  мутаций — норма (outbox-poller ~2 c).
+- Грабли съёма — кириллические тела только `--data-binary @file` (урок W5-2).
+
+Используются юнит-тестами `../users.test.ts`, `../audit.test.ts`.
