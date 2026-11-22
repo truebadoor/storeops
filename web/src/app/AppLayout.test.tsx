@@ -1,7 +1,7 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
 import { MemoryRouter } from 'react-router';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AppLayout } from './AppLayout';
 import { AuthContext } from './authContext';
 import type { AuthContextValue } from './authContext';
@@ -9,6 +9,25 @@ import type { CurrentUserView } from '../api/types';
 
 // Юнит-тесты layout кабинета (issue W1-4): меню = union по ролям пользователя,
 // header с профилем и logout, пустое состояние при ролях без кабинетов.
+// #181: на <lg меню в Drawer (jsdom-мок matchMedia «узкий экран» из src/test/setup.ts
+// отвечает matches:false) — renderLayout открывает Drawer гамбургером перед ассертами.
+function stubMediaMatches(matches: boolean) {
+  vi.stubGlobal(
+    'matchMedia',
+    (query: string): MediaQueryList =>
+      ({
+        matches,
+        media: query,
+        onchange: null,
+        addListener: () => {},
+        removeListener: () => {},
+        addEventListener: () => {},
+        removeEventListener: () => {},
+        dispatchEvent: () => false,
+      }) as unknown as MediaQueryList,
+  );
+}
+
 describe('AppLayout', () => {
   const dispatcher: CurrentUserView = {
     id: '80000000-0000-0000-0000-000000000002',
@@ -35,14 +54,23 @@ describe('AppLayout', () => {
   }
 
   function renderLayout(value: AuthContextValue) {
-    return render(
+    const view = render(
       <MemoryRouter initialEntries={['/dispatcher']}>
         <AuthContext.Provider value={value}>
           <AppLayout />
         </AuthContext.Provider>
       </MemoryRouter>,
     );
+    // #181: в мобильной ветке меню скрыто в закрытом Drawer — открываем гамбургером,
+    // чтобы ассерты W1-4 по пунктам меню работали в обеих ветках без правок.
+    const burger = view.queryByRole('button', { name: 'Меню' });
+    if (burger) fireEvent.click(burger);
+    return view;
   }
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
 
   it('диспетчер: в меню только «Диспетчерская», header с именем, ролями и logout', () => {
     renderLayout(authValue({ user: dispatcher }));
@@ -128,5 +156,35 @@ describe('AppLayout', () => {
     const content = document.querySelector('.ant-layout-content');
     expect(content).not.toBeNull();
     expect((content as HTMLElement).style.padding).toBe('24px');
+  });
+
+  // issue #181 (вариант b, решение владельца 2026-11-22): на <lg Sider не рендерится —
+  // гамбургер в header открывает Drawer с тем же меню; выбор пункта Drawer закрывает
+  // (закрытие с motion — ждём исчезновения пунктов из a11y-дерева).
+  it('мобильный: гамбургер открывает Drawer с меню, выбор пункта закрывает Drawer', async () => {
+    renderLayout(authValue({ user: dispatcher }));
+
+    expect(screen.getByRole('menuitem', { name: /Диспетчерская/ })).toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: 'Сети' })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Сети' }));
+    await waitFor(() => expect(screen.queryByRole('menuitem')).not.toBeInTheDocument());
+  });
+
+  it('мобильный: Sider не рендерится — рельса не съедает экран', () => {
+    renderLayout(authValue({ user: dispatcher }));
+
+    expect(document.querySelector('.ant-layout-sider')).toBeNull();
+    expect(document.querySelector('.ant-drawer')).not.toBeNull();
+  });
+
+  // Ветка десктопа (≥lg): меню в Sider, гамбургера нет — как до #181.
+  it('десктоп: Sider с меню, гамбургера нет', () => {
+    stubMediaMatches(true);
+    renderLayout(authValue({ user: dispatcher }));
+
+    expect(screen.queryByRole('button', { name: 'Меню' })).not.toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: /Диспетчерская/ })).toBeInTheDocument();
+    expect(document.querySelector('.ant-layout-sider')).not.toBeNull();
   });
 });
