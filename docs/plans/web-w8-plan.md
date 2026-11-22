@@ -132,4 +132,5 @@
 
 | Шаг | Issue | Ветка | PR | Статус |
 |---|---|---|---|---|
-| W8-0 | #253 | `docs/w8-0-plan` | — | в работе |
+| W8-0 | #253 | `docs/w8-0-plan` | [#258](https://github.com/truebadoor/storeops/pull/258) | выполнен — смержен (squash `371b403`) — мастер-план итерации W8 (этот документ) + указатели в TASK-CONTEXT/README; issues #254–#257 заведены; b2b-изменений нет |
+| W8-1 | #254 | `feat/w8-1-users-audit-contract` | — | в работе |
