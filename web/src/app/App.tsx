@@ -23,6 +23,7 @@ import { ContractsPage } from '../pages/ContractsPage';
 import { SlaPoliciesPage } from '../pages/SlaPoliciesPage';
 import { PmPlansPage } from '../pages/PmPlansPage';
 import { UsersPage } from '../pages/UsersPage';
+import { AuditPage } from '../pages/AuditPage';
 import { CabinetRouteGate } from './CabinetRouteGate';
 
 // W3-3…W3-8: страницы «Сети», «Зоны обслуживания», «Магазины», «Оборудование»,
@@ -57,6 +58,9 @@ function SectionPage({ path, title }: { path: string; title: string }) {
   }
   if (path === '/admin/users') {
     return <UsersPage />;
+  }
+  if (path === '/admin/audit') {
+    return <AuditPage />;
   }
   return <SectionStubPage title={title} />;
 }
