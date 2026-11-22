@@ -12,7 +12,6 @@ import { MyWorkOrdersPage } from '../pages/MyWorkOrdersPage';
 import { StoreWorkOrdersPage } from '../pages/StoreWorkOrdersPage';
 import { ContractorWorkOrdersPage } from '../pages/ContractorWorkOrdersPage';
 import { WorkOrderDetailsPage } from '../pages/WorkOrderDetailsPage';
-import { CabinetStubPage } from '../pages/CabinetStubPage';
 import { SectionStubPage } from '../pages/SectionStubPage';
 import { NetworksPage } from '../pages/NetworksPage';
 import { ServiceZonesPage } from '../pages/ServiceZonesPage';
@@ -23,6 +22,7 @@ import { ContractorsPage } from '../pages/ContractorsPage';
 import { ContractsPage } from '../pages/ContractsPage';
 import { SlaPoliciesPage } from '../pages/SlaPoliciesPage';
 import { PmPlansPage } from '../pages/PmPlansPage';
+import { UsersPage } from '../pages/UsersPage';
 import { CabinetRouteGate } from './CabinetRouteGate';
 
 // W3-3…W3-8: страницы «Сети», «Зоны обслуживания», «Магазины», «Оборудование»,
@@ -54,6 +54,9 @@ function SectionPage({ path, title }: { path: string; title: string }) {
   }
   if (path === '/dispatcher/pm-plans') {
     return <PmPlansPage />;
+  }
+  if (path === '/admin/users') {
+    return <UsersPage />;
   }
   return <SectionStubPage title={title} />;
 }
@@ -91,8 +94,9 @@ export function App() {
                 // «Мои наряды» техника — реальный экран своего скоупа; W5-3: кабинет
                 // директора /store «Мой магазин» — реальный экран своего магазина;
                 // W6-3: кабинет подрядчика /contractor «Подрядчик» — свои наряды
-                // (вкладка «Акты» — каркас до W6-5); остальные кабинеты остаются
-                // заглушками до своих итераций (W7–W8).
+                // (вкладка «Акты» — каркас до W6-5); W8-2: /admin «Администрирование»
+                // → редирект на первый раздел /admin/users (заглушки кабинетов
+                // закончились — CabinetStubPage удалён).
                 // Кабинет гейтится по ролям конфига (issue #53): чужой путь — на дефолтный.
                 element={
                   <CabinetRouteGate path={cabinet.path}>
@@ -105,7 +109,7 @@ export function App() {
                     ) : cabinet.path === '/contractor' ? (
                       <ContractorWorkOrdersPage />
                     ) : (
-                      <CabinetStubPage />
+                      <Navigate to="/admin/users" replace />
                     )}
                   </CabinetRouteGate>
                 }

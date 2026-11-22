@@ -100,13 +100,21 @@ describe('разделы кабинета диспетчерской (issue W3-2
     const paths = cabinetNavRoutes().map((item) => item.path);
     expect(new Set(paths).size).toBe(paths.length);
     for (const path of paths) {
-      expect(path.startsWith('/dispatcher/')).toBe(true);
+      expect(path.startsWith('/dispatcher/') || path.startsWith('/admin/')).toBe(true);
     }
     expect(paths).not.toContain('/dispatcher');
+    expect(paths).not.toContain('/admin');
   });
 
-  it('кабинеты без разделов (W4–W8) остаются без пунктов', () => {
-    for (const cabinet of CABINETS.filter((c) => c.path !== '/dispatcher')) {
+  it('разделы администрирования (issue W8-2): «Пользователи» + «Аудит»', () => {
+    const admin = CABINETS.find((cabinet) => cabinet.path === '/admin');
+    expect(admin?.groups?.map((group) => group.label)).toEqual(['Пользователи', 'Аудит']);
+    const items = (admin?.groups ?? []).flatMap((group) => group.items);
+    expect(items.map((item) => item.path)).toEqual(['/admin/users', '/admin/audit']);
+  });
+
+  it('кабинеты без разделов (личные кабинеты) остаются без пунктов', () => {
+    for (const cabinet of CABINETS.filter((c) => c.path !== '/dispatcher' && c.path !== '/admin')) {
       expect(cabinet.groups ?? []).toEqual([]);
     }
   });
