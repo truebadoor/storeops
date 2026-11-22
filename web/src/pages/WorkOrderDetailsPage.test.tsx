@@ -279,6 +279,12 @@ describe('WorkOrderDetailsPage: рендер секций по фикстура�
     expect(screen.getByText('Фильтр-осушитель 12 мм')).toBeInTheDocument();
     expect(screen.getByText('FD-12')).toBeInTheDocument();
 
+    // #271: таблица запчастей со scroll.x — свой скролл на узком экране,
+    // не распирает страницу (фикс 120+80+70+120 + две flex-колонки).
+    const partsTable = document.querySelector('.ant-table table') as HTMLElement | null;
+    expect(partsTable).not.toBeNull();
+    expect(partsTable).toHaveStyle({ width: '700px' });
+
     // Пустые секции WO-3
     expect(screen.getByText('Приёмок нет')).toBeInTheDocument();
     expect(screen.getByText('Акт ещё не сформирован')).toBeInTheDocument();

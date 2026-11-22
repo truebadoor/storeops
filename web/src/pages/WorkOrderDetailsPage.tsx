@@ -597,6 +597,9 @@ export function WorkOrderDetailsPage() {
             dataSource={order.parts ?? []}
             pagination={false}
             size="small"
+            /* #271: 6 колонок (фикс 390 + 2 flex) шире контента на 390px —
+               внутренний скролл таблицы, как у «Мои наряды». */
+            scroll={{ x: 700 }}
           />
         )}
       </Card>
