@@ -31,6 +31,8 @@ export {
   markNotificationRead,
   markAllNotificationsRead,
 } from './notifications';
+export { listUsersPage, createUser, updateUser, type UserListParams } from './users';
+export { listAuditEntries, type AuditListParams } from './audit';
 export {
   checkIn,
   uploadPhoto,
@@ -171,4 +173,7 @@ export type {
   NotificationChannel,
   NotificationListParams,
   NotificationUnreadCount,
+  UserUpsert,
+  UserPatch,
+  AuditEntryView,
 } from './types';

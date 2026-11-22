@@ -1,0 +1,1 @@
+{"detail":"Пользователь с логином «admin» уже существует","instance":"/api/users","status":409,"title":"Conflict"}

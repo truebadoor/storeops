@@ -1,0 +1,1 @@
+{"detail":"Роль CONTRACTOR_MANAGER/TECHNICIAN требует привязки к подрядчику (contractorId)","instance":"/api/users","status":409,"title":"Conflict"}

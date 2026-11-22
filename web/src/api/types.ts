@@ -630,3 +630,52 @@ export interface PageEnvelope<T> {
   totalElements: number;
   totalPages: number;
 }
+
+// ====================== Админ-контур: пользователи и аудит (W8-1) ==================
+// Тела запросов/журнал 1:1 openapi (docs/api/openapi.yaml, теги users/audit).
+// UserView/RoleName объявлены выше (W2-1/W1); здесь — Upsert/Patch и журнал аудита.
+
+/** Создание пользователя (openapi: UserUpsert): пароль ≥ 8, ролей ≥ 1 (инвариант
+ *  агрегата → иначе 409); скоупы зависят от ролей — см. план W8 §3. */
+export interface UserUpsert {
+  username: string;
+  password: string;
+  fullName: string;
+  email?: string;
+  phone?: string;
+  roles: RoleName[];
+  networkId?: string | null;
+  storeId?: string | null;
+  contractorId?: string | null;
+}
+
+/** Изменение пользователя (openapi: UserPatch). Семантика бэка — аддитивная:
+ *  отсутствующее/null поле = «не менять», очистить email/phone/скоуп через API
+ *  нельзя; roles заменяется набором целиком; password (≥ 8) = сброс пароля;
+ *  isActive = блокировка/разблокировка. */
+export interface UserPatch {
+  fullName?: string;
+  email?: string;
+  phone?: string;
+  password?: string;
+  roles?: RoleName[];
+  networkId?: string | null;
+  storeId?: string | null;
+  contractorId?: string | null;
+  isActive?: boolean;
+}
+
+/** Запись журнала аудита (openapi: AuditEntryView), read-only. Пишется AuditWriter'ом
+ *  по всем outbox-событиям (action = тип события: wo.*, act.*, user.created/…) и
+ *  логинам (action login_success/login_failure, entityType auth). */
+export interface AuditEntryView {
+  id: number;
+  occurredAt: string;
+  actorUserId?: string | null;
+  actorUsername?: string | null;
+  action: string;
+  entityType: string;
+  entityId?: string | null;
+  networkId?: string | null;
+  payload?: Record<string, unknown> | null;
+}
