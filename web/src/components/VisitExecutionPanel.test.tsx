@@ -499,6 +499,19 @@ describe('VisitExecutionPanel: запчасти', () => {
     expect(screen.queryByRole('button', { name: `Удалить запчасть ${FOREIGN_PART.name}` })).not.toBeInTheDocument();
   });
 
+  // #271: без scroll.x таблица запчастей шире контента (359px на 390-экране) —
+  // распирает страницу; фикс = внутренний скролл таблицы (как у «Мои наряды»).
+  it('таблица запчастей со scroll.x — свой скролл, страница не шире экрана (#271)', () => {
+    installRoutes();
+    renderPanel(orderWith({ parts: [OWN_PART] }));
+
+    const table = document.querySelector(
+      '[data-testid="visit-execution-panel"] .ant-table table',
+    ) as HTMLElement | null;
+    expect(table).not.toBeNull();
+    expect(table).toHaveStyle({ width: '520px' });
+  });
+
   it('удаление своей записи через Popconfirm → DELETE /api/parts/{id}, после 204 — перечитывание', async () => {
     installRoutes();
     const onUpdated = vi.fn();

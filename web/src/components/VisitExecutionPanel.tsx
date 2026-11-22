@@ -456,6 +456,10 @@ export function VisitExecutionPanel({ order, onUpdated }: VisitExecutionPanelPro
             dataSource={order.parts ?? []}
             pagination={false}
             locale={{ emptyText: 'Запчастей пока нет' }}
+            /* #271: без scroll.x таблица (колонки 320px + наименование) шире
+               контента на 390px — распирает страницу; внутренний скролл, как
+               у «Мои наряды». */
+            scroll={{ x: 520 }}
           />
           <div>
             <Button
