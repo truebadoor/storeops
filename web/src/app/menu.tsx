@@ -74,7 +74,26 @@ export const CABINETS: readonly CabinetConfig[] = [
   { path: '/technician', label: 'Мои наряды', icon: <ToolOutlined />, roles: ['TECHNICIAN'] },
   { path: '/store', label: 'Мой магазин', icon: <ShopOutlined />, roles: ['STORE_DIRECTOR'] },
   { path: '/contractor', label: 'Подрядчик', icon: <TeamOutlined />, roles: ['CONTRACTOR_MANAGER'] },
-  { path: '/admin', label: 'Администрирование', icon: <SettingOutlined />, roles: ['ADMIN'] },
+  {
+    path: '/admin',
+    label: 'Администрирование',
+    icon: <SettingOutlined />,
+    roles: ['ADMIN'],
+    // Разделы администрирования (W8-2): «Пользователи» — страница W8-2,
+    // «Журнал аудита» — роут-заглушка до W8-3.
+    groups: [
+      {
+        key: 'admin-users',
+        label: 'Пользователи',
+        items: [{ path: '/admin/users', label: 'Пользователи' }],
+      },
+      {
+        key: 'admin-audit',
+        label: 'Аудит',
+        items: [{ path: '/admin/audit', label: 'Журнал аудита' }],
+      },
+    ],
+  },
 ];
 
 /** Кабинеты пользователя = union по всем его ролям; порядок — приоритет конфига. */
