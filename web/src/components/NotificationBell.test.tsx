@@ -42,7 +42,6 @@ function installAdapter(
 ): void {
   let countCall = 0;
   let listCall = 0;
-  let actionCall = 0;
   http.defaults.adapter = (config: InternalAxiosRequestConfig) => {
     seen.push({ url: config.url, method: config.method });
     const url = config.url ?? '';
@@ -78,7 +77,6 @@ function installAdapter(
     }
     if (actionResponse) {
       const response = actionResponse;
-      actionCall += 1;
       return respond(response);
     }
     return Promise.resolve({ status: 204, statusText: '', headers: {}, data: '', config } as AxiosResponse);
