@@ -1,4 +1,5 @@
-import { Button, Flex, Layout, Menu, Result, Tag, Typography, theme } from 'antd';
+import { MenuOutlined } from '@ant-design/icons';
+import { Button, Drawer, Flex, Grid, Layout, Menu, Result, Tag, Typography, theme } from 'antd';
 import type { MenuProps } from 'antd';
 import { useMemo, useState } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router';
@@ -36,6 +37,34 @@ export function AppLayout() {
   const cabinets = useMemo(() => cabinetsForRoles(user?.roles ?? []), [user?.roles]);
   const items = useMemo(() => menuItemsForCabinets(cabinets), [cabinets]);
   const [collapsed, setCollapsed] = useState(false);
+  // #181 (вариант b, решение владельца 2026-11-22): на <lg Sider не рендерится —
+  // меню в Drawer, гамбургер в header. useBreakpoint обновляется в useLayoutEffect,
+  // поэтому развилка успевает до первой отрисовки (без прыжка layout).
+  const isMobile = !Grid.useBreakpoint().lg;
+  const [menuOpen, setMenuOpen] = useState(false);
+
+  const brand = (
+    <Typography.Title
+      level={5}
+      style={{ color: '#fff', margin: 16, textAlign: 'center', whiteSpace: 'nowrap' }}
+    >
+      storeops
+    </Typography.Title>
+  );
+
+  // Одно меню в обе ветки: Sider (десктоп) и Drawer (мобильный, #181).
+  const menu = (
+    <Menu
+      theme="dark"
+      mode="inline"
+      selectedKeys={[location.pathname]}
+      items={items}
+      onClick={({ key }) => {
+        navigate(String(key));
+        setMenuOpen(false);
+      }}
+    />
+  );
 
   // Пустое состояние: ни одна роль пользователя не даёт кабинета (issue W1-4 п.4).
   if (cabinets.length === 0) {
@@ -57,32 +86,46 @@ export function AppLayout() {
 
   return (
     <Layout style={{ minHeight: '100vh' }}>
-      {/* #100: controlled collapsed — заголовок «storeops» скрывается в свёрнутом виде
-          (nowrap не влезает в 80px), пункты меню показывают иконки, а не первые буквы. */}
-      <Sider collapsible collapsed={collapsed} onCollapse={setCollapsed}>
-        {!collapsed && (
-          <Typography.Title
-            level={5}
-            style={{ color: '#fff', margin: 16, textAlign: 'center', whiteSpace: 'nowrap' }}
-          >
-            storeops
-          </Typography.Title>
-        )}
-        <Menu
-          theme="dark"
-          mode="inline"
-          selectedKeys={[location.pathname]}
-          items={items}
-          onClick={({ key }) => navigate(String(key))}
-        />
-      </Sider>
+      {!isMobile && (
+        /* #100: controlled collapsed — заголовок «storeops» скрывается в свёрнутом виде
+           (nowrap не влезает в 80px), пункты меню показывают иконки, а не первые буквы. */
+        <Sider collapsible collapsed={collapsed} onCollapse={setCollapsed}>
+          {!collapsed && brand}
+          {menu}
+        </Sider>
+      )}
+      {isMobile && (
+        /* #181: Drawer вместо Sider на <lg; фон #001529 = siderBg тёмной рельсы,
+           closable нет — закрывают маска и выбор пункта. */
+        <Drawer
+          placement="left"
+          open={menuOpen}
+          onClose={() => setMenuOpen(false)}
+          width={256}
+          closable={false}
+          styles={{ body: { background: '#001529', padding: 0 } }}
+        >
+          {brand}
+          {menu}
+        </Drawer>
+      )}
       <Layout>
         {/* #97: paddingInline = padding Content (24) — дефолт AntD «0 50px» вешает
             имя в шапке на 26px глубже контента; правый край (теги ролей, «Выйти»)
             выравнивается симметрично. */}
         <Header style={{ background: token.colorBgContainer, paddingInline: 24 }}>
           <Flex justify="space-between" align="center" style={{ height: '100%' }}>
-            <Typography.Text strong>{user?.fullName}</Typography.Text>
+            <Flex gap="small" align="center">
+              {isMobile && (
+                <Button
+                  type="text"
+                  icon={<MenuOutlined />}
+                  aria-label="Меню"
+                  onClick={() => setMenuOpen(true)}
+                />
+              )}
+              <Typography.Text strong>{user?.fullName}</Typography.Text>
+            </Flex>
             <Flex gap="small" align="center">
               <NotificationBell />
               {user?.roles.map((role) => (
