@@ -158,6 +158,7 @@ describe.skipIf(!LIVE)('W4 · живой DOM-регресс (кабинет те
       body: JSON.stringify({
         latitude: store.latitude,
         longitude: store.longitude,
+        source: 'GPS',
         clientOperationId: 'w4-live-checkin',
       }),
     });

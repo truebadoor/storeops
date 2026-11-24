@@ -32,6 +32,9 @@ public class VisitEntity {
     @Column(name = "client_operation_id")
     private String clientOperationId;
 
+    @Column(name = "coordinate_source", nullable = false)
+    private String coordinateSource;
+
     @Column(name = "checkin_at", nullable = false)
     private Instant checkinAt;
 
@@ -78,6 +81,7 @@ public class VisitEntity {
         this.workOrderId = visit.workOrderId();
         this.technicianId = visit.technicianId();
         this.clientOperationId = visit.clientOperationId();
+        this.coordinateSource = visit.coordinateSource().name();
         this.checkinAt = visit.checkinAt();
         this.checkoutAt = visit.checkoutAt();
         this.latitude = java.math.BigDecimal.valueOf(visit.latitude());
@@ -90,7 +94,9 @@ public class VisitEntity {
     }
 
     Visit toDomain() {
-        return Visit.rehydrate(id, workOrderId, technicianId, clientOperationId, checkinAt, checkoutAt,
+        return Visit.rehydrate(id, workOrderId, technicianId, clientOperationId,
+                ru.storeops.core.fulfillment.domain.CoordinateSource.valueOf(coordinateSource),
+                checkinAt, checkoutAt,
                 latitude == null ? 0d : latitude.doubleValue(),
                 longitude == null ? 0d : longitude.doubleValue(),
                 geofenceOk, distanceM, toEntries(checklistResult),

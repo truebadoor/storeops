@@ -111,8 +111,8 @@ MINGW64 ломает UTF-8 → бэк 400 на битом JSON; первый п�
 | `pm-plans-200.json` | `GET /api/pm-plans?page=0&size=20` (админ) → 200, 2 сид-плана ППР (MONTHLY/QUARTERLY, с чек-листами) | `curl -s "$API/api/pm-plans?page=0&size=20" -H "Authorization: Bearer <admin-token>"` |
 | `pm-plans-400-validation.json` | `POST /api/pm-plans` с `{}` (админ) → 400, `errors` по 3 обязательным полям | `curl -s -X POST "$API/api/pm-plans" -H "Authorization: Bearer <admin-token>" -H "Content-Type: application/json" -d '{}'` |
 | `pm-plan-generate-200.json` | `POST /api/pm-plans/{MONTHLY-Alpha}/generate` (админ) → 200, массив нарядов origin=PM (4 — по активным магазинам сети) | `curl -s -X POST "$API/api/pm-plans/75000000-…-0001/generate" -H "Authorization: Bearer <admin-token>" -H "Content-Type: application/json" -d '{}'` |
-| `visit-checkin-201.json` | `POST /api/work-orders/{WO-1}/check-in` (tech-servis-1, EN_ROUTE → IN_PROGRESS, координаты магазина ALFA-001 со сдвигом ~6 м) → 201 VisitView, `geofenceOk=true` | `curl -s -X POST "$API/api/work-orders/a0000000-…-0001/check-in" -H "Authorization: Bearer <tech-servis-1-token>" -H "Content-Type: application/json" -d '{"latitude":55.897045,"longitude":37.429038,"accuracyM":5,"clientOperationId":"w4-1-checkin-demo"}'` |
-| `visit-checkin-201-geofence-false.json` | тот же чек-ин с координатами центра Москвы (~19,6 км от магазина) → 201 VisitView, `geofenceOk=false` (визит создаётся, попадает в отчёт) | `curl -s -X POST "$API/api/work-orders/{id}/check-in" -H "Authorization: Bearer <tech-servis-1-token>" -H "Content-Type: application/json" -d '{"latitude":55.7558,"longitude":37.6173,"accuracyM":30,"clientOperationId":"w4-1-checkin-far-demo"}'` |
+| `visit-checkin-201.json` | `POST /api/work-orders/{WO-1}/check-in` (tech-servis-1, EN_ROUTE → IN_PROGRESS, координаты магазина ALFA-001 со сдвигом ~6 м, `source=GPS` #180) → 201 VisitView, `geofenceOk=true`; переснята 2026-11-24 на изолированном стенде | `curl -s -X POST "$API/api/work-orders/a0000000-…-0001/check-in" -H "Authorization: Bearer <tech-servis-1-token>" -H "Content-Type: application/json" -d '{"latitude":55.897045,"longitude":37.429038,"accuracyM":5,"clientOperationId":"w4-1-checkin-demo"}'` |
+| `visit-checkin-201-geofence-false.json` | тот же GPS-чек-ин с координатами центра Москвы (~19,6 км от магазина) → 201 VisitView, `geofenceOk=false` (визит создаётся, попадает в отчёт); переснята 2026-11-24 с `source=GPS` (#180) | `curl -s -X POST "$API/api/work-orders/{id}/check-in" -H "Authorization: Bearer <tech-servis-1-token>" -H "Content-Type: application/json" -d '{"latitude":55.7558,"longitude":37.6173,"accuracyM":30,"clientOperationId":"w4-1-checkin-far-demo"}'` |
 | `visit-checkin-409-invalid-status.json` | чек-ин на наряде в статусе ASSIGNED → 409 (невалидный статус, мутации нет) | `curl -s -X POST "$API/api/work-orders/{assigned-id}/check-in" -H "Authorization: Bearer <tech-servis-1-token>" -H "Content-Type: application/json" -d '{"latitude":55.897045,"longitude":37.429038,"clientOperationId":"w4-1-checkin-invalid-status"}'` |
 | `visit-checklist-200.json` | `PUT /api/visits/{visitId}/checklist` (свой визит, инцидентный наряд WO-1 без шаблона — свободные пункты текстом, #183) → 200 VisitView с `checklistResult` (2 пункта `{label, answer, comment?}`, без id); переснята 2026-11-24 на изолированном стенде `stand.sh up --fresh` | `curl -s -X PUT "$API/api/visits/{visit-id}/checklist" -H "Authorization: Bearer <tech-servis-1-token>" -H "Content-Type: application/json" --data-binary @body.json (`{"items":[{"label":"Внешний осмотр","answer":"OK","comment":"внешних повреждений нет"},{"label":"Контроль температуры","answer":"OK"}]}`) |
 | `visit-photo-201.json` | `POST /api/visits/{visitId}/photos` multipart (PNG 480×320 сплошной заливки, 1209 байт, как `make_png` в smoke.sh) → 201 AttachmentView | `curl -s -X POST "$API/api/visits/{visit-id}/photos" -H "Authorization: Bearer <tech-servis-1-token>" -F "file=@photo-before.png;type=image/png" -F "kind=PHOTO_BEFORE" -F "clientOperationId=w4-1-photo-before-demo"` |
@@ -197,6 +197,14 @@ MINGW64 ломает UTF-8 → бэк 400 на битом JSON; первый п�
   визитом; **без** него повторный чек-ин по наряду с активным визитом → 409
   «Повторный чек-ин по наряду уже выполнен» (не снимали — снята 409-ветка
   невалидного статуса ASSIGNED).
+- `CheckInRequest.source` — обязательный `GPS | MANUAL` (#180, решение владельца
+  2026-11-24; съём 2026-11-24): каждый чек-ин честно помечает источник координат;
+  `MANUAL` с `accuracyM` → 400 «accuracyM допустим только для GPS-координат»;
+  неизвестный `source` → 400 «Недопустимый источник координат»; `geofenceOk`/
+  `distanceM` считаются от введённых координат одинаково (MANUAL с координатами
+  магазина даёт `geofenceOk=true`, но визит помечен MANUAL — «Координаты введены
+  вручную» в карточке). `VisitView.coordinateSource` обязателен; `wo.checkin`-
+  событие несёт `coordinateSource`.
 - `geofenceOk`/`distanceM` считаются бэком по координатам магазина (ALFA-001:
   сдвиг ~6 м → `distanceM=6`; центр Москвы → `false`, `distanceM=19617`); визит
   создаётся в обоих случаях (201).

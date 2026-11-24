@@ -38,6 +38,7 @@ describe('checkIn: путь, тело и разбор VisitView', () => {
     const request = {
       latitude: 55.897045,
       longitude: 37.429038,
+      source: 'GPS' as const,
       accuracyM: 5,
       clientOperationId: 'w4-1-checkin-a1',
     };
@@ -58,15 +59,16 @@ describe('checkIn: путь, тело и разбор VisitView', () => {
   it('опциональные поля тела не заданы — на бэк уходят только координаты', async () => {
     const seen = adapterCapturing({ data: checkin201, status: 201 });
 
-    await checkIn('wo-2', { latitude: 55.9, longitude: 37.4 });
+    await checkIn('wo-2', { latitude: 55.9, longitude: 37.4, source: 'MANUAL' });
 
-    expect(bodyOf(seen[0])).toEqual({ latitude: 55.9, longitude: 37.4 });
+    // #180: MANUAL без accuracyM — ручной ввод точности не имеет
+    expect(bodyOf(seen[0])).toEqual({ latitude: 55.9, longitude: 37.4, source: 'MANUAL' });
   });
 
   it('координаты вне геозоны — визит создан с geofenceOk=false (живая фикстура)', async () => {
     adapterCapturing({ data: checkinOutsideGeofence, status: 201 });
 
-    const visit = await checkIn('wo-9', { latitude: 55.7558, longitude: 37.6173 });
+    const visit = await checkIn('wo-9', { latitude: 55.7558, longitude: 37.6173, source: 'GPS' });
 
     expect(visit.geofenceOk).toBe(false);
     expect(visit.distanceM).toBeGreaterThan(300);
@@ -81,7 +83,7 @@ describe('checkIn: путь, тело и разбор VisitView', () => {
     });
 
     const err = (await rejectionOf(
-      checkIn('wo-1', { latitude: 55.897045, longitude: 37.429038 }),
+      checkIn('wo-1', { latitude: 55.897045, longitude: 37.429038, source: 'GPS' }),
     )) as ApiError;
 
     expect(err).toBeInstanceOf(ApiError);

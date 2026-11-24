@@ -6,6 +6,7 @@ import java.util.Map;
 import java.util.UUID;
 import ru.storeops.core.fulfillment.domain.Attachment;
 import ru.storeops.core.fulfillment.domain.ChecklistEntry;
+import ru.storeops.core.fulfillment.domain.CoordinateSource;
 import ru.storeops.core.fulfillment.domain.Visit;
 import ru.storeops.core.fulfillment.domain.VisitStatus;
 
@@ -15,6 +16,7 @@ public record VisitView(
         UUID workOrderId,
         UUID technicianId,
         String clientOperationId,
+        CoordinateSource coordinateSource,
         Instant checkinAt,
         Instant checkoutAt,
         Double latitude,
@@ -33,6 +35,7 @@ public record VisitView(
                 visit.workOrderId(),
                 visit.technicianId(),
                 visit.clientOperationId(),
+                visit.coordinateSource(),
                 visit.checkinAt(),
                 visit.checkoutAt(),
                 visit.latitude(),

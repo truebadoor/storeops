@@ -16,16 +16,17 @@
   "contractorName": "ООО «СервисПро»",
   "technicianId": "80000000-0000-0000-0000-000000000015",
   "technicianName": "Алексей Морозов",
-  "plannedWindowFrom": "2026-11-12T17:29:47.783128Z",
-  "plannedWindowTo": "2026-11-12T19:29:47.783128Z",
-  "reactionDeadline": "2026-11-12T15:59:47.783128Z",
-  "arrivalDeadline": "2026-11-12T18:59:47.783128Z",
-  "resolutionDeadline": "2026-11-13T14:59:47.783128Z",
+  "plannedWindowFrom": "2026-11-22T13:50:46.578960Z",
+  "plannedWindowTo": "2026-11-22T15:50:46.578960Z",
+  "reactionDeadline": "2026-11-22T12:20:46.578960Z",
+  "arrivalDeadline": "2026-11-22T15:20:46.578960Z",
+  "resolutionDeadline": "2026-11-23T11:20:46.578960Z",
   "reactionBreached": false,
   "arrivalBreached": false,
   "resolutionBreached": false,
   "createdBy": "80000000-0000-0000-0000-000000000002",
-  "createdAt": "2026-11-12T14:29:47.783128Z",
+  "createdByName": "Ирина Смирнова",
+  "createdAt": "2026-11-22T10:50:46.578960Z",
   "checklistTemplate": [
     {
       "id": "condenser_clean",
@@ -46,7 +47,7 @@
       "toStatus": "NEW",
       "actorUserId": "80000000-0000-0000-0000-000000000002",
       "comment": "Наряд создан из ППР-плана",
-      "occurredAt": "2026-11-12T14:29:47.783128Z",
+      "occurredAt": "2026-11-22T10:50:46.578960Z",
       "actorUserName": "Ирина Смирнова"
     },
     {
@@ -55,7 +56,7 @@
       "toStatus": "ASSIGNED",
       "actorUserId": "80000000-0000-0000-0000-000000000002",
       "comment": "Назначен: СервисПро / Алексей Морозов",
-      "occurredAt": "2026-11-12T14:59:47.783128Z",
+      "occurredAt": "2026-11-22T11:20:46.578960Z",
       "actorUserName": "Ирина Смирнова"
     },
     {
@@ -64,7 +65,7 @@
       "toStatus": "ACKNOWLEDGED",
       "actorUserId": "80000000-0000-0000-0000-000000000015",
       "comment": "Принято в работу",
-      "occurredAt": "2026-11-12T16:29:47.783128Z",
+      "occurredAt": "2026-11-22T12:50:46.578960Z",
       "actorUserName": "Алексей Морозов"
     },
     {
@@ -73,7 +74,7 @@
       "toStatus": "EN_ROUTE",
       "actorUserId": "80000000-0000-0000-0000-000000000015",
       "comment": "Техник выехал",
-      "occurredAt": "2026-11-12T17:29:47.783128Z",
+      "occurredAt": "2026-11-22T13:50:46.578960Z",
       "actorUserName": "Алексей Морозов"
     },
     {
@@ -82,7 +83,7 @@
       "toStatus": "IN_PROGRESS",
       "actorUserId": "80000000-0000-0000-0000-000000000015",
       "comment": "Чек-ин на объекте",
-      "occurredAt": "2026-11-12T18:29:47.783128Z",
+      "occurredAt": "2026-11-22T14:50:46.578960Z",
       "actorUserName": "Алексей Морозов"
     },
     {
@@ -91,7 +92,7 @@
       "toStatus": "SUBMITTED",
       "actorUserId": "80000000-0000-0000-0000-000000000015",
       "comment": "Работы выполнены, сдано на приёмку",
-      "occurredAt": "2026-11-13T09:29:47.783128Z",
+      "occurredAt": "2026-11-23T05:50:46.578960Z",
       "actorUserName": "Алексей Морозов"
     }
   ],
@@ -99,21 +100,21 @@
     {
       "id": "b0000000-0000-0000-0000-000000000004",
       "kind": "REACTION",
-      "dueAt": "2026-11-12T15:59:47.783128Z",
+      "dueAt": "2026-11-22T12:20:46.578960Z",
       "status": "MET",
       "escalatedLevel": 0
     },
     {
       "id": "b0000000-0000-0000-0000-000000000005",
       "kind": "ARRIVAL",
-      "dueAt": "2026-11-12T18:59:47.783128Z",
+      "dueAt": "2026-11-22T15:20:46.578960Z",
       "status": "MET",
       "escalatedLevel": 0
     },
     {
       "id": "b0000000-0000-0000-0000-000000000006",
       "kind": "RESOLUTION",
-      "dueAt": "2026-11-13T14:59:47.783128Z",
+      "dueAt": "2026-11-23T11:20:46.578960Z",
       "status": "MET",
       "escalatedLevel": 0
     }
@@ -124,8 +125,9 @@
       "workOrderId": "a0000000-0000-0000-0000-000000000003",
       "technicianId": "80000000-0000-0000-0000-000000000015",
       "clientOperationId": "seed-wo-03-checkin-1",
-      "checkinAt": "2026-11-12T18:29:47.783128Z",
-      "checkoutAt": "2026-11-12T19:29:47.783128Z",
+      "coordinateSource": "GPS",
+      "checkinAt": "2026-11-22T14:50:46.578960Z",
+      "checkoutAt": "2026-11-22T15:50:46.578960Z",
       "latitude": 55.911,
       "longitude": 37.73,
       "geofenceOk": true,
@@ -155,15 +157,14 @@
       "workOrderId": "a0000000-0000-0000-0000-000000000003",
       "name": "Фильтр-осушитель 12 мм",
       "partCode": "FD-12",
-      "quantity": 1,
+      "quantity": 1.0,
       "unit": "шт",
-      "unitPrice": 3400,
+      "unitPrice": 3400.0,
       "comment": "Замена при дозаправке системы",
       "recordedBy": "80000000-0000-0000-0000-000000000015",
-      "createdAt": "2026-11-14T15:29:47.783128Z"
+      "createdAt": "2026-11-24T11:50:46.578960Z"
     }
   ],
   "acceptances": [],
-  "attachments": [],
-  "createdByName": "Ирина Смирнова"
+  "attachments": []
 }

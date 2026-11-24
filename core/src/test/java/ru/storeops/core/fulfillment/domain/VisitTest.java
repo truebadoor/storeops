@@ -22,6 +22,7 @@ class VisitTest {
     @Test
     void checkIn_withinRadius_geofenceOkTrue() {
         Visit visit = Visit.checkIn(UUID.randomUUID(), WO_ID, TECH_ID, "op-1",
+                ru.storeops.core.fulfillment.domain.CoordinateSource.GPS,
                 STORE_LAT + 0.0001, STORE_LON, new Visit.GeoPoint(STORE_LAT, STORE_LON), 300, NOW);
 
         assertThat(visit.geofenceOk()).isTrue();
@@ -34,6 +35,7 @@ class VisitTest {
     @Test
     void checkIn_outsideRadius_createsVisitWithGeofenceOkFalse_notBlocking() {
         Visit visit = Visit.checkIn(UUID.randomUUID(), WO_ID, TECH_ID, null,
+                ru.storeops.core.fulfillment.domain.CoordinateSource.GPS,
                 STORE_LAT + 0.05, STORE_LON, new Visit.GeoPoint(STORE_LAT, STORE_LON), 300, NOW);
 
         assertThat(visit.geofenceOk()).isFalse();
@@ -44,6 +46,7 @@ class VisitTest {
     @Test
     void checkIn_storeWithoutCoordinates_geofenceOkFalseNullDistance() {
         Visit visit = Visit.checkIn(UUID.randomUUID(), WO_ID, TECH_ID, null,
+                ru.storeops.core.fulfillment.domain.CoordinateSource.GPS,
                 STORE_LAT, STORE_LON, new Visit.GeoPoint(null, null), 300, NOW);
 
         assertThat(visit.geofenceOk()).isFalse();
@@ -53,11 +56,22 @@ class VisitTest {
     @Test
     void checkIn_invalidCoordinates_rejected() {
         assertThatThrownBy(() -> Visit.checkIn(UUID.randomUUID(), WO_ID, TECH_ID, null,
+                ru.storeops.core.fulfillment.domain.CoordinateSource.GPS,
                 95.0, STORE_LON, new Visit.GeoPoint(STORE_LAT, STORE_LON), 300, NOW))
                 .isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> Visit.checkIn(UUID.randomUUID(), WO_ID, TECH_ID, null,
+                ru.storeops.core.fulfillment.domain.CoordinateSource.GPS,
                 STORE_LAT, 181.0, new Visit.GeoPoint(STORE_LAT, STORE_LON), 300, NOW))
                 .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void checkIn_storesCoordinateSource() {
+        Visit manual = Visit.checkIn(UUID.randomUUID(), WO_ID, TECH_ID, "op-m",
+                ru.storeops.core.fulfillment.domain.CoordinateSource.MANUAL,
+                STORE_LAT + 0.0001, STORE_LON, new Visit.GeoPoint(STORE_LAT, STORE_LON), 300, NOW);
+        assertThat(manual.coordinateSource()).isEqualTo(ru.storeops.core.fulfillment.domain.CoordinateSource.MANUAL);
+        assertThat(newVisit().coordinateSource()).isEqualTo(ru.storeops.core.fulfillment.domain.CoordinateSource.GPS);
     }
 
     @Test
@@ -228,6 +242,7 @@ class VisitTest {
 
     private Visit newVisit() {
         return Visit.checkIn(UUID.randomUUID(), WO_ID, TECH_ID, null,
+                ru.storeops.core.fulfillment.domain.CoordinateSource.GPS,
                 STORE_LAT, STORE_LON, new Visit.GeoPoint(STORE_LAT, STORE_LON), 300, NOW);
     }
 }

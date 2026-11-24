@@ -14,7 +14,9 @@ import org.springframework.transaction.annotation.Transactional;
 import ru.storeops.core.directory.application.port.StoreLookupPort;
 import ru.storeops.core.fulfillment.domain.Attachment;
 import ru.storeops.core.fulfillment.domain.AttachmentKind;
+import ru.storeops.core.fulfillment.domain.ChecklistAnswer;
 import ru.storeops.core.fulfillment.domain.ChecklistEntry;
+import ru.storeops.core.fulfillment.domain.CoordinateSource;
 import ru.storeops.core.fulfillment.domain.PartConsumption;
 import ru.storeops.core.fulfillment.domain.Visit;
 import ru.storeops.core.fulfillment.domain.VisitStatus;
@@ -76,7 +78,7 @@ public class VisitService {
     }
 
     public record CheckInCommand(Double latitude, Double longitude, String clientOperationId,
-                                 Double accuracyM) {
+                                 CoordinateSource coordinateSource, Double accuracyM) {
     }
 
     /** @param created false when replayed by clientOperationId (200 instead of 201). */
@@ -92,6 +94,11 @@ public class VisitService {
         CurrentUser user = currentUserPort.requireRole(Role.TECHNICIAN);
         if (command.latitude() == null || command.longitude() == null) {
             throw new IllegalArgumentException("Координаты чек-ина обязательны");
+        }
+        // #180: accuracyM — признак GPS-фикса; вручную введённые координаты «точности» не несут
+        if (command.coordinateSource() == CoordinateSource.MANUAL && command.accuracyM() != null) {
+            throw new IllegalArgumentException(
+                    "accuracyM допустим только для GPS-координат — ручной ввод точности не имеет");
         }
 
         String clientOperationId = normalized(command.clientOperationId());
@@ -121,7 +128,8 @@ public class VisitService {
                 .orElse(null);
 
         Visit visit = Visit.checkIn(UUID.randomUUID(), workOrderId, user.userId(), clientOperationId,
-                command.latitude(), command.longitude(), storeCoordinates, checkinRadiusM, clock.now());
+                command.coordinateSource(), command.latitude(), command.longitude(), storeCoordinates,
+                checkinRadiusM, clock.now());
         visits.save(visit);
 
         Map<String, Object> payload = new HashMap<>();
@@ -129,6 +137,7 @@ public class VisitService {
         payload.put("visitId", visit.id().toString());
         payload.put("geofenceOk", visit.geofenceOk());
         payload.put("distanceM", visit.distanceM());
+        payload.put("coordinateSource", visit.coordinateSource().name());
         events.publish(new DomainEvent(UUID.randomUUID(), clock.now(), "work_order", workOrderId,
                 "wo.checkin", payload));
 

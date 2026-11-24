@@ -20,6 +20,7 @@ import org.springframework.web.multipart.MultipartFile;
 import ru.storeops.core.fulfillment.application.VisitService;
 import ru.storeops.core.fulfillment.domain.Attachment;
 import ru.storeops.core.fulfillment.domain.ChecklistAnswer;
+import ru.storeops.core.fulfillment.domain.CoordinateSource;
 import ru.storeops.core.fulfillment.domain.ChecklistEntry;
 import ru.storeops.core.fulfillment.domain.PartConsumption;
 import ru.storeops.core.fulfillment.domain.Visit;
@@ -52,7 +53,8 @@ public class VisitController {
     public ResponseEntity<VisitView> checkIn(@PathVariable UUID id,
                                              @Valid @RequestBody CheckInRequest request) {
         var result = visitService.checkIn(id, new VisitService.CheckInCommand(
-                request.latitude(), request.longitude(), request.clientOperationId(), request.accuracyM()));
+                request.latitude(), request.longitude(), request.clientOperationId(),
+                CoordinateSource.parse(request.source()), request.accuracyM()));
         List<Attachment> visitAttachments = attachments.findByVisitId(result.visit().id());
         VisitView body = VisitView.from(result.visit(), visitAttachments);
         return ResponseEntity.status(result.created() ? HttpStatus.CREATED : HttpStatus.OK).body(body);

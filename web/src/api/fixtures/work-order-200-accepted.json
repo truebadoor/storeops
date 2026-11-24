@@ -16,17 +16,18 @@
   "contractorName": "ООО «ТеплоСервисПлюс»",
   "technicianId": "80000000-0000-0000-0000-000000000017",
   "technicianName": "Сергей Виноградов",
-  "plannedWindowFrom": "2026-11-13T13:29:47.783128Z",
-  "plannedWindowTo": "2026-11-13T17:29:47.783128Z",
-  "reactionDeadline": "2026-11-13T10:29:47.783128Z",
-  "arrivalDeadline": "2026-11-13T13:29:47.783128Z",
-  "resolutionDeadline": "2026-11-14T09:29:47.783128Z",
+  "plannedWindowFrom": "2026-11-23T09:50:46.578960Z",
+  "plannedWindowTo": "2026-11-23T13:50:46.578960Z",
+  "reactionDeadline": "2026-11-23T06:50:46.578960Z",
+  "arrivalDeadline": "2026-11-23T09:50:46.578960Z",
+  "resolutionDeadline": "2026-11-24T05:50:46.578960Z",
   "reactionBreached": false,
   "arrivalBreached": false,
   "resolutionBreached": false,
   "createdBy": "80000000-0000-0000-0000-000000000005",
-  "createdAt": "2026-11-13T03:29:47.783128Z",
-  "acceptedAt": "2026-11-13T19:29:47.783128Z",
+  "createdByName": "Павел Крылов",
+  "createdAt": "2026-11-22T23:50:46.578960Z",
+  "acceptedAt": "2026-11-23T15:50:46.578960Z",
   "checklistTemplate": [
     {
       "id": "filter_replace",
@@ -47,8 +48,8 @@
       "toStatus": "NEW",
       "actorUserId": "80000000-0000-0000-0000-000000000005",
       "comment": "Наряд создан из ППР-плана",
-      "occurredAt": "2026-11-13T03:29:47.783128Z",
-      "actorUserName": "Пётр Волков"
+      "occurredAt": "2026-11-22T23:50:46.578960Z",
+      "actorUserName": "Павел Крылов"
     },
     {
       "id": 11,
@@ -56,8 +57,8 @@
       "toStatus": "ASSIGNED",
       "actorUserId": "80000000-0000-0000-0000-000000000005",
       "comment": "Назначен: ТеплоСервисПлюс / Сергей Виноградов",
-      "occurredAt": "2026-11-13T09:29:47.783128Z",
-      "actorUserName": "Пётр Волков"
+      "occurredAt": "2026-11-23T05:50:46.578960Z",
+      "actorUserName": "Павел Крылов"
     },
     {
       "id": 12,
@@ -65,7 +66,7 @@
       "toStatus": "ACKNOWLEDGED",
       "actorUserId": "80000000-0000-0000-0000-000000000017",
       "comment": "Принято в работу",
-      "occurredAt": "2026-11-13T10:29:47.783128Z",
+      "occurredAt": "2026-11-23T06:50:46.578960Z",
       "actorUserName": "Сергей Виноградов"
     },
     {
@@ -74,7 +75,7 @@
       "toStatus": "EN_ROUTE",
       "actorUserId": "80000000-0000-0000-0000-000000000017",
       "comment": "Техник выехал",
-      "occurredAt": "2026-11-13T12:29:47.783128Z",
+      "occurredAt": "2026-11-23T08:50:46.578960Z",
       "actorUserName": "Сергей Виноградов"
     },
     {
@@ -83,7 +84,7 @@
       "toStatus": "IN_PROGRESS",
       "actorUserId": "80000000-0000-0000-0000-000000000017",
       "comment": "Чек-ин на объекте",
-      "occurredAt": "2026-11-13T14:29:47.783128Z",
+      "occurredAt": "2026-11-23T10:50:46.578960Z",
       "actorUserName": "Сергей Виноградов"
     },
     {
@@ -92,7 +93,7 @@
       "toStatus": "SUBMITTED",
       "actorUserId": "80000000-0000-0000-0000-000000000017",
       "comment": "Работы выполнены, сдано на приёмку",
-      "occurredAt": "2026-11-13T18:29:47.783128Z",
+      "occurredAt": "2026-11-23T14:50:46.578960Z",
       "actorUserName": "Сергей Виноградов"
     },
     {
@@ -101,37 +102,37 @@
       "toStatus": "ACCEPTED",
       "actorUserId": "80000000-0000-0000-0000-000000000009",
       "comment": "Работы приняты в полном объёме",
-      "occurredAt": "2026-11-13T19:29:47.783128Z",
+      "occurredAt": "2026-11-23T15:50:46.578960Z",
       "actorUserName": "Наталья Романова"
     }
   ],
   "act": {
     "id": "c0000000-0000-0000-0000-000000000001",
     "number": "ACT-2026-000001",
-    "amount": 0,
+    "amount": 0.0,
     "currency": "RUB",
     "status": "DRAFT",
-    "createdAt": "2026-11-13T19:29:47.783128Z"
+    "createdAt": "2026-11-23T15:50:46.578960Z"
   },
   "slaTimers": [
     {
       "id": "b0000000-0000-0000-0000-000000000007",
       "kind": "REACTION",
-      "dueAt": "2026-11-13T10:29:47.783128Z",
+      "dueAt": "2026-11-23T06:50:46.578960Z",
       "status": "MET",
       "escalatedLevel": 0
     },
     {
       "id": "b0000000-0000-0000-0000-000000000008",
       "kind": "ARRIVAL",
-      "dueAt": "2026-11-13T13:29:47.783128Z",
+      "dueAt": "2026-11-23T09:50:46.578960Z",
       "status": "MET",
       "escalatedLevel": 0
     },
     {
       "id": "b0000000-0000-0000-0000-000000000009",
       "kind": "RESOLUTION",
-      "dueAt": "2026-11-14T09:29:47.783128Z",
+      "dueAt": "2026-11-24T05:50:46.578960Z",
       "status": "MET",
       "escalatedLevel": 0
     }
@@ -142,8 +143,9 @@
       "workOrderId": "a0000000-0000-0000-0000-000000000004",
       "technicianId": "80000000-0000-0000-0000-000000000017",
       "clientOperationId": "seed-wo-04-checkin-1",
-      "checkinAt": "2026-11-13T14:29:47.783128Z",
-      "checkoutAt": "2026-11-13T17:29:47.783128Z",
+      "coordinateSource": "GPS",
+      "checkinAt": "2026-11-23T10:50:46.578960Z",
+      "checkoutAt": "2026-11-23T13:50:46.578960Z",
       "latitude": 55.748,
       "longitude": 37.582,
       "geofenceOk": true,
@@ -173,11 +175,11 @@
       "workOrderId": "a0000000-0000-0000-0000-000000000004",
       "name": "Воздушный фильтр Daikin",
       "partCode": "DAIKIN-F25",
-      "quantity": 2,
+      "quantity": 2.0,
       "unit": "шт",
-      "unitPrice": 1200,
+      "unitPrice": 1200.0,
       "recordedBy": "80000000-0000-0000-0000-000000000017",
-      "createdAt": "2026-11-14T15:29:47.783128Z"
+      "createdAt": "2026-11-24T11:50:46.578960Z"
     }
   ],
   "acceptances": [
@@ -187,10 +189,9 @@
       "decision": "ACCEPTED",
       "comment": "Работы выполнены в полном объёме",
       "decidedBy": "80000000-0000-0000-0000-000000000009",
-      "decidedAt": "2026-11-13T19:29:47.783128Z",
+      "decidedAt": "2026-11-23T15:50:46.578960Z",
       "decidedByName": "Наталья Романова"
     }
   ],
-  "attachments": [],
-  "createdByName": "Пётр Волков"
+  "attachments": []
 }

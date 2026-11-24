@@ -506,6 +506,7 @@ class OpsWorkOrderE2ETest extends OpsE2eBase {
                 .andExpect(jsonPath("$.visits.length()").value(1))
                 .andExpect(jsonPath("$.visits[0].status").value("COMPLETED"))
                 .andExpect(jsonPath("$.visits[0].geofenceOk").value(true))
+                .andExpect(jsonPath("$.visits[0].coordinateSource").value("GPS"))
                 .andExpect(jsonPath("$.visits[0].checklistResult[0].id").value("step-1"))
                 .andExpect(jsonPath("$.visits[0].checklistResult[0].answer").value("OK"))
                 .andExpect(jsonPath("$.visits[0].checklistResult[1].answer").value("FAIL"))

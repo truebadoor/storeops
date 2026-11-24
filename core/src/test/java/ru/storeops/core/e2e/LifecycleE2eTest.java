@@ -202,7 +202,7 @@ class LifecycleE2eTest extends AbstractIntegrationTest {
                         .header("Authorization", "Bearer " + techToken())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"latitude": 55.751300, "longitude": 37.618500, "clientOperationId": "%s"}
+                                {"latitude": 55.751300, "longitude": 37.618500, "source": "GPS", "clientOperationId": "%s"}
                                 """.formatted(clientOperationId)))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.geofenceOk").value(true))
@@ -347,7 +347,7 @@ class LifecycleE2eTest extends AbstractIntegrationTest {
         mockMvc.perform(post("/api/work-orders/{id}/check-in", woId)
                         .header("Authorization", "Bearer " + techToken())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"latitude\": 55.751300, \"longitude\": 37.618500, \"clientOperationId\": \"e2e-op-rej-2\"}"))
+                        .content("{\"latitude\": 55.751300, \"longitude\": 37.618500, \"source\": \"GPS\", \"clientOperationId\": \"e2e-op-rej-2\"}"))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.geofenceOk").value(true));
     }

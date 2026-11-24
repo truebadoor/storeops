@@ -1,9 +1,10 @@
 {
-  "id": "bd73969a-77cc-4c80-841c-02832169c79a",
+  "id": "91ccef52-fe0e-4573-a8a1-fd3b43d8d131",
   "workOrderId": "a0000000-0000-0000-0000-000000000001",
   "technicianId": "80000000-0000-0000-0000-000000000015",
-  "clientOperationId": "w4-1-checkin-demo",
-  "checkinAt": "2026-11-17T16:37:03.532109200Z",
+  "clientOperationId": "live-180-gps",
+  "coordinateSource": "GPS",
+  "checkinAt": "2026-11-24T11:51:04.454703400Z",
   "latitude": 55.897045,
   "longitude": 37.429038,
   "geofenceOk": true,
