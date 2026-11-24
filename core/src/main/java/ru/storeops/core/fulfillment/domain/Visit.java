@@ -21,6 +21,7 @@ public class Visit extends AggregateRoot {
     private final UUID workOrderId;
     private final UUID technicianId;
     private final String clientOperationId;
+    private final CoordinateSource coordinateSource;
     private final Instant checkinAt;
     private final double latitude;
     private final double longitude;
@@ -31,13 +32,14 @@ public class Visit extends AggregateRoot {
     private VisitStatus status;
 
     private Visit(UUID id, UUID workOrderId, UUID technicianId, String clientOperationId,
-                  Instant checkinAt, Instant checkoutAt, double latitude, double longitude,
-                  boolean geofenceOk, Integer distanceM, List<ChecklistEntry> checklistResult,
-                  VisitStatus status) {
+                  CoordinateSource coordinateSource, Instant checkinAt, Instant checkoutAt,
+                  double latitude, double longitude, boolean geofenceOk, Integer distanceM,
+                  List<ChecklistEntry> checklistResult, VisitStatus status) {
         this.id = id;
         this.workOrderId = workOrderId;
         this.technicianId = technicianId;
         this.clientOperationId = clientOperationId;
+        this.coordinateSource = coordinateSource;
         this.checkinAt = checkinAt;
         this.checkoutAt = checkoutAt;
         this.latitude = latitude;
@@ -53,8 +55,8 @@ public class Visit extends AggregateRoot {
      * Outside the radius the visit is still created with geofenceOk=false — не блокирует.
      */
     public static Visit checkIn(UUID id, UUID workOrderId, UUID technicianId, String clientOperationId,
-                                double latitude, double longitude, GeoPoint storeCoordinates,
-                                int checkinRadiusM, Instant now) {
+                                CoordinateSource coordinateSource, double latitude, double longitude,
+                                GeoPoint storeCoordinates, int checkinRadiusM, Instant now) {
         if (latitude < -90 || latitude > 90) {
             throw new IllegalArgumentException("Широта должна быть в диапазоне [-90; 90]");
         }
@@ -68,17 +70,17 @@ public class Visit extends AggregateRoot {
                 ? new GeoCheck.Geofence(false, null)
                 : GeoCheck.evaluate(latitude, longitude,
                         storeCoordinates.latitude(), storeCoordinates.longitude(), checkinRadiusM);
-        return new Visit(id, workOrderId, technicianId, clientOperationId, now, null,
+        return new Visit(id, workOrderId, technicianId, clientOperationId, coordinateSource, now, null,
                 latitude, longitude, geofence.ok(), geofence.distanceM(), null, VisitStatus.IN_PROGRESS);
     }
 
     /** Rehydration from persistence (no invariants re-checked). */
     public static Visit rehydrate(UUID id, UUID workOrderId, UUID technicianId, String clientOperationId,
-                                  Instant checkinAt, Instant checkoutAt, double latitude, double longitude,
-                                  boolean geofenceOk, Integer distanceM, List<ChecklistEntry> checklistResult,
-                                  VisitStatus status) {
-        return new Visit(id, workOrderId, technicianId, clientOperationId, checkinAt, checkoutAt,
-                latitude, longitude, geofenceOk, distanceM, checklistResult, status);
+                                  CoordinateSource coordinateSource, Instant checkinAt, Instant checkoutAt,
+                                  double latitude, double longitude, boolean geofenceOk, Integer distanceM,
+                                  List<ChecklistEntry> checklistResult, VisitStatus status) {
+        return new Visit(id, workOrderId, technicianId, clientOperationId, coordinateSource, checkinAt,
+                checkoutAt, latitude, longitude, geofenceOk, distanceM, checklistResult, status);
     }
 
     /**
@@ -188,6 +190,11 @@ public class Visit extends AggregateRoot {
 
     public String clientOperationId() {
         return clientOperationId;
+    }
+
+    /** #180: GPS-фикс или введённые техником вручную — честный маркер отчётности. */
+    public CoordinateSource coordinateSource() {
+        return coordinateSource;
     }
 
     public Instant checkinAt() {

@@ -36,13 +36,14 @@ class CheckInE2ETest extends FulfillmentE2EBase {
         mockMvc.perform(post("/api/work-orders/{id}/check-in", data.workOrderId)
                         .header("Authorization", bearer(data.technician()))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(checkInBody(STORE_LAT + 0.0002, STORE_LON + 0.0002, "op-1")))
+                        .content(checkInBody(STORE_LAT + 0.0002, STORE_LON + 0.0002, "op-1", "GPS")))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.id").exists())
                 .andExpect(jsonPath("$.workOrderId").value(data.workOrderId.toString()))
                 .andExpect(jsonPath("$.technicianId").value(data.technicianId.toString()))
                 .andExpect(jsonPath("$.clientOperationId").value("op-1"))
                 .andExpect(jsonPath("$.geofenceOk").value(true))
+                .andExpect(jsonPath("$.coordinateSource").value("GPS"))
                 .andExpect(jsonPath("$.status").value("IN_PROGRESS"))
                 .andExpect(jsonPath("$.distanceM").isNumber());
 
@@ -65,7 +66,7 @@ class CheckInE2ETest extends FulfillmentE2EBase {
         mockMvc.perform(post("/api/work-orders/{id}/check-in", data.workOrderId)
                         .header("Authorization", bearer(data.technician()))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(checkInBody(STORE_LAT + 0.05, STORE_LON, null)))
+                        .content(checkInBody(STORE_LAT + 0.05, STORE_LON, null, "GPS")))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.geofenceOk").value(false))
                 .andExpect(jsonPath("$.distanceM").isNumber());
@@ -87,7 +88,7 @@ class CheckInE2ETest extends FulfillmentE2EBase {
         mockMvc.perform(post("/api/work-orders/{id}/check-in", data.workOrderId)
                         .header("Authorization", bearer(data.technician()))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(checkInBody(STORE_LAT, STORE_LON, null)))
+                        .content(checkInBody(STORE_LAT, STORE_LON, null, "GPS")))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.geofenceOk").value(false))
                 .andExpect(jsonPath("$.distanceM").doesNotExist());
@@ -100,7 +101,7 @@ class CheckInE2ETest extends FulfillmentE2EBase {
         var first = mockMvc.perform(post("/api/work-orders/{id}/check-in", data.workOrderId)
                         .header("Authorization", bearer(data.technician()))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(checkInBody(STORE_LAT, STORE_LON, "op-42")))
+                        .content(checkInBody(STORE_LAT, STORE_LON, "op-42", "GPS")))
                 .andExpect(status().isCreated())
                 .andReturn();
         String visitId = jsonString(first, "id");
@@ -108,7 +109,7 @@ class CheckInE2ETest extends FulfillmentE2EBase {
         var replay = mockMvc.perform(post("/api/work-orders/{id}/check-in", data.workOrderId)
                         .header("Authorization", bearer(data.technician()))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(checkInBody(STORE_LAT, STORE_LON, "op-42")))
+                        .content(checkInBody(STORE_LAT, STORE_LON, "op-42", "GPS")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(visitId))
                 .andExpect(jsonPath("$.clientOperationId").value("op-42"))
@@ -127,13 +128,13 @@ class CheckInE2ETest extends FulfillmentE2EBase {
         mockMvc.perform(post("/api/work-orders/{id}/check-in", data.workOrderId)
                         .header("Authorization", bearer(data.technician()))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(checkInBody(STORE_LAT, STORE_LON, null)))
+                        .content(checkInBody(STORE_LAT, STORE_LON, null, "GPS")))
                 .andExpect(status().isCreated());
 
         mockMvc.perform(post("/api/work-orders/{id}/check-in", data.workOrderId)
                         .header("Authorization", bearer(data.technician()))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(checkInBody(STORE_LAT + 0.0001, STORE_LON, null)))
+                        .content(checkInBody(STORE_LAT + 0.0001, STORE_LON, null, "GPS")))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.containsString("Повторный чек-ин")));
 
@@ -149,7 +150,7 @@ class CheckInE2ETest extends FulfillmentE2EBase {
         mockMvc.perform(post("/api/work-orders/{id}/check-in", data.workOrderId)
                         .header("Authorization", bearer(data.technician2()))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(checkInBody(STORE_LAT, STORE_LON, null)))
+                        .content(checkInBody(STORE_LAT, STORE_LON, null, "GPS")))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.containsString("технику")));
 
@@ -163,7 +164,7 @@ class CheckInE2ETest extends FulfillmentE2EBase {
         mockMvc.perform(post("/api/work-orders/{id}/check-in", data.workOrderId)
                         .header("Authorization", bearer(data.dispatcher()))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(checkInBody(STORE_LAT, STORE_LON, null)))
+                        .content(checkInBody(STORE_LAT, STORE_LON, null, "GPS")))
                 .andExpect(status().isForbidden());
 
         verify(workOrderPort, never()).checkIn(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any());
@@ -191,7 +192,7 @@ class CheckInE2ETest extends FulfillmentE2EBase {
         mockMvc.perform(post("/api/work-orders/{id}/check-in", unknown)
                         .header("Authorization", bearer(data.technician()))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(checkInBody(STORE_LAT, STORE_LON, null)))
+                        .content(checkInBody(STORE_LAT, STORE_LON, null, "GPS")))
                 .andExpect(status().isNotFound());
     }
 
@@ -202,16 +203,100 @@ class CheckInE2ETest extends FulfillmentE2EBase {
         mockMvc.perform(post("/api/work-orders/{id}/check-in", data.workOrderId)
                         .header("Authorization", bearer(data.technician()))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(checkInBody(STORE_LAT, STORE_LON, "op-shared")))
+                        .content(checkInBody(STORE_LAT, STORE_LON, "op-shared", "GPS")))
                 .andExpect(status().isCreated());
 
         // чужой пользователь (техник другой организации) повторяет чужой clientOperationId
         mockMvc.perform(post("/api/work-orders/{id}/check-in", data.workOrderId)
                         .header("Authorization", bearer(data.technician2()))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(checkInBody(STORE_LAT, STORE_LON, "op-shared")))
+                        .content(checkInBody(STORE_LAT, STORE_LON, "op-shared", "GPS")))
                 .andExpect(status().isForbidden());
 
         assertThat(data.count("visit", data.workOrderId)).isEqualTo(1);
+    }
+    // =====================================================================
+    // #180: ручной ввод координат — честный источник (source: GPS | MANUAL)
+    // =====================================================================
+
+    @Test
+    void checkin_manualCoordinates_createsVisitMarkedManual() throws Exception {
+        stubHappyPath();
+
+        mockMvc.perform(post("/api/work-orders/{id}/check-in", data.workOrderId)
+                        .header("Authorization", bearer(data.technician()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"latitude\": " + STORE_LAT + ", \"longitude\": " + STORE_LON
+                                + ", \"source\": \"MANUAL\", \"clientOperationId\": \"op-manual\"}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.coordinateSource").value("MANUAL"))
+                // семантика гео не меняется: geofenceOk считается от введённых координат как раньше
+                .andExpect(jsonPath("$.geofenceOk").value(true));
+
+        String coordinateSource = jdbc.queryForObject(
+                "SELECT coordinate_source FROM visit WHERE work_order_id = ?", String.class, data.workOrderId);
+        assertThat(coordinateSource).isEqualTo("MANUAL");
+        assertThat(payloadOf(outboxEvents("wo.checkin").getFirst()))
+                .containsEntry("coordinateSource", "MANUAL");
+    }
+
+    @Test
+    void checkin_gpsStoresCoordinateSource() throws Exception {
+        stubHappyPath();
+
+        mockMvc.perform(post("/api/work-orders/{id}/check-in", data.workOrderId)
+                        .header("Authorization", bearer(data.technician()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(checkInBody(STORE_LAT + 0.0002, STORE_LON + 0.0002, "op-gps", "GPS")))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.coordinateSource").value("GPS"));
+
+        String coordinateSource = jdbc.queryForObject(
+                "SELECT coordinate_source FROM visit WHERE work_order_id = ?", String.class, data.workOrderId);
+        assertThat(coordinateSource).isEqualTo("GPS");
+        assertThat(payloadOf(outboxEvents("wo.checkin").getFirst()))
+                .containsEntry("coordinateSource", "GPS");
+    }
+
+    @Test
+    void checkin_manualWithAccuracy_badRequest400() throws Exception {
+        stubHappyPath();
+
+        mockMvc.perform(post("/api/work-orders/{id}/check-in", data.workOrderId)
+                        .header("Authorization", bearer(data.technician()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"latitude\": " + STORE_LAT + ", \"longitude\": " + STORE_LON
+                                + ", \"source\": \"MANUAL\", \"accuracyM\": 5}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.containsString("accuracyM")));
+
+        verify(workOrderPort, never()).checkIn(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any());
+        assertThat(data.count("visit", data.workOrderId)).isZero();
+    }
+
+    @Test
+    void checkin_missingSource_badRequest400() throws Exception {
+        stubHappyPath();
+
+        mockMvc.perform(post("/api/work-orders/{id}/check-in", data.workOrderId)
+                        .header("Authorization", bearer(data.technician()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"latitude\": " + STORE_LAT + ", \"longitude\": " + STORE_LON + "}"))
+                .andExpect(status().isBadRequest());
+
+        verify(workOrderPort, never()).checkIn(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any());
+    }
+
+    @Test
+    void checkin_unknownSource_badRequest400() throws Exception {
+        stubHappyPath();
+
+        mockMvc.perform(post("/api/work-orders/{id}/check-in", data.workOrderId)
+                        .header("Authorization", bearer(data.technician()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(checkInBody(STORE_LAT, STORE_LON, null, "NETWORK")))
+                .andExpect(status().isBadRequest());
+
+        verify(workOrderPort, never()).checkIn(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any());
     }
 }

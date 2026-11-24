@@ -85,7 +85,7 @@ class RealWorkOrderPortIntegrationTest extends AbstractIntegrationTest {
         login(data.technician());
 
         var result = visitService.checkIn(data.workOrderId, new VisitService.CheckInCommand(
-                55.7512, 37.6182, "op-real-1", null));
+                55.7512, 37.6182, "op-real-1", ru.storeops.core.fulfillment.domain.CoordinateSource.GPS, null));
 
         assertThat(result.created()).isTrue();
         assertThat(result.visit().geofenceOk()).isTrue();
@@ -105,7 +105,7 @@ class RealWorkOrderPortIntegrationTest extends AbstractIntegrationTest {
         // 1. чек-ин техником (реальный порт)
         login(data.technician());
         var checkIn = visitService.checkIn(data.workOrderId, new VisitService.CheckInCommand(
-                55.7512, 37.6182, "op-real-2", null));
+                55.7512, 37.6182, "op-real-2", ru.storeops.core.fulfillment.domain.CoordinateSource.GPS, null));
 
         // 2. фото до/после (реальный StoragePort)
         visitService.uploadPhoto(checkIn.visit().id(), "PHOTO_BEFORE", new VisitService.PhotoUpload(

@@ -11,6 +11,7 @@ public record VisitSnapshot(
         UUID workOrderId,
         UUID technicianId,
         String clientOperationId,
+        String coordinateSource,
         Instant checkinAt,
         Instant checkoutAt,
         Double latitude,

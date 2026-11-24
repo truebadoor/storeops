@@ -86,10 +86,14 @@ public abstract class FulfillmentE2EBase extends AbstractIntegrationTest {
         return (Map<String, Object>) record.payload().get("payload");
     }
 
-    protected String checkInBody(double latitude, double longitude, String clientOperationId) {
+    /** Тело POST check-in: source обязателен (GPS | MANUAL) — #180, честный источник координат. */
+    protected String checkInBody(double latitude, double longitude, String clientOperationId, String source) {
         StringBuilder body = new StringBuilder()
                 .append("{\"latitude\": ").append(latitude)
                 .append(", \"longitude\": ").append(longitude);
+        if (source != null) {
+            body.append(", \"source\": \"").append(source).append("\"");
+        }
         if (clientOperationId != null) {
             body.append(", \"clientOperationId\": \"").append(clientOperationId).append("\"");
         }

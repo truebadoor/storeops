@@ -38,8 +38,9 @@ public class WorkOrderAggregateLookupAdapter implements WorkOrderAggregateLookup
     public List<VisitSnapshot> visits(UUID workOrderId) {
         List<AttachmentSnapshot> attachments = attachments(workOrderId);
         return jdbc.query("""
-                SELECT id, work_order_id, technician_id, client_operation_id, checkin_at, checkout_at,
-                       latitude, longitude, geofence_ok, distance_m, checklist_result, status
+                SELECT id, work_order_id, technician_id, client_operation_id, coordinate_source,
+                       checkin_at, checkout_at, latitude, longitude, geofence_ok, distance_m,
+                       checklist_result, status
                 FROM visit WHERE work_order_id = ?
                 ORDER BY checkin_at
                 """, (rs, i) -> mapVisit(rs, attachments), workOrderId);
@@ -115,6 +116,7 @@ public class WorkOrderAggregateLookupAdapter implements WorkOrderAggregateLookup
                 UUID.fromString(rs.getString("work_order_id")),
                 UUID.fromString(rs.getString("technician_id")),
                 rs.getString("client_operation_id"),
+                rs.getString("coordinate_source"),
                 rs.getTimestamp("checkin_at").toInstant(),
                 rs.getTimestamp("checkout_at") == null ? null : rs.getTimestamp("checkout_at").toInstant(),
                 rs.getBigDecimal("latitude") == null ? null : rs.getBigDecimal("latitude").doubleValue(),
