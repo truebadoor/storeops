@@ -61,14 +61,16 @@ class VisitTest {
     }
 
     @Test
-    void saveChecklist_storesEntries() {
+    void saveChecklist_freeItems_storesLabelWithoutId() {
         Visit visit = newVisit();
         visit.saveChecklist(List.of(
-                new ChecklistEntry("c1", ChecklistAnswer.OK, null),
-                new ChecklistEntry("c2", ChecklistAnswer.FAIL, "Требует замены")), null);
+                new ChecklistEntry(null, "Замена фильтра", ChecklistAnswer.OK, null),
+                new ChecklistEntry(null, "Проверка температуры", ChecklistAnswer.FAIL, "Требует замены")), null);
 
         assertThat(visit.checklistResult()).hasSize(2);
         assertThat(visit.checklistResult().getFirst().answer()).isEqualTo(ChecklistAnswer.OK);
+        assertThat(visit.checklistResult().getFirst().label()).isEqualTo("Замена фильтра");
+        assertThat(visit.checklistResult().getFirst().id()).isNull();
     }
 
     @Test
@@ -87,14 +89,14 @@ class VisitTest {
                 Map.of("id", "c2", "question", "Вопрос 2"));
 
         assertThatThrownBy(() -> visit.saveChecklist(
-                List.of(new ChecklistEntry("c1", ChecklistAnswer.OK, null)), template))
+                List.of(new ChecklistEntry("c1", null, ChecklistAnswer.OK, null)), template))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("c2");
 
         // полное покрытие — ок
         visit.saveChecklist(List.of(
-                new ChecklistEntry("c1", ChecklistAnswer.OK, null),
-                new ChecklistEntry("c2", ChecklistAnswer.NA, null)), template);
+                new ChecklistEntry("c1", null, ChecklistAnswer.OK, null),
+                new ChecklistEntry("c2", null, ChecklistAnswer.NA, null)), template);
         assertThat(visit.checklistResult()).hasSize(2);
     }
 
@@ -104,29 +106,89 @@ class VisitTest {
         List<Map<String, Object>> template = List.of(Map.of("id", "c1", "question", "Вопрос 1"));
 
         assertThatThrownBy(() -> visit.saveChecklist(
-                List.of(new ChecklistEntry("c99", ChecklistAnswer.OK, null)), template))
+                List.of(new ChecklistEntry("c99", null, ChecklistAnswer.OK, null)), template))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("вне шаблона");
     }
 
     @Test
-    void saveChecklist_duplicateIdsRejected() {
+    void saveChecklist_duplicateTemplateIdsRejected() {
         Visit visit = newVisit();
+        List<Map<String, Object>> template = List.of(Map.of("id", "c1"));
+
         assertThatThrownBy(() -> visit.saveChecklist(List.of(
-                new ChecklistEntry("c1", ChecklistAnswer.OK, null),
-                new ChecklistEntry("c1", ChecklistAnswer.FAIL, null)), null))
+                new ChecklistEntry("c1", null, ChecklistAnswer.OK, null),
+                new ChecklistEntry("c1", null, ChecklistAnswer.FAIL, null)), template))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("Дублирующийся");
     }
 
     @Test
+    void saveChecklist_freeItems_sameLabelAllowed() {
+        // подпись свободного пункта — не ключ: одинаковый текст с разными комментариями валиден
+        Visit visit = newVisit();
+        visit.saveChecklist(List.of(
+                new ChecklistEntry(null, "Проверка двери", ChecklistAnswer.FAIL, "левая"),
+                new ChecklistEntry(null, "Проверка двери", ChecklistAnswer.FAIL, "правая")), null);
+
+        assertThat(visit.checklistResult()).hasSize(2);
+    }
+
+    @Test
+    void saveChecklist_freeItem_requiresLabel() {
+        Visit visit = newVisit();
+
+        for (String noLabel : java.util.Arrays.asList(null, "", "   ")) {
+            List<ChecklistEntry> entries = List.of(new ChecklistEntry(null, noLabel, ChecklistAnswer.OK, null));
+
+            assertThatThrownBy(() -> visit.saveChecklist(entries, null))
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessageContaining("текст");
+            // та же проверка в submit-гейте — по уже сохранённому результату
+            assertThat(Visit.checklistProblems(entries, null)).anyMatch(problem -> problem.contains("текст"));
+        }
+    }
+
+    @Test
+    void saveChecklist_freeItem_withId_rejected() {
+        Visit visit = newVisit();
+        List<ChecklistEntry> entries =
+                List.of(new ChecklistEntry("a1b2c3", "Замена фильтра", ChecklistAnswer.OK, null));
+
+        assertThatThrownBy(() -> visit.saveChecklist(entries, null))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("id");
+        assertThat(Visit.checklistProblems(entries, null)).anyMatch(problem -> problem.contains("id"));
+    }
+
+    @Test
+    void saveChecklist_templateItem_withLabel_rejected() {
+        Visit visit = newVisit();
+        List<Map<String, Object>> template = List.of(Map.of("id", "c1"));
+        List<ChecklistEntry> entries =
+                List.of(new ChecklistEntry("c1", "Своя подпись", ChecklistAnswer.OK, null));
+
+        assertThatThrownBy(() -> visit.saveChecklist(entries, template))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("label");
+        assertThat(Visit.checklistProblems(entries, template)).anyMatch(problem -> problem.contains("label"));
+    }
+
+    @Test
+    void checklistProblems_missingAnswer_namesFreeItemByLabel() {
+        assertThat(Visit.checklistProblems(
+                List.of(new ChecklistEntry(null, "Замена фильтра", null, null)), null))
+                .anyMatch(problem -> problem.contains("Замена фильтра"));
+    }
+
+    @Test
     void saveChecklist_afterCompletion_conflict() {
         Visit visit = newVisit();
-        visit.saveChecklist(List.of(new ChecklistEntry("c1", ChecklistAnswer.OK, null)), null);
+        visit.saveChecklist(List.of(new ChecklistEntry(null, "Замена фильтра", ChecklistAnswer.OK, null)), null);
         visit.complete(NOW.plusSeconds(3600));
 
         assertThatThrownBy(() -> visit.saveChecklist(
-                List.of(new ChecklistEntry("c1", ChecklistAnswer.FAIL, null)), null))
+                List.of(new ChecklistEntry(null, "Замена фильтра", ChecklistAnswer.FAIL, null)), null))
                 .isInstanceOf(DomainRuleViolationException.class);
     }
 
@@ -139,7 +201,7 @@ class VisitTest {
         List<Map<String, Object>> template = List.of(
                 Map.of("id", "c1"), Map.of("id", "c2"));
         List<String> problems = Visit.checklistProblems(
-                List.of(new ChecklistEntry("c1", ChecklistAnswer.OK, null)), template);
+                List.of(new ChecklistEntry("c1", null, ChecklistAnswer.OK, null)), template);
         assertThat(problems).hasSize(1);
         assertThat(problems.getFirst()).contains("c2");
     }

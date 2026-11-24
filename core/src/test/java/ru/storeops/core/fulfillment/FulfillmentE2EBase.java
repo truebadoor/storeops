@@ -1,5 +1,10 @@
 package ru.storeops.core.fulfillment;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -7,6 +12,7 @@ import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
@@ -100,6 +106,33 @@ public abstract class FulfillmentE2EBase extends AbstractIntegrationTest {
                     .append("\", \"answer\": \"").append(idAnswerPairs[i + 1]).append("\"}");
         }
         return "{\"items\": [" + items + "]}";
+    }
+
+    /** Тело PUT checklist со свободными пунктами (наряд без шаблона): {label, answer} — без id. */
+    protected String freeChecklistBody(String... labelAnswerPairs) {
+        StringBuilder items = new StringBuilder();
+        for (int i = 0; i < labelAnswerPairs.length; i += 2) {
+            if (!items.isEmpty()) {
+                items.append(", ");
+            }
+            items.append("{\"label\": \"").append(labelAnswerPairs[i])
+                    .append("\", \"answer\": \"").append(labelAnswerPairs[i + 1]).append("\"}");
+        }
+        return "{\"items\": [" + items + "]}";
+    }
+
+    /** PUT checklist → 400 с фрагментом в detail (или в errors bean-validation); чек-лист не сохранён. */
+    protected void saveChecklistExpect400(UUID visitId, ru.storeops.core.shared.application.port.CurrentUser user,
+                                          String body, String detailFragment) throws Exception {
+        mockMvc.perform(put("/api/visits/{visitId}/checklist", visitId)
+                        .header("Authorization", bearer(user))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.containsString(detailFragment)));
+        Integer saved = jdbc.queryForObject(
+                "SELECT count(checklist_result) FROM visit WHERE id = ?", Integer.class, visitId);
+        assertThat(saved).isZero();
     }
 
     protected UUID uuidFrom(String value) {
