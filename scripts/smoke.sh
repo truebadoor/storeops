@@ -346,7 +346,7 @@ jget 'status'; must_exist 'en-route: статус'
 # 8. Check-in (координаты магазина из сида, сдвиг несколько метров)
 # =====================================================================
 step 'Check-in (POST /api/work-orders/{id}/check-in)'
-req POST "/api/work-orders/$WORK_ORDER_ID/check-in" "$TECH_TOKEN" "{\"latitude\":$CHECKIN_LAT,\"longitude\":$CHECKIN_LON,\"accuracyM\":5,\"clientOperationId\":\"smoke-checkin-$RUN_ID\"}"
+req POST "/api/work-orders/$WORK_ORDER_ID/check-in" "$TECH_TOKEN" "{\"latitude\":$CHECKIN_LAT,\"longitude\":$CHECKIN_LON,\"source\":\"GPS\",\"accuracyM\":5,\"clientOperationId\":\"smoke-checkin-$RUN_ID\"}"
 expect 201 'check-in'
 jget 'id'; must_exist 'check-in: visitId'
 VISIT_ID="$VALUE"
