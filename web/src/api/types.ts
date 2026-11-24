@@ -73,12 +73,11 @@ export interface StatusHistoryEntry {
   occurredAt: string;
 }
 
-/** Ответ пункта чек-листа визита (inline-схема openapi в VisitView.checklistResult). */
-export interface VisitChecklistItem {
-  id?: string;
-  answer?: 'OK' | 'FAIL' | 'NA';
-  comment?: string;
-}
+/** Ответ пункта чек-листа визита (openapi oneOf в VisitView.checklistResult): пункт шаблона
+ *  (id — подпись в WorkOrderView.checklistTemplate) ЛИБО свободный пункт (label, без id). */
+export type VisitChecklistItem =
+  | { id: string; answer: 'OK' | 'FAIL' | 'NA'; comment?: string }
+  | { label: string; answer: 'OK' | 'FAIL' | 'NA'; comment?: string };
 
 /** Статус визита техника (inline-enum openapi в VisitView.status). */
 export type VisitStatus = 'IN_PROGRESS' | 'COMPLETED';
@@ -592,13 +591,12 @@ export interface CheckInRequest {
 /** Вид фото визита (inline-enum openapi в /api/visits/{visitId}/photos). */
 export type PhotoKind = 'PHOTO_BEFORE' | 'PHOTO_AFTER' | 'CHECKLIST_PHOTO';
 
-/** Пункт результата чек-листа — тело PUT /api/visits/{visitId}/checklist (inline-схема openapi). */
-export interface ChecklistItemUpdate {
-  id: string;
-  /** Ответ пункта: OK/FAIL/NA. */
-  answer: 'OK' | 'FAIL' | 'NA';
-  comment?: string;
-}
+/** Пункт результата чек-листа — тело PUT /api/visits/{visitId}/checklist (openapi oneOf): пункт
+ *  шаблона (наряд с шаблоном: id из checklistTemplate, подпись — из шаблона) ЛИБО свободный пункт
+ *  (наряд без шаблона: текст label, без id); ровно одно из двух, иначе 400. */
+export type ChecklistItemUpdate =
+  | { id: string; answer: 'OK' | 'FAIL' | 'NA'; comment?: string }
+  | { label: string; answer: 'OK' | 'FAIL' | 'NA'; comment?: string };
 
 /** Тело PUT /api/visits/{visitId}/checklist (inline-схема openapi): PUT перезаписывает чек-лист целиком. */
 export interface ChecklistUpdateRequest {

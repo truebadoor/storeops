@@ -1,21 +1,21 @@
 {
-  "id": "bd73969a-77cc-4c80-841c-02832169c79a",
+  "id": "87ba3ca2-9c0f-4199-8a2c-0e7e99dedc71",
   "workOrderId": "a0000000-0000-0000-0000-000000000001",
   "technicianId": "80000000-0000-0000-0000-000000000015",
-  "clientOperationId": "w4-1-checkin-demo",
-  "checkinAt": "2026-11-17T16:37:03.532109Z",
+  "clientOperationId": "live-183-free",
+  "checkinAt": "2026-11-24T10:31:29.502486Z",
   "latitude": 55.897045,
   "longitude": 37.429038,
   "geofenceOk": true,
   "distanceM": 6,
   "checklistResult": [
     {
-      "id": "visual",
+      "label": "Внешний осмотр",
       "answer": "OK",
       "comment": "внешних повреждений нет"
     },
     {
-      "id": "temp_check",
+      "label": "Контроль температуры",
       "answer": "OK"
     }
   ],

@@ -291,6 +291,38 @@ describe('WorkOrderDetailsPage: рендер секций по фикстура�
     expect(screen.getByText('Вложений нет')).toBeInTheDocument();
   });
 
+  // #183: у инцидентного наряда шаблона нет — подпись свободного пункта читается из label
+  // пункта (раньше в истории визита был виден только сгенерированный id).
+  it('инцидент без шаблона: чек-лист в истории визита читается текстами пунктов', async () => {
+    const order = wo3 as unknown as WorkOrderView;
+    installAdapter([
+      {
+        ok: true,
+        data: {
+          ...order,
+          checklistTemplate: [],
+          visits: [
+            {
+              ...(order.visits ?? [])[0],
+              checklistResult: [
+                { label: 'Замена фильтра', answer: 'OK' },
+                { label: 'Проверка температуры', answer: 'FAIL', comment: '+12°C' },
+              ],
+            },
+          ],
+        },
+      },
+    ]);
+
+    renderPage();
+
+    expect(await screen.findByText('WO-2026-000003')).toBeInTheDocument();
+    expect(screen.getByText('Замена фильтра')).toBeInTheDocument();
+    expect(screen.getByText('Проверка температуры')).toBeInTheDocument();
+    expect(screen.getByText('+12°C')).toBeInTheDocument();
+    expect(screen.queryByText(/Пункт \d/)).not.toBeInTheDocument();
+  });
+
   it('BREACHED-таймеры: красные метки «Нарушен» и момент нарушения', async () => {
     installAdapter([{ ok: true, data: withBreachedTimers(wo3 as unknown as WorkOrderView) }]);
 

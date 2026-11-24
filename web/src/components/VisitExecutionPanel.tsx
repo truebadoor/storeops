@@ -1,8 +1,9 @@
 // Секция «Выполнение работ» техника в карточке наряда (issue W4-4/#171): активный
 // визит IN_PROGRESS — фото ДО/ПОСЛЕ (multipart через api/visits.uploadPhoto, Bearer из
 // памяти, clientOperationId — UUID на попытку), чек-лист (шаблонный ППР / свободный
-// инцидентный — правило бэка Visit.checklistProblems: все пункты шаблона или ≥1 свой
-// пункт; ответ обязателен у каждого пункта) и запчасти ± (до submit; после — 409 →
+// инцидентный — правило бэка Visit.checklistProblems: все пункты шаблона по id или ≥1 свой
+// пункт текстом (label, без id — #183); ответ обязателен у каждого пункта) и запчасти ± (до
+// submit; после — 409 →
 // тост, кнопки не гейтит фронт — данные могли устареть, инстанция на бэке).
 // Гейтинг секции: пользователь TECHNICIAN, свой наряд (technicianId === user.id),
 // есть активный визит IN_PROGRESS; после submit визит COMPLETED → секция скрыта,
@@ -66,9 +67,9 @@ const ANSWER_OPTIONS: Array<{ label: string; value: ChecklistAnswer }> = [
   { label: 'N/A', value: 'NA' },
 ];
 
-/** Свободный пункт чек-листа инцидента: текст — только UI, в контракт уходит {id, answer, comment?}. */
+/** Свободный пункт чек-листа инцидента (наряд без шаблона): {label, answer, comment?} —
+ *  id у него нет, строка идентифицируется позицией (#183). */
 interface FreeChecklistRow {
-  id: string;
   label: string;
   answer?: ChecklistAnswer;
   comment?: string;
@@ -119,7 +120,7 @@ export function VisitExecutionPanel({ order, onUpdated }: VisitExecutionPanelPro
       setTemplateState(
         Object.fromEntries(
           template.map((item) => {
-            const answered = saved.find((entry) => entry.id === item.id);
+            const answered = saved.find((entry) => 'id' in entry && entry.id === item.id);
             return [item.id, { answer: answered?.answer, comment: answered?.comment ?? '' }];
           }),
         ),
@@ -127,9 +128,7 @@ export function VisitExecutionPanel({ order, onUpdated }: VisitExecutionPanelPro
     } else {
       setFreeRows(
         saved.map((entry) => ({
-          // подпись свободного пункта контрактом не сохраняется — как в read-only (W2-3), показываем id
-          id: entry.id ?? newOperationId(),
-          label: entry.id ?? '',
+          label: 'label' in entry ? entry.label : '',
           answer: entry.answer,
           comment: entry.comment ?? '',
         })),
@@ -141,9 +140,13 @@ export function VisitExecutionPanel({ order, onUpdated }: VisitExecutionPanelPro
     return null;
   }
 
-  /** Пункт к сохранению: answer без null (бэк: «Не указан ответ…»), комментарий — только непустой. */
-  const toChecklistItem = (id: string, state: { answer?: ChecklistAnswer; comment?: string }): ChecklistItemUpdate => ({
-    id,
+  /** Пункт к сохранению: ровно одно из id | label (контракт oneOf), answer без null (бэк:
+   *  «Не указан ответ…»), комментарий — только непустой. */
+  const toChecklistItem = (
+    ref: { id: string } | { label: string },
+    state: { answer?: ChecklistAnswer; comment?: string },
+  ): ChecklistItemUpdate => ({
+    ...ref,
     answer: state.answer as ChecklistAnswer,
     ...(state.comment && state.comment.trim() ? { comment: state.comment.trim() } : null),
   });
@@ -154,8 +157,8 @@ export function VisitExecutionPanel({ order, onUpdated }: VisitExecutionPanelPro
 
   const handleSaveChecklist = () => {
     const items = hasTemplate
-      ? template.map((item) => toChecklistItem(item.id, templateState[item.id] ?? {}))
-      : freeRows.map((row) => toChecklistItem(row.id, row));
+      ? template.map((item) => toChecklistItem({ id: item.id }, templateState[item.id] ?? {}))
+      : freeRows.map((row) => toChecklistItem({ label: row.label.trim() }, row));
     setSavingChecklist(true);
     saveChecklist(activeVisit.id, items)
       .then(() => {
@@ -372,15 +375,16 @@ export function VisitExecutionPanel({ order, onUpdated }: VisitExecutionPanelPro
           ) : (
             <Flex vertical gap={8}>
               {freeRows.map((row, index) => (
-                <Flex key={row.id} vertical gap={4} data-testid={`checklist-item-${row.id}`}>
+                <Flex key={index} vertical gap={4} data-testid={`checklist-item-${index}`}>
                   <Flex gap={8} align="center" wrap="wrap">
                     <Input
                       placeholder="Текст пункта"
                       value={row.label}
+                      maxLength={200}
                       aria-label={`Текст пункта ${index + 1}`}
                       onChange={(event) =>
                         setFreeRows((prev) =>
-                          prev.map((item) => (item.id === row.id ? { ...item, label: event.target.value } : item)),
+                          prev.map((item, i) => (i === index ? { ...item, label: event.target.value } : item)),
                         )
                       }
                       style={{ flex: '1 1 200px' }}
@@ -390,7 +394,7 @@ export function VisitExecutionPanel({ order, onUpdated }: VisitExecutionPanelPro
                       value={row.answer ?? ''}
                       onChange={(value) =>
                         setFreeRows((prev) =>
-                          prev.map((item) => (item.id === row.id ? { ...item, answer: answerOf(value) } : item)),
+                          prev.map((item, i) => (i === index ? { ...item, answer: answerOf(value) } : item)),
                         )
                       }
                     />
@@ -399,7 +403,7 @@ export function VisitExecutionPanel({ order, onUpdated }: VisitExecutionPanelPro
                       danger
                       icon={<DeleteOutlined />}
                       aria-label="Удалить пункт"
-                      onClick={() => setFreeRows((prev) => prev.filter((item) => item.id !== row.id))}
+                      onClick={() => setFreeRows((prev) => prev.filter((_, i) => i !== index))}
                     />
                   </Flex>
                   <Input
@@ -407,7 +411,7 @@ export function VisitExecutionPanel({ order, onUpdated }: VisitExecutionPanelPro
                     value={row.comment ?? ''}
                     onChange={(event) =>
                       setFreeRows((prev) =>
-                        prev.map((item) => (item.id === row.id ? { ...item, comment: event.target.value } : item)),
+                        prev.map((item, i) => (i === index ? { ...item, comment: event.target.value } : item)),
                       )
                     }
                     allowClear
@@ -423,7 +427,7 @@ export function VisitExecutionPanel({ order, onUpdated }: VisitExecutionPanelPro
                 <Button
                   icon={<PlusOutlined />}
                   onClick={() =>
-                    setFreeRows((prev) => [...prev, { id: newOperationId(), label: '', answer: undefined, comment: '' }])
+                    setFreeRows((prev) => [...prev, { label: '', answer: undefined, comment: '' }])
                   }
                 >
                   Добавить пункт
