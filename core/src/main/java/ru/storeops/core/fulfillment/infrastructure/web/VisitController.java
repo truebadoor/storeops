@@ -73,7 +73,7 @@ public class VisitController {
     public VisitView saveChecklist(@PathVariable UUID visitId,
                                    @Valid @RequestBody ChecklistUpdateRequest request) {
         List<ChecklistEntry> entries = request.items().stream()
-                .map(item -> new ChecklistEntry(item.id(), ChecklistAnswer.parse(item.answer()), item.comment()))
+                .map(item -> new ChecklistEntry(item.id(), item.label(), ChecklistAnswer.parse(item.answer()), item.comment()))
                 .toList();
         Visit visit = visitService.saveChecklist(visitId, entries);
         return VisitView.from(visit, attachments.findByVisitId(visit.id()));

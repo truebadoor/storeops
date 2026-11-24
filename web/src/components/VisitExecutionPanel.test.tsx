@@ -1,7 +1,7 @@
 // Юнит-тесты секции «Выполнение работ» техника (issue W4-4/#171): гейтинг (техник +
 // свой наряд + активный визит IN_PROGRESS; после submit — скрыта), чек-лист по шаблону
 // (предзаполнение из visit.checklistResult, блокировка сохранения без ответов, PUT payload
-// 1:1 контракту) и свободный (добавить/удалить пункт, id генерируется, ≥1 пункт), фото
+// 1:1 контракту) и свободный (добавить/удалить пункт, текст пункта = label без id, ≥1 пункт), фото
 // ДО/ПОСЛЕ (multipart: kind + clientOperationId на попытку; 413 → тост), запчасти
 // (валидация модала, addPart payload, удаление только своей записи; 409 → тост).
 // Сеть не используется — pageAdapter отвечает по URL (pageAdapter W3-3).
@@ -148,6 +148,13 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f
 /** Файл для input[type=file] (JSdom: подстановка в files события change). */
 function pngFile(name: string): File {
   return new File([new Uint8Array([137, 80, 78, 71])], name, { type: 'image/png' });
+}
+
+/** Выбранный ответ строки чек-листа. В тестовой сборке rc-util (useId) отдаёт всем Segmented
+ *  одно имя radio — «test-id», — jsdom считает их одной группой, и `.checked` остаётся только
+ *  у последней отмеченной строки (в production имя уникально). Состояние читаем по классу пункта. */
+function selectedAnswer(row: HTMLElement): string | null {
+  return row.querySelector('.ant-segmented-item-selected')?.textContent ?? null;
 }
 
 /** Загрузка фото через скрытый input AntD Upload (мобильная камера = capture). */
@@ -312,18 +319,18 @@ describe('VisitExecutionPanel: свободный чек-лист (инциде�
     installRoutes();
     renderPanel(orderWith({ checklistTemplate: [] }));
 
-    expect(screen.queryByTestId(/checklist-item-/)).not.toBeInTheDocument();
+    expect(screen.queryByTestId(/^checklist-item-/)).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Сохранить чек-лист' })).toBeDisabled();
 
     fireEvent.click(screen.getByRole('button', { name: /Добавить пункт/ }));
 
-    const row = screen.getByTestId(/checklist-item-/);
+    const row = screen.getByTestId('checklist-item-0');
     expect(within(row).getByPlaceholderText('Текст пункта')).toBeInTheDocument();
     // строка без ответа — сохранение по-прежнему заблокировано
     expect(screen.getByRole('button', { name: 'Сохранить чек-лист' })).toBeDisabled();
   });
 
-  it('два пункта с ответами → PUT: ≥1 пункт, id сгенерированы (UUID v4), payload 1:1', async () => {
+  it('два пункта с ответами → PUT: {label, answer, comment} без id, payload 1:1 контракту', async () => {
     installRoutes();
     const onUpdated = vi.fn();
     renderPanel(orderWith({ checklistTemplate: null }), onUpdated);
@@ -331,14 +338,23 @@ describe('VisitExecutionPanel: свободный чек-лист (инциде�
     fireEvent.click(screen.getByRole('button', { name: /Добавить пункт/ }));
     fireEvent.click(screen.getByRole('button', { name: /Добавить пункт/ }));
 
-    const rows = screen.getAllByTestId(/checklist-item-/);
-    expect(rows).toHaveLength(2);
+    expect(screen.getAllByTestId(/^checklist-item-/)).toHaveLength(2);
+    // свободный пункт идентифицируется позицией — отдельного id у него нет (#183)
+    expect(screen.getByTestId('checklist-item-0')).toBeInTheDocument();
+    expect(screen.getByTestId('checklist-item-1')).toBeInTheDocument();
 
-    fireEvent.change(within(rows[0]).getByPlaceholderText('Текст пункта'), { target: { value: 'Замена фильтра' } });
-    fireEvent.click(within(rows[0]).getByRole('radio', { name: 'OK' }));
-    fireEvent.change(within(rows[0]).getByPlaceholderText('Комментарий (опционально)'), { target: { value: 'норм' } });
-    fireEvent.change(within(rows[1]).getByPlaceholderText('Текст пункта'), { target: { value: 'Осмотр установки' } });
-    fireEvent.click(within(rows[1]).getByRole('radio', { name: 'FAIL' }));
+    fireEvent.change(within(screen.getByTestId('checklist-item-0')).getByPlaceholderText('Текст пункта'), {
+      target: { value: '  Замена фильтра  ' },
+    });
+    fireEvent.click(within(screen.getByTestId('checklist-item-0')).getByRole('radio', { name: 'OK' }));
+    fireEvent.change(
+      within(screen.getByTestId('checklist-item-0')).getByPlaceholderText('Комментарий (опционально)'),
+      { target: { value: 'норм' } },
+    );
+    fireEvent.change(within(screen.getByTestId('checklist-item-1')).getByPlaceholderText('Текст пункта'), {
+      target: { value: 'Осмотр установки' },
+    });
+    fireEvent.click(within(screen.getByTestId('checklist-item-1')).getByRole('radio', { name: 'FAIL' }));
 
     fireEvent.click(screen.getByRole('button', { name: 'Сохранить чек-лист' }));
 
@@ -347,17 +363,56 @@ describe('VisitExecutionPanel: свободный чек-лист (инциде�
     });
     const call = callsTo(seen, `/api/visits/${VISIT_ID}/checklist`)[0];
     expect(call.method).toBe('put');
-    const payload = JSON.parse(call.data as string) as {
-      items: Array<{ id: string; answer: string; comment?: string }>;
-    };
-    expect(payload.items).toHaveLength(2);
-    const [first, second] = payload.items;
-    expect(first.id).toMatch(UUID_RE);
-    expect(second.id).toMatch(UUID_RE);
-    expect(first.id).not.toBe(second.id);
-    expect(first).toEqual({ id: first.id, answer: 'OK', comment: 'норм' });
-    expect(second).toEqual({ id: second.id, answer: 'FAIL' });
+    expect(call.url).toBe(`/api/visits/${VISIT_ID}/checklist`);
+    // axios передаёт в адаптер уже сериализованное тело (JSON-строка) — парсим; текст — как
+    // комментарий, обрезан по краям.
+    expect(JSON.parse(call.data as string)).toEqual({
+      items: [
+        { label: 'Замена фильтра', answer: 'OK', comment: 'норм' },
+        { label: 'Осмотр установки', answer: 'FAIL' },
+      ],
+    });
     await waitFor(() => expect(onUpdated).toHaveBeenCalledTimes(1));
+  });
+
+  // #183: до контракта label текст свободного пункта жил только в форме — после перечитывания
+  // карточки (фото, запчасть) техник видел в поле сырой UUID.
+  it('предзаполнение из visit.checklistResult: после перечитывания карточки тексты пунктов на месте', () => {
+    installRoutes();
+    renderPanel(
+      orderWith({
+        checklistTemplate: [],
+        visits: [
+          {
+            ...visitInProgress,
+            checklistResult: [
+              { label: 'Замена фильтра', answer: 'OK', comment: 'норм' },
+              { label: 'Осмотр установки', answer: 'FAIL' },
+            ],
+          },
+        ],
+      }),
+    );
+
+    const first = screen.getByTestId('checklist-item-0');
+    expect(within(first).getByPlaceholderText('Текст пункта')).toHaveValue('Замена фильтра');
+    expect(selectedAnswer(first)).toBe('OK');
+    expect(within(first).getByPlaceholderText('Комментарий (опционально)')).toHaveValue('норм');
+    const second = screen.getByTestId('checklist-item-1');
+    expect(within(second).getByPlaceholderText('Текст пункта')).toHaveValue('Осмотр установки');
+    expect(selectedAnswer(second)).toBe('FAIL');
+  });
+
+  it('текст пункта ограничен 200 символами — предел контракта недостижим из UI', () => {
+    installRoutes();
+    renderPanel(orderWith({ checklistTemplate: [] }));
+
+    fireEvent.click(screen.getByRole('button', { name: /Добавить пункт/ }));
+
+    expect(within(screen.getByTestId('checklist-item-0')).getByPlaceholderText('Текст пункта')).toHaveAttribute(
+      'maxlength',
+      '200',
+    );
   });
 
   it('«Удалить пункт» убирает строку; после удаления единственного пункта сохранение снова заблокировано', () => {
@@ -365,12 +420,38 @@ describe('VisitExecutionPanel: свободный чек-лист (инциде�
     renderPanel(orderWith({ checklistTemplate: [] }));
 
     fireEvent.click(screen.getByRole('button', { name: /Добавить пункт/ }));
-    expect(screen.getAllByTestId(/checklist-item-/)).toHaveLength(1);
+    expect(screen.getAllByTestId(/^checklist-item-/)).toHaveLength(1);
 
-    fireEvent.click(within(screen.getByTestId(/checklist-item-/)).getByRole('button', { name: 'Удалить пункт' }));
+    fireEvent.click(within(screen.getByTestId('checklist-item-0')).getByRole('button', { name: 'Удалить пункт' }));
 
-    expect(screen.queryByTestId(/checklist-item-/)).not.toBeInTheDocument();
+    expect(screen.queryByTestId(/^checklist-item-/)).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Сохранить чек-лист' })).toBeDisabled();
+  });
+
+  it('удаление пункта посередине не путает тексты в остальных строках', () => {
+    installRoutes();
+    renderPanel(orderWith({ checklistTemplate: [] }));
+
+    const addRowWithText = (text: string, answer: string): void => {
+      fireEvent.click(screen.getByRole('button', { name: /Добавить пункт/ }));
+      const rows = screen.getAllByTestId(/^checklist-item-/);
+      fireEvent.change(within(rows[rows.length - 1]).getByPlaceholderText('Текст пункта'), {
+        target: { value: text },
+      });
+      fireEvent.click(within(rows[rows.length - 1]).getByRole('radio', { name: answer }));
+    };
+    addRowWithText('Первый', 'OK');
+    addRowWithText('Второй', 'FAIL');
+    addRowWithText('Третий', 'N/A');
+
+    fireEvent.click(within(screen.getByTestId('checklist-item-1')).getByRole('button', { name: 'Удалить пункт' }));
+
+    const texts = screen
+      .getAllByPlaceholderText('Текст пункта')
+      .map((input) => (input as HTMLInputElement).value);
+    expect(texts).toEqual(['Первый', 'Третий']);
+    // ответы сдвинувшихся строк не перепутались вместе с текстами
+    expect(screen.getAllByTestId(/^checklist-item-/).map(selectedAnswer)).toEqual(['OK', 'N/A']);
   });
 
   it('пункты без текста или без ответа блокируют сохранение (answer без null)', () => {
@@ -378,7 +459,7 @@ describe('VisitExecutionPanel: свободный чек-лист (инциде�
     renderPanel(orderWith({ checklistTemplate: [] }));
 
     fireEvent.click(screen.getByRole('button', { name: /Добавить пункт/ }));
-    const row = screen.getByTestId(/checklist-item-/);
+    const row = screen.getByTestId('checklist-item-0');
 
     // ответ есть, текста нет
     fireEvent.click(within(row).getByRole('radio', { name: 'OK' }));
@@ -387,6 +468,10 @@ describe('VisitExecutionPanel: свободный чек-лист (инциде�
     // текст появился, ответ убран — тоже блокировка
     fireEvent.change(within(row).getByPlaceholderText('Текст пункта'), { target: { value: 'Проверка' } });
     expect(screen.getByRole('button', { name: 'Сохранить чек-лист' })).toBeEnabled();
+
+    // только пробелы — текста по-прежнему нет
+    fireEvent.change(within(row).getByPlaceholderText('Текст пункта'), { target: { value: '   ' } });
+    expect(screen.getByRole('button', { name: 'Сохранить чек-лист' })).toBeDisabled();
   });
 });
 

@@ -128,7 +128,8 @@ const partColumns: ColumnsType<PartConsumptionView> = [
   },
 ];
 
-/** Чек-лист визита: подписи пунктов — из шаблона наряда (checklistTemplate), сам ответ — тегом. */
+/** Чек-лист визита: подпись свободного пункта — его label, пункта шаблона — из checklistTemplate
+ *  наряда; сам ответ — тегом. */
 function VisitChecklist({
   items,
   template,
@@ -145,8 +146,10 @@ function VisitChecklist({
       {items.map((item, index) => {
         const answer = item.answer ? ANSWER_TAGS[item.answer] : undefined;
         return (
-          <Space key={item.id ?? index} size={8} wrap>
-            <Typography.Text>{labels.get(item.id ?? '') ?? item.id ?? `Пункт ${index + 1}`}</Typography.Text>
+          <Space key={'label' in item ? index : item.id} size={8} wrap>
+            <Typography.Text>
+              {'label' in item ? item.label : (labels.get(item.id) ?? `Пункт ${index + 1}`)}
+            </Typography.Text>
             {answer ? <Tag color={answer.color}>{answer.label}</Tag> : null}
             {item.comment ? (
               <Typography.Text type="secondary">{item.comment}</Typography.Text>

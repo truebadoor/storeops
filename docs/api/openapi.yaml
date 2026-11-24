@@ -1254,19 +1254,21 @@ paths:
               properties:
                 items:
                   type: array
+                  description: >-
+                    Режим задаёт шаблон наряда: при непустом WorkOrderView.checklistTemplate — только
+                    пункты шаблона (все, по id), иначе — только свободные пункты (label, без id).
+                    PUT перезаписывает чек-лист целиком.
                   items:
-                    type: object
-                    required: [id]
-                    properties:
-                      id: { type: string }
-                      answer: { type: string, enum: [OK, FAIL, NA] }
-                      comment: { type: string }
+                    oneOf:
+                      - { $ref: '#/components/schemas/TemplateChecklistAnswer' }
+                      - { $ref: '#/components/schemas/FreeChecklistAnswer' }
       responses:
         '200':
           description: OK
           content:
             application/json:
               schema: { $ref: '#/components/schemas/VisitView' }
+        '400': { $ref: '#/components/responses/Problem' }   # id|label не по режиму или оба сразу, пустой/длиннее 200 label, неполный или чужой id шаблона, ответ вне OK/FAIL/NA
 
   /api/visits/{visitId}/parts:
     post:
@@ -1994,6 +1996,28 @@ components:
         escalatedLevel: { type: integer }
         breachedAt: { type: string, format: date-time, nullable: true }
 
+    TemplateChecklistAnswer:
+      title: Пункт шаблона (наряд с непустым checklistTemplate)
+      description: Ответ на пункт шаблона наряда; подпись пункта — из WorkOrderView.checklistTemplate (id), своего label нет.
+      type: object
+      required: [id, answer]
+      additionalProperties: false
+      properties:
+        id: { type: string, maxLength: 128 }
+        answer: { type: string, enum: [OK, FAIL, NA] }
+        comment: { type: string, maxLength: 1000 }
+
+    FreeChecklistAnswer:
+      title: Свободный пункт (наряд без шаблона — инцидент)
+      description: Ответ на свободный пункт чек-листа — текст, как ввёл техник; id у свободного пункта нет.
+      type: object
+      required: [label, answer]
+      additionalProperties: false
+      properties:
+        label: { type: string, minLength: 1, maxLength: 200, pattern: '\S', description: Текст пункта, как ввёл техник (не только пробелы) }
+        answer: { type: string, enum: [OK, FAIL, NA] }
+        comment: { type: string, maxLength: 1000 }
+
     VisitView:
       type: object
       required: [id, workOrderId, technicianId, checkinAt, geofenceOk, status]
@@ -2011,11 +2035,9 @@ components:
         checklistResult:
           type: array
           items:
-            type: object
-            properties:
-              id: { type: string }
-              answer: { type: string, enum: [OK, FAIL, NA] }
-              comment: { type: string }
+            oneOf:
+              - { $ref: '#/components/schemas/TemplateChecklistAnswer' }
+              - { $ref: '#/components/schemas/FreeChecklistAnswer' }
         status: { type: string, enum: [IN_PROGRESS, COMPLETED] }
         attachments:
           type: array

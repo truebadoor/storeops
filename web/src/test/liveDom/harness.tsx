@@ -75,10 +75,34 @@ export function liveProblems(): readonly ProblemToast[] {
   return problems;
 }
 
+/** Живой DOM-прогон выполняется в ДЕСКТОП-раскладке (≥lg): глобальная заглушка matchMedia
+ *  (src/test/setup.ts) отвечает «всегда узкий экран», а с #181 на <lg Sider не рендерится —
+ *  меню живёт в закрытом Drawer, и loginAt не дождался бы рельсы (#274).
+ *  (min-width: …) → true, (max-width: …) → false: все брейкпоинты от sm «широкие»,
+ *  Grid.useBreakpoint().lg = true. Мобильная ветка (гамбургер + Drawer) покрыта
+ *  юнит-тестами AppLayout («мобильный: …»). */
+function stubDesktopMedia(): void {
+  vi.stubGlobal(
+    'matchMedia',
+    (query: string): MediaQueryList =>
+      ({
+        matches: query.includes('min-width'),
+        media: query,
+        onchange: null,
+        addListener: () => {},
+        removeListener: () => {},
+        addEventListener: () => {},
+        removeEventListener: () => {},
+        dispatchEvent: () => false,
+      }) as unknown as MediaQueryList,
+  );
+}
+
 /** Логин через форму + ожидание, что кабинет действительно смонтирован. */
 export async function loginAt(path: string, username: string): Promise<void> {
   cleanup();
   clearToken();
+  stubDesktopMedia();
   render(
     <MemoryRouter initialEntries={[path]}>
       <App />
@@ -93,6 +117,8 @@ export async function loginAt(path: string, username: string): Promise<void> {
   await waitFor(() => expect(screen.queryByLabelText('Имя пользователя')).not.toBeInTheDocument(), {
     timeout: 5_000,
   });
+  // #274: прогон в десктоп-ветке layout (см. stubDesktopMedia) — кабинет смонтирован,
+  // когда на месте рельса Sider с меню.
   await waitFor(() => expect(document.querySelector('.ant-layout-sider')).not.toBeNull(), {
     timeout: 5_000,
   });

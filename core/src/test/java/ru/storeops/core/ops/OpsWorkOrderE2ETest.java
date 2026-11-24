@@ -420,6 +420,28 @@ class OpsWorkOrderE2ETest extends OpsE2eBase {
     }
 
     @Test
+    void get_freeChecklistItem_returnsLabelWithoutId() throws Exception {
+        // #183: инцидентный наряд без шаблона — свободный пункт хранится текстом; в агрегате
+        // карточки он читается как {label, answer} — подпись видна диспетчеру и директору
+        jdbc.update("""
+                INSERT INTO visit (id, work_order_id, technician_id, checkin_at, latitude,
+                                   longitude, geofence_ok, checklist_result, status)
+                VALUES (?, ?, ?, '2026-11-09T11:30:00Z', 55.751, 37.618, true,
+                        '[{"label":"Замена фильтра","answer":"OK"},{"label":"Проверка температуры","answer":"FAIL","comment":"+12°C"}]',
+                        'COMPLETED')
+                """, UUID.randomUUID(), woId, d.tech1Id());
+
+        mockMvc.perform(get("/api/work-orders/{id}", woId)
+                        .header("Authorization", "Bearer " + dispatcherToken()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.visits[0].checklistResult[0].label").value("Замена фильтра"))
+                .andExpect(jsonPath("$.visits[0].checklistResult[0].answer").value("OK"))
+                .andExpect(jsonPath("$.visits[0].checklistResult[0].id").doesNotExist())
+                .andExpect(jsonPath("$.visits[0].checklistResult[1].answer").value("FAIL"))
+                .andExpect(jsonPath("$.visits[0].checklistResult[1].comment").value("+12°C"));
+    }
+
+    @Test
     void get_unknownId404() throws Exception {
         mockMvc.perform(get("/api/work-orders/{id}", UUID.randomUUID())
                         .header("Authorization", "Bearer " + dispatcherToken()))

@@ -360,7 +360,8 @@ echo "    visit=$VISIT_ID"
 # 9. Checklist
 # =====================================================================
 step 'Checklist (PUT /api/visits/{visitId}/checklist)'
-req PUT "/api/visits/$VISIT_ID/checklist" "$TECH_TOKEN" '{"items":[{"id":"visual","answer":"OK"},{"id":"temp_check","answer":"OK","comment":"smoke: параметры в норме"}]}'
+# #183: наряд-инцидент без шаблона — свободные пункты идут текстом (label), без id
+req PUT "/api/visits/$VISIT_ID/checklist" "$TECH_TOKEN" '{"items":[{"label":"Внешний осмотр","answer":"OK"},{"label":"Контроль температуры","answer":"OK","comment":"smoke: параметры в норме"}]}'
 expect 200 'checklist'
 
 # =====================================================================

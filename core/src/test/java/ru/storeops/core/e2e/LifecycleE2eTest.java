@@ -226,7 +226,7 @@ class LifecycleE2eTest extends AbstractIntegrationTest {
                         .header("Authorization", "Bearer " + techToken())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"items": [{"id": "c1", "answer": "OK"}, {"id": "c2", "answer": "FAIL", "comment": "потёк уплотнитель"}]}
+                                {"items": [{"label": "Проверка конденсатора", "answer": "OK"}, {"label": "Проверка уплотнителя двери", "answer": "FAIL", "comment": "потёк уплотнитель"}]}
                                 """))
                 .andExpect(status().isOk());
         mockMvc.perform(post("/api/visits/{visitId}/parts", visitId)

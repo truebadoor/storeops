@@ -170,11 +170,75 @@ class VisitWorkE2ETest extends FulfillmentE2EBase {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(data.visitId.toString()))
                 .andExpect(jsonPath("$.checklistResult.length()").value(2))
-                .andExpect(jsonPath("$.checklistResult[0].answer").value("OK"));
+                .andExpect(jsonPath("$.checklistResult[0].answer").value("OK"))
+                // пункт шаблона хранится без подписи — текст берётся из шаблона наряда
+                .andExpect(jsonPath("$.checklistResult[0].label").doesNotExist());
 
         String checklist = jdbc.queryForObject(
                 "SELECT checklist_result::text FROM visit WHERE id = ?", String.class, data.visitId);
-        assertThat(checklist).contains("\"c1\"").contains("\"FAIL\"").contains("\"c2\"");
+        assertThat(checklist).contains("\"c1\"").contains("\"FAIL\"").contains("\"c2\"").doesNotContain("label");
+    }
+
+    @Test
+    void saveChecklist_freeItems_storesLabelWithoutId() throws Exception {
+        // инцидентный наряд: шаблона нет — пункты свободные, текст хранится и возвращается (#183)
+        mockMvc.perform(put("/api/visits/{visitId}/checklist", data.visitId)
+                        .header("Authorization", bearer(data.technician()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"items": [{"label": "Замена фильтра", "answer": "OK"},
+                                           {"label": "Проверка температуры", "answer": "FAIL", "comment": "+12°C"}]}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.checklistResult.length()").value(2))
+                .andExpect(jsonPath("$.checklistResult[0].label").value("Замена фильтра"))
+                .andExpect(jsonPath("$.checklistResult[0].answer").value("OK"))
+                .andExpect(jsonPath("$.checklistResult[0].id").doesNotExist())
+                .andExpect(jsonPath("$.checklistResult[1].comment").value("+12°C"));
+
+        String checklist = jdbc.queryForObject(
+                "SELECT checklist_result::text FROM visit WHERE id = ?", String.class, data.visitId);
+        assertThat(checklist).contains("\"label\"").doesNotContain("\"id\"");
+    }
+
+    @Test
+    void saveChecklist_freeItem_withoutLabel_400() throws Exception {
+        saveChecklistExpect400(data.visitId, data.technician(),
+                "{\"items\": [{\"answer\": \"OK\"}]}", "текст");
+    }
+
+    @Test
+    void saveChecklist_freeItem_blankLabel_400() throws Exception {
+        saveChecklistExpect400(data.visitId, data.technician(),
+                freeChecklistBody("   ", "OK"), "текст");
+    }
+
+    @Test
+    void saveChecklist_freeItem_withId_400() throws Exception {
+        // ровно одно из двух: свободный пункт идёт текстом, id при отсутствии шаблона — ошибка контракта
+        saveChecklistExpect400(data.visitId, data.technician(),
+                "{\"items\": [{\"id\": \"a1b2c3\", \"label\": \"Замена фильтра\", \"answer\": \"OK\"}]}", "id");
+    }
+
+    @Test
+    void saveChecklist_labelTooLong_400() throws Exception {
+        mockMvc.perform(put("/api/visits/{visitId}/checklist", data.visitId)
+                        .header("Authorization", bearer(data.technician()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"items\": [{\"label\": \"" + "я".repeat(201) + "\", \"answer\": \"OK\"}]}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[0]").value(
+                        org.hamcrest.Matchers.containsString("items[0].label")));
+    }
+
+    @Test
+    void saveChecklist_templateItem_withLabel_400() throws Exception {
+        // при шаблоне подпись — только из шаблона; своя подпись у пункта шаблона недопустима
+        when(workOrderPort.snapshot(data.workOrderId)).thenReturn(data.snapshot("IN_PROGRESS",
+                List.of(Map.of("id", "c1"))));
+
+        saveChecklistExpect400(data.visitId, data.technician(),
+                "{\"items\": [{\"id\": \"c1\", \"label\": \"Своя подпись\", \"answer\": \"OK\"}]}", "label");
     }
 
     @Test
@@ -222,7 +286,7 @@ class VisitWorkE2ETest extends FulfillmentE2EBase {
         mockMvc.perform(put("/api/visits/{visitId}/checklist", data.visitId)
                         .header("Authorization", bearer(data.technician()))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(checklistBody("c1", "MAYBE")))
+                        .content(freeChecklistBody("Замена фильтра", "MAYBE")))
                 .andExpect(status().isBadRequest());
     }
 
@@ -231,7 +295,7 @@ class VisitWorkE2ETest extends FulfillmentE2EBase {
         mockMvc.perform(put("/api/visits/{visitId}/checklist", data.visitId)
                         .header("Authorization", bearer(data.technician2()))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(checklistBody("c1", "OK")))
+                        .content(freeChecklistBody("Замена фильтра", "OK")))
                 .andExpect(status().isForbidden());
     }
 

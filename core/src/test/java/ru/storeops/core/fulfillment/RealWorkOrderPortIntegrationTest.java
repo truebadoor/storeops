@@ -113,10 +113,10 @@ class RealWorkOrderPortIntegrationTest extends AbstractIntegrationTest {
         visitService.uploadPhoto(checkIn.visit().id(), "PHOTO_AFTER", new VisitService.PhotoUpload(
                 "after.jpg", "image/jpeg", "after".getBytes(StandardCharsets.UTF_8)));
 
-        // 3. чек-лист (шаблон у наряда отсутствует — достаточно непустого списка)
+        // 3. чек-лист (шаблон у наряда отсутствует — свободные пункты идут текстом, #183)
         visitService.saveChecklist(checkIn.visit().id(), List.of(
-                new ChecklistEntry("step-1", ChecklistAnswer.OK, null),
-                new ChecklistEntry("step-2", ChecklistAnswer.NA, "Не применимо")));
+                new ChecklistEntry(null, "Проверка конденсатора", ChecklistAnswer.OK, null),
+                new ChecklistEntry(null, "Проверка уплотнителя", ChecklistAnswer.NA, "Не применимо")));
 
         // 4. submit через реальный порт: IN_PROGRESS → SUBMITTED
         WorkOrderSnapshot submitted = visitService.submit(data.workOrderId,

@@ -114,7 +114,7 @@ MINGW64 ломает UTF-8 → бэк 400 на битом JSON; первый п�
 | `visit-checkin-201.json` | `POST /api/work-orders/{WO-1}/check-in` (tech-servis-1, EN_ROUTE → IN_PROGRESS, координаты магазина ALFA-001 со сдвигом ~6 м) → 201 VisitView, `geofenceOk=true` | `curl -s -X POST "$API/api/work-orders/a0000000-…-0001/check-in" -H "Authorization: Bearer <tech-servis-1-token>" -H "Content-Type: application/json" -d '{"latitude":55.897045,"longitude":37.429038,"accuracyM":5,"clientOperationId":"w4-1-checkin-demo"}'` |
 | `visit-checkin-201-geofence-false.json` | тот же чек-ин с координатами центра Москвы (~19,6 км от магазина) → 201 VisitView, `geofenceOk=false` (визит создаётся, попадает в отчёт) | `curl -s -X POST "$API/api/work-orders/{id}/check-in" -H "Authorization: Bearer <tech-servis-1-token>" -H "Content-Type: application/json" -d '{"latitude":55.7558,"longitude":37.6173,"accuracyM":30,"clientOperationId":"w4-1-checkin-far-demo"}'` |
 | `visit-checkin-409-invalid-status.json` | чек-ин на наряде в статусе ASSIGNED → 409 (невалидный статус, мутации нет) | `curl -s -X POST "$API/api/work-orders/{assigned-id}/check-in" -H "Authorization: Bearer <tech-servis-1-token>" -H "Content-Type: application/json" -d '{"latitude":55.897045,"longitude":37.429038,"clientOperationId":"w4-1-checkin-invalid-status"}'` |
-| `visit-checklist-200.json` | `PUT /api/visits/{visitId}/checklist` (свой визит, инцидентный наряд — шаблон пустой, id произвольные) → 200 VisitView с `checklistResult` (2 пункта) | `curl -s -X PUT "$API/api/visits/{visit-id}/checklist" -H "Authorization: Bearer <tech-servis-1-token>" -H "Content-Type: application/json" -d '{"items":[{"id":"visual","answer":"OK","comment":"внешних повреждений нет"},{"id":"temp_check","answer":"OK"}]}'` |
+| `visit-checklist-200.json` | `PUT /api/visits/{visitId}/checklist` (свой визит, инцидентный наряд WO-1 без шаблона — свободные пункты текстом, #183) → 200 VisitView с `checklistResult` (2 пункта `{label, answer, comment?}`, без id); переснята 2026-11-24 на изолированном стенде `stand.sh up --fresh` | `curl -s -X PUT "$API/api/visits/{visit-id}/checklist" -H "Authorization: Bearer <tech-servis-1-token>" -H "Content-Type: application/json" --data-binary @body.json (`{"items":[{"label":"Внешний осмотр","answer":"OK","comment":"внешних повреждений нет"},{"label":"Контроль температуры","answer":"OK"}]}`) |
 | `visit-photo-201.json` | `POST /api/visits/{visitId}/photos` multipart (PNG 480×320 сплошной заливки, 1209 байт, как `make_png` в smoke.sh) → 201 AttachmentView | `curl -s -X POST "$API/api/visits/{visit-id}/photos" -H "Authorization: Bearer <tech-servis-1-token>" -F "file=@photo-before.png;type=image/png" -F "kind=PHOTO_BEFORE" -F "clientOperationId=w4-1-photo-before-demo"` |
 | `visit-part-201.json` | `POST /api/visits/{visitId}/parts` → 201 PartConsumptionView (unit «шт», price 3400) | `curl -s -X POST "$API/api/visits/{visit-id}/parts" -H "Authorization: Bearer <tech-servis-1-token>" -H "Content-Type: application/json" -d '{"name":"Фильтр-осушитель 12 мм","partCode":"FD-12","quantity":1,"unit":"шт","unitPrice":3400,"comment":"замена при дозаправке"}'` |
 | `visit-part-delete-409-after-submit.json` | `DELETE /api/parts/{id}` по запчасти уже SUBMITTED-наряда → 409 (удаление только до submit) | `curl -s -X DELETE "$API/api/parts/0ba9a6a3-…-6732" -H "Authorization: Bearer <tech-servis-1-token>"` (204 — та же операция до submit, тело пустое; зафиксирован 409-ветка) |
@@ -205,6 +205,13 @@ MINGW64 ломает UTF-8 → бэк 400 на битом JSON; первый п�
 - `DELETE /api/parts/{id}`: 204 до submit, 409 «Наряд уже сдан — …» после.
 - Фото: multipart принимает ровно `file` + `kind` + `clientOperationId`;
   `AttachmentView.downloadUrl` — относительный путь `/api/attachments/{id}`.
+- `PUT /api/visits/{visitId}/checklist` (#183, решение владельца 2026-11-24; съём
+  2026-11-24): пункт — либо `{id, answer, comment?}` (наряд с шаблоном, подпись из
+  `checklistTemplate`), либо `{label, answer, comment?}` (наряд без шаблона, без id);
+  ровно одно из двух, иначе 400 (`detail` — правило домена; `label` длиннее 200 —
+  400 с `errors: ["items[0].label: …"]`). Запись вида `{id, answer}` без шаблона не
+  проходит submit-гейт (409 «Свободный пункт чек-листа должен иметь текст»); в
+  агрегате карточки свободный пункт читается как `{label, answer, comment?}`.
 
 Наблюдения по контракту W5 — acceptance (съём 2026-11-20, W5-2):
 

@@ -125,9 +125,10 @@ describe('uploadPhoto: multipart/form-data (чистый axios, не AntD)', () 
 describe('saveChecklist: PUT /api/visits/{visitId}/checklist', () => {
   it('тело {items} по контракту, 200 → VisitView с checklistResult', async () => {
     const seen = adapterCapturing({ data: checklist200 });
+    // свободные пункты инцидентного наряда: {label, answer, comment?}, без id (#183)
     const items = [
-      { id: 'visual', answer: 'OK' as const, comment: 'внешних повреждений нет' },
-      { id: 'temp_check', answer: 'OK' as const },
+      { label: 'Внешний осмотр', answer: 'OK' as const, comment: 'внешних повреждений нет' },
+      { label: 'Контроль температуры', answer: 'OK' as const },
     ];
 
     const visit = await saveChecklist('v-9', items);
@@ -137,10 +138,20 @@ describe('saveChecklist: PUT /api/visits/{visitId}/checklist', () => {
     expect(bodyOf(seen[0])).toEqual({ items });
     expect(visit.checklistResult).toHaveLength(2);
     expect(visit.checklistResult?.[0]).toEqual({
-      id: 'visual',
+      label: 'Внешний осмотр',
       answer: 'OK',
       comment: 'внешних повреждений нет',
     });
+    expect(visit.checklistResult?.[0]).not.toHaveProperty('id');
+  });
+
+  it('пункты шаблона уходят как есть: {id, answer, comment?} без label', async () => {
+    const seen = adapterCapturing({ data: checklist200 });
+    const items = [{ id: 'visual', answer: 'FAIL' as const }];
+
+    await saveChecklist('v-9', items);
+
+    expect(bodyOf(seen[0])).toEqual({ items });
   });
 });
 

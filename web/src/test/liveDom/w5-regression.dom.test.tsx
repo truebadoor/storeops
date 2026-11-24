@@ -80,8 +80,12 @@ async function createSubmittedOrder(): Promise<{ woId: string; woNumber: string 
     longitude: store.longitude,
     clientOperationId: 'w5-live-checkin',
   });
+  // #183: наряд-инцидент без шаблона — свободные пункты идут текстом (label), без id
   await apiJson(tech, 'PUT', `/api/visits/${visit.id as string}/checklist`, {
-    items: [{ id: 'visual', answer: 'OK' }, { id: 'temp_check', answer: 'OK' }],
+    items: [
+      { label: 'Внешний осмотр', answer: 'OK' },
+      { label: 'Контроль температуры', answer: 'OK' },
+    ],
   });
   for (const [kind, op] of [
     ['PHOTO_BEFORE', 'w5-live-pb'],

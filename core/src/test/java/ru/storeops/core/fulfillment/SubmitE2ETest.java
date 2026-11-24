@@ -35,11 +35,11 @@ class SubmitE2ETest extends FulfillmentE2EBase {
                 .andExpect(status().isCreated());
     }
 
-    private void saveChecklist(String... idAnswerPairs) throws Exception {
+    private void saveChecklist(String body) throws Exception {
         mockMvc.perform(put("/api/visits/{visitId}/checklist", data.visitId)
                         .header("Authorization", bearer(data.technician()))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(checklistBody(idAnswerPairs)))
+                        .content(body))
                 .andExpect(status().isOk());
     }
 
@@ -89,7 +89,7 @@ class SubmitE2ETest extends FulfillmentE2EBase {
                                 List.of(Map.of("id", "c1"), Map.of("id", "c2"))));
         uploadPhoto("PHOTO_BEFORE");
         uploadPhoto("PHOTO_AFTER");
-        saveChecklist("c1", "OK", "c2", "FAIL");
+        saveChecklist(checklistBody("c1", "OK", "c2", "FAIL"));
 
         mockMvc.perform(post("/api/work-orders/{id}/submit", data.workOrderId)
                         .header("Authorization", bearer(data.technician()))
@@ -114,7 +114,7 @@ class SubmitE2ETest extends FulfillmentE2EBase {
         uploadPhoto("PHOTO_BEFORE");
         uploadPhoto("PHOTO_AFTER");
         uploadPhoto("CHECKLIST_PHOTO");
-        saveChecklist("c1", "OK", "c2", "NA");
+        saveChecklist(checklistBody("c1", "OK", "c2", "NA"));
 
         mockMvc.perform(post("/api/work-orders/{id}/submit", data.workOrderId)
                         .header("Authorization", bearer(data.technician()))
@@ -137,18 +137,40 @@ class SubmitE2ETest extends FulfillmentE2EBase {
     }
 
     @Test
-    void submit_withoutTemplate_nonEmptyChecklistSuffices() throws Exception {
+    void submit_withoutTemplate_freeChecklistWithLabelsSuffices() throws Exception {
         when(workOrderPort.snapshot(data.workOrderId))
                 .thenReturn(data.snapshot("IN_PROGRESS", List.of()), data.snapshot("SUBMITTED", List.of()));
         uploadPhoto("PHOTO_BEFORE");
         uploadPhoto("PHOTO_AFTER");
-        saveChecklist("any-item", "OK");
+        saveChecklist(freeChecklistBody("Замена фильтра", "OK"));
 
         mockMvc.perform(post("/api/work-orders/{id}/submit", data.workOrderId)
                         .header("Authorization", bearer(data.technician()))
                         .contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("SUBMITTED"));
+    }
+
+    @Test
+    void submit_storedFreeItemWithoutLabel_409() throws Exception {
+        // гейт проверяет уже сохранённый результат: запись вида {id, answer} без шаблона —
+        // свободный пункт без текста — больше не проходит (#183: обратная совместимость не нужна)
+        when(workOrderPort.snapshot(data.workOrderId))
+                .thenReturn(data.snapshot("IN_PROGRESS"), data.snapshot("SUBMITTED"));
+        jdbc.update("""
+                UPDATE visit SET checklist_result = '[{"id": "a1b2c3", "answer": "OK"}]'::jsonb WHERE id = ?
+                """, data.visitId);
+        uploadPhoto("PHOTO_BEFORE");
+        uploadPhoto("PHOTO_AFTER");
+
+        mockMvc.perform(post("/api/work-orders/{id}/submit", data.workOrderId)
+                        .header("Authorization", bearer(data.technician()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.containsString("текст")));
+
+        verify(workOrderPort, never()).submit(any(), any());
     }
 
     @Test

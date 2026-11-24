@@ -82,11 +82,12 @@ public class Visit extends AggregateRoot {
     }
 
     /**
-     * Saves the checklist result. With a template present every template id must be answered
-     * (unknown ids rejected); without one — просто непустой список валидных ответов.
+     * Saves the checklist result. The work order template picks the mode: with a template every
+     * template id must be answered (unknown ids rejected); without one — свободные пункты с текстом
+     * (label) и ответом, без id.
      *
      * @throws DomainRuleViolationException visit already completed
-     * @throws IllegalArgumentException     checklist does not satisfy the template (maps to 400)
+     * @throws IllegalArgumentException     checklist does not satisfy the rule (maps to 400)
      */
     public void saveChecklist(List<ChecklistEntry> entries, List<Map<String, Object>> checklistTemplate) {
         if (status != VisitStatus.IN_PROGRESS) {
@@ -101,7 +102,8 @@ public class Visit extends AggregateRoot {
 
     /**
      * Validation rule shared by checklist save and submit gate. Returns human-readable
-     * problems (empty list = valid).
+     * problems (empty list = valid). Режим задаёт шаблон наряда: с шаблоном отвечают его пункты
+     * ({@code id}, подпись — из шаблона), без шаблона — свободные пункты ({@code label}, без id).
      */
     public static List<String> checklistProblems(List<ChecklistEntry> entries,
                                                  List<Map<String, Object>> checklistTemplate) {
@@ -110,18 +112,32 @@ public class Visit extends AggregateRoot {
             problems.add("Чек-лист не может быть пустым");
             return problems;
         }
+        boolean byTemplate = checklistTemplate != null && !checklistTemplate.isEmpty();
         Set<String> seenIds = new HashSet<>();
         for (ChecklistEntry entry : entries) {
-            if (entry.id() == null || entry.id().isBlank()) {
-                problems.add("Каждый пункт чек-листа должен иметь id");
-            } else if (!seenIds.add(entry.id())) {
-                problems.add("Дублирующийся пункт чек-листа: " + entry.id());
+            if (byTemplate) {
+                if (entry.id() == null || entry.id().isBlank()) {
+                    problems.add("Каждый пункт чек-листа должен иметь id");
+                } else if (!seenIds.add(entry.id())) {
+                    problems.add("Дублирующийся пункт чек-листа: " + entry.id());
+                }
+                if (entry.label() != null) {
+                    problems.add("Пункт шаблона чек-листа не должен иметь label — подпись берётся из шаблона");
+                }
+            } else {
+                if (entry.label() == null || entry.label().isBlank()) {
+                    problems.add("Свободный пункт чек-листа должен иметь текст");
+                }
+                if (entry.id() != null) {
+                    problems.add("Свободный пункт чек-листа не должен иметь id: " + entry.id());
+                }
             }
             if (entry.answer() == null) {
-                problems.add("Не указан ответ для пункта чек-листа: " + entry.id());
+                problems.add("Не указан ответ для пункта чек-листа: "
+                        + (byTemplate ? entry.id() : entry.label()));
             }
         }
-        if (checklistTemplate != null && !checklistTemplate.isEmpty()) {
+        if (byTemplate) {
             Set<String> templateIds = new LinkedHashSet<>();
             for (Map<String, Object> item : checklistTemplate) {
                 Object templateId = item.get("id");
