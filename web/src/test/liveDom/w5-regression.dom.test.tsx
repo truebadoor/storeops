@@ -78,6 +78,7 @@ async function createSubmittedOrder(): Promise<{ woId: string; woNumber: string 
   const visit = await apiJson(tech, 'POST', `/api/work-orders/${woId}/check-in`, {
     latitude: store.latitude,
     longitude: store.longitude,
+    source: 'GPS',
     clientOperationId: 'w5-live-checkin',
   });
   // #183: наряд-инцидент без шаблона — свободные пункты идут текстом (label), без id

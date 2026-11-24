@@ -270,6 +270,8 @@ describe('WorkOrderDetailsPage: рендер секций по фикстура�
 
     // Визит: гео-бейдж, дистанция, пункты чек-листа подписями шаблона + комментарий
     expect(screen.getByText('Гео OK')).toBeInTheDocument();
+    // GPS-чек-ин сида не помечен как ручной (#180)
+    expect(screen.queryByText('Координаты введены вручную')).not.toBeInTheDocument();
     expect(screen.getByText('12 м от объекта')).toBeInTheDocument();
     expect(screen.getByText('Чистка конденсатора')).toBeInTheDocument();
     expect(screen.getByText('Контроль температуры')).toBeInTheDocument();
@@ -321,6 +323,25 @@ describe('WorkOrderDetailsPage: рендер секций по фикстура�
     expect(screen.getByText('Проверка температуры')).toBeInTheDocument();
     expect(screen.getByText('+12°C')).toBeInTheDocument();
     expect(screen.queryByText(/Пункт \d/)).not.toBeInTheDocument();
+  });
+
+  it('MANUAL-чек-ин помечен в карточке: «Координаты введены вручную» (#180)', async () => {
+    const order = wo3 as unknown as WorkOrderView;
+    installAdapter([
+      {
+        ok: true,
+        data: {
+          ...order,
+          visits: [{ ...(order.visits ?? [])[0], coordinateSource: 'MANUAL' }],
+        },
+      },
+    ]);
+
+    renderPage();
+
+    expect(await screen.findByText('WO-2026-000003')).toBeInTheDocument();
+    expect(screen.getByText('Координаты введены вручную')).toBeInTheDocument();
+    expect(screen.getByText('Гео OK')).toBeInTheDocument();
   });
 
   it('BREACHED-таймеры: красные метки «Нарушен» и момент нарушения', async () => {

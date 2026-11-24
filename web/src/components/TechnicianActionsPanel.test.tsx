@@ -257,12 +257,15 @@ describe('TechnicianActionsPanel: чек-ин (гео)', () => {
     const body = JSON.parse(String(actionCalls()[0].data)) as {
       latitude: number;
       longitude: number;
+      source?: string;
       accuracyM?: number;
       clientOperationId?: string;
     };
     expect(body.latitude).toBe(55.897045);
     expect(body.longitude).toBe(37.429038);
     expect(body.accuracyM).toBe(5);
+    // #180: GPS-чек-ин честно помечает источник координат
+    expect(body.source).toBe('GPS');
     expect(body.clientOperationId).toMatch(
       /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i,
     );
@@ -276,13 +279,15 @@ describe('TechnicianActionsPanel: чек-ин (гео)', () => {
     await waitFor(() => {
       expect(onUpdated).toHaveBeenCalledWith(expect.objectContaining({ id: (visit201 as { id: string }).id }));
     });
+    // GPS-успех — форма ручного ввода не появляется
+    expect(screen.queryByLabelText('Широта')).not.toBeInTheDocument();
   });
 
   it.each([
     [1, 'Доступ к геолокации запрещён — проверьте настройки браузера'],
     [2, 'Геолокация недоступна'],
     [3, 'Не удалось получить координаты — попробуйте ещё раз'],
-  ])('гео-ошибка %i — человекочитаемый тост, запрос НЕ отправлен', async (code, expectedText) => {
+  ])('гео-ошибка %i — тост и форма ручного ввода, запрос НЕ отправлен', async (code, expectedText) => {
     renderPanel(ownOrder('EN_ROUTE'));
     installGeo((_, error) => {
       error({ code, message: 'stub' } as GeolocationPositionError);
@@ -294,9 +299,13 @@ describe('TechnicianActionsPanel: чек-ин (гео)', () => {
       expect(vi.mocked(antdMessage.error)).toHaveBeenCalledWith(expectedText);
     });
     expect(actionCalls()).toHaveLength(0);
+    // #180: техник не блокируется — предлагается ручной ввод с пометкой источника
+    expect(screen.getByLabelText('Широта')).toBeInTheDocument();
+    expect(screen.getByLabelText('Долгота')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Чек-ин вручную' })).toBeInTheDocument();
   });
 
-  it('navigator.geolocation отсутствует — тост «не поддерживается», запроса нет', () => {
+  it('navigator.geolocation отсутствует — тост, форма ручного ввода, запроса нет', () => {
     renderPanel(ownOrder('EN_ROUTE'));
 
     fireEvent.click(screen.getByRole('button', { name: 'Чек-ин' }));
@@ -304,6 +313,61 @@ describe('TechnicianActionsPanel: чек-ин (гео)', () => {
     expect(vi.mocked(antdMessage.error)).toHaveBeenCalledWith(
       'Геолокация не поддерживается этим браузером или соединением',
     );
+    expect(actionCalls()).toHaveLength(0);
+    expect(screen.getByLabelText('Широта')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Чек-ин вручную' })).toBeInTheDocument();
+  });
+
+  it('ручной ввод: POST {latitude, longitude, source: MANUAL, clientOperationId} БЕЗ accuracyM', async () => {
+    installActionRoutes(CHECKIN_URL, [{ ok: true, data: visit201 }]);
+    const { onUpdated } = renderPanel(ownOrder('EN_ROUTE'), TECHNICIAN, vi.fn());
+    installGeo((_, error) => {
+      error({ code: 1, message: 'stub' } as GeolocationPositionError);
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Чек-ин' }));
+    await waitFor(() => {
+      expect(screen.getByLabelText('Широта')).toBeInTheDocument();
+    });
+    fireEvent.change(screen.getByLabelText('Широта'), { target: { value: '55.9' } });
+    fireEvent.change(screen.getByLabelText('Долгота'), { target: { value: '37.6' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Чек-ин вручную' }));
+
+    await waitFor(() => {
+      expect(actionCalls()).toHaveLength(1);
+    });
+    const body = JSON.parse(String(actionCalls()[0].data)) as Record<string, unknown>;
+    // payload 1:1: координаты + честный источник; accuracyM у ручного ввода отсутствует
+    expect(Object.keys(body)).toEqual(
+      expect.arrayContaining(['latitude', 'longitude', 'source', 'clientOperationId']),
+    );
+    expect(body).toEqual({
+      latitude: 55.9,
+      longitude: 37.6,
+      source: 'MANUAL',
+      clientOperationId: expect.stringMatching(/^[0-9a-f-]{36}$/i),
+    });
+    expect(vi.mocked(antdMessage.success)).toHaveBeenCalledWith('Чек-ин выполнен');
+    await waitFor(() => {
+      expect(onUpdated).toHaveBeenCalledWith(expect.objectContaining({ id: (visit201 as { id: string }).id }));
+    });
+  });
+
+  it('валидация диапазонов: широта вне [-90; 90] не отправляет запрос', async () => {
+    renderPanel(ownOrder('EN_ROUTE'));
+    installGeo((_, error) => {
+      error({ code: 2, message: 'stub' } as GeolocationPositionError);
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Чек-ин' }));
+    await waitFor(() => {
+      expect(screen.getByLabelText('Широта')).toBeInTheDocument();
+    });
+    fireEvent.change(screen.getByLabelText('Широта'), { target: { value: '95' } });
+    fireEvent.change(screen.getByLabelText('Долгота'), { target: { value: '37.6' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Чек-ин вручную' }));
+
+    // AntD-правила перехватывают отправку — запроса нет
     expect(actionCalls()).toHaveLength(0);
   });
 

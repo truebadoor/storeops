@@ -93,6 +93,8 @@ export interface VisitView {
   latitude?: number | null;
   longitude?: number | null;
   geofenceOk: boolean;
+  /** Источник координат чек-ина (#180) — честный маркер для отчётов. */
+  coordinateSource: 'GPS' | 'MANUAL';
   distanceM?: number | null;
   checklistResult?: VisitChecklistItem[];
   status: VisitStatus;
@@ -584,7 +586,9 @@ export interface CheckInRequest {
   longitude: number;
   /** Идемпотентность операции: UUID на попытку; без него повторный чек-ин — 409. */
   clientOperationId?: string;
-  /** Точность геолокации, метры. */
+  /** Источник координат чек-ина (#180): GPS-фикс или введены техником вручную. */
+  source: 'GPS' | 'MANUAL';
+  /** Точность геолокации, метры; только для source=GPS (MANUAL с accuracyM — 400). */
   accuracyM?: number;
 }
 

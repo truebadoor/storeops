@@ -168,6 +168,9 @@ function VisitCard({ visit, template }: { visit: VisitView; template: ChecklistT
       <Space direction="vertical" size={4} style={{ display: 'flex' }}>
         <Space size={8} wrap>
           <Tag color={visit.geofenceOk ? 'green' : 'red'}>{visit.geofenceOk ? 'Гео OK' : 'Вне геозоны'}</Tag>
+          {visit.coordinateSource === 'MANUAL' && (
+            <Tag color="orange">Координаты введены вручную</Tag>
+          )}
           {visit.distanceM != null && (
             <Typography.Text type="secondary">{visit.distanceM} м от объекта</Typography.Text>
           )}
