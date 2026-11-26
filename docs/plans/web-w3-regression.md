@@ -117,7 +117,7 @@ bash scripts/stand.sh down && bash scripts/stand.sh up --fresh
 
 ### Фаза 8 — docs-PR W3-9
 
-Ветка `docs/w3-9-acceptance`, PR `docs: W3-9 регресс-приёмка W3 и документация (#124)`: рансбук (этот файл), отчёт прогона `docs/session-2026-11-17-w3-9/`, `web/README` (демо-сценарий W3), TASK-CONTEXT (§2/§6/§7), журнал §8 плана. После squash-мерджа все issues W3 закрыты — итерация завершена.
+Ветка `docs/w3-9-acceptance`, PR `docs: W3-9 регресс-приёмка W3 и документация (#124)`: рансбук (этот файл), отчёт прогона `docs/sessions/session-2026-11-17-w3-9/`, `web/README` (демо-сценарий W3), TASK-CONTEXT (§2/§6/§7), журнал §8 плана. После squash-мерджа все issues W3 закрыты — итерация завершена.
 
 ## 6. Evidence policy (что фиксируется в PR W3-9)
 

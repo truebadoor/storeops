@@ -128,7 +128,7 @@ bash scripts/stand.sh down && bash scripts/stand.sh up --fresh
 
 ### Фаза 8 — docs-PR W4-5
 
-Ветка `docs/w4-5-acceptance`, PR `docs(w4): W4-5 регресс-приёмка W4 и документация (#172)`: рансбук (этот файл), отчёт `docs/session-2026-11-17-w4-5/`, `web/README` (демо-сценарий W4, «W4 завершена»), TASK-CONTEXT (§2/§6/§7), README корня (статус итераций), журнал §8 плана W4. После squash-мерджа все issues W4 закрыты — итерация завершена.
+Ветка `docs/w4-5-acceptance`, PR `docs(w4): W4-5 регресс-приёмка W4 и документация (#172)`: рансбук (этот файл), отчёт `docs/sessions/session-2026-11-17-w4-5/`, `web/README` (демо-сценарий W4, «W4 завершена»), TASK-CONTEXT (§2/§6/§7), README корня (статус итераций), журнал §8 плана W4. После squash-мерджа все issues W4 закрыты — итерация завершена.
 
 ## 6. Evidence policy (что фиксируется в PR W4-5)
 
