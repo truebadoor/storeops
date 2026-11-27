@@ -56,10 +56,10 @@ MINGW64 ломает UTF-8 → бэк 400 на битом JSON; первый п�
 
 Наблюдения по контракту W7 — уведомления (съём 2026-11-22, W7-1):
 
-- **РАСХОЖДЕНИЕ openapi ↔ бэк (#245):** контракт заявляет `NotificationView.isRead`
-  (boolean, required), бэк фактически отдаёт **`readAt`** (timestamp; у непрочитанных
-  ключ отсутствует). Непрочитанность = `readAt == null`. Контракт-слой web описывает
-  фактический ответ; openapi приводится к факту отдельным PR (#245).
+- **Расхождение openapi ↔ бэк — снято (#245, 2026-11-22):** контракт заявлял
+  `NotificationView.isRead` (boolean, required), бэк фактически отдаёт **`readAt`**
+  (timestamp; у непрочитанных ключ отсутствует). Непрочитанность = `readAt == null`.
+  Контракт-слой web описывает фактический ответ; openapi приведён к факту PR #245.
 - Список «свои» (скоуп = текущий пользователь); порядок ответа **не специфицирован**
   (в фикс. см.: wo.assigned READ раньше wo.rejected UNREAD при более позднем createdAt
   у rejected) — UI не должен полагаться на порядок.
@@ -111,9 +111,9 @@ MINGW64 ломает UTF-8 → бэк 400 на битом JSON; первый п�
 | `pm-plans-200.json` | `GET /api/pm-plans?page=0&size=20` (админ) → 200, 2 сид-плана ППР (MONTHLY/QUARTERLY, с чек-листами) | `curl -s "$API/api/pm-plans?page=0&size=20" -H "Authorization: Bearer <admin-token>"` |
 | `pm-plans-400-validation.json` | `POST /api/pm-plans` с `{}` (админ) → 400, `errors` по 3 обязательным полям | `curl -s -X POST "$API/api/pm-plans" -H "Authorization: Bearer <admin-token>" -H "Content-Type: application/json" -d '{}'` |
 | `pm-plan-generate-200.json` | `POST /api/pm-plans/{MONTHLY-Alpha}/generate` (админ) → 200, массив нарядов origin=PM (4 — по активным магазинам сети) | `curl -s -X POST "$API/api/pm-plans/75000000-…-0001/generate" -H "Authorization: Bearer <admin-token>" -H "Content-Type: application/json" -d '{}'` |
-| `visit-checkin-201.json` | `POST /api/work-orders/{WO-1}/check-in` (tech-servis-1, EN_ROUTE → IN_PROGRESS, координаты магазина ALFA-001 со сдвигом ~6 м, `source=GPS` #180) → 201 VisitView, `geofenceOk=true`; переснята 2026-11-24 на изолированном стенде | `curl -s -X POST "$API/api/work-orders/a0000000-…-0001/check-in" -H "Authorization: Bearer <tech-servis-1-token>" -H "Content-Type: application/json" -d '{"latitude":55.897045,"longitude":37.429038,"accuracyM":5,"clientOperationId":"w4-1-checkin-demo"}'` |
-| `visit-checkin-201-geofence-false.json` | тот же GPS-чек-ин с координатами центра Москвы (~19,6 км от магазина) → 201 VisitView, `geofenceOk=false` (визит создаётся, попадает в отчёт); переснята 2026-11-24 с `source=GPS` (#180) | `curl -s -X POST "$API/api/work-orders/{id}/check-in" -H "Authorization: Bearer <tech-servis-1-token>" -H "Content-Type: application/json" -d '{"latitude":55.7558,"longitude":37.6173,"accuracyM":30,"clientOperationId":"w4-1-checkin-far-demo"}'` |
-| `visit-checkin-409-invalid-status.json` | чек-ин на наряде в статусе ASSIGNED → 409 (невалидный статус, мутации нет) | `curl -s -X POST "$API/api/work-orders/{assigned-id}/check-in" -H "Authorization: Bearer <tech-servis-1-token>" -H "Content-Type: application/json" -d '{"latitude":55.897045,"longitude":37.429038,"clientOperationId":"w4-1-checkin-invalid-status"}'` |
+| `visit-checkin-201.json` | `POST /api/work-orders/{WO-1}/check-in` (tech-servis-1, EN_ROUTE → IN_PROGRESS, координаты магазина ALFA-001 со сдвигом ~6 м, `source=GPS` #180) → 201 VisitView, `geofenceOk=true`; переснята 2026-11-24 на изолированном стенде | `curl -s -X POST "$API/api/work-orders/a0000000-…-0001/check-in" -H "Authorization: Bearer <tech-servis-1-token>" -H "Content-Type: application/json" -d '{"latitude":55.897045,"longitude":37.429038,"accuracyM":5,"source":"GPS","clientOperationId":"w4-1-checkin-demo"}'` |
+| `visit-checkin-201-geofence-false.json` | тот же GPS-чек-ин с координатами центра Москвы (~19,6 км от магазина) → 201 VisitView, `geofenceOk=false` (визит создаётся, попадает в отчёт); переснята 2026-11-24 с `source=GPS` (#180) | `curl -s -X POST "$API/api/work-orders/{id}/check-in" -H "Authorization: Bearer <tech-servis-1-token>" -H "Content-Type: application/json" -d '{"latitude":55.7558,"longitude":37.6173,"accuracyM":30,"source":"GPS","clientOperationId":"w4-1-checkin-far-demo"}'` |
+| `visit-checkin-409-invalid-status.json` | чек-ин на наряде в статусе ASSIGNED → 409 (невалидный статус, мутации нет); тело с `source` — без него #180 даёт 400 раньше статуса | `curl -s -X POST "$API/api/work-orders/{assigned-id}/check-in" -H "Authorization: Bearer <tech-servis-1-token>" -H "Content-Type: application/json" -d '{"latitude":55.897045,"longitude":37.429038,"source":"GPS","clientOperationId":"w4-1-checkin-invalid-status"}'` |
 | `visit-checklist-200.json` | `PUT /api/visits/{visitId}/checklist` (свой визит, инцидентный наряд WO-1 без шаблона — свободные пункты текстом, #183) → 200 VisitView с `checklistResult` (2 пункта `{label, answer, comment?}`, без id); переснята 2026-11-24 на изолированном стенде `stand.sh up --fresh` | `curl -s -X PUT "$API/api/visits/{visit-id}/checklist" -H "Authorization: Bearer <tech-servis-1-token>" -H "Content-Type: application/json" --data-binary @body.json (`{"items":[{"label":"Внешний осмотр","answer":"OK","comment":"внешних повреждений нет"},{"label":"Контроль температуры","answer":"OK"}]}`) |
 | `visit-photo-201.json` | `POST /api/visits/{visitId}/photos` multipart (PNG 480×320 сплошной заливки, 1209 байт, как `make_png` в smoke.sh) → 201 AttachmentView | `curl -s -X POST "$API/api/visits/{visit-id}/photos" -H "Authorization: Bearer <tech-servis-1-token>" -F "file=@photo-before.png;type=image/png" -F "kind=PHOTO_BEFORE" -F "clientOperationId=w4-1-photo-before-demo"` |
 | `visit-part-201.json` | `POST /api/visits/{visitId}/parts` → 201 PartConsumptionView (unit «шт», price 3400) | `curl -s -X POST "$API/api/visits/{visit-id}/parts" -H "Authorization: Bearer <tech-servis-1-token>" -H "Content-Type: application/json" -d '{"name":"Фильтр-осушитель 12 мм","partCode":"FD-12","quantity":1,"unit":"шт","unitPrice":3400,"comment":"замена при дозаправке"}'` |
@@ -155,10 +155,10 @@ MINGW64 ломает UTF-8 → бэк 400 на битом JSON; первый п�
 - **Агрегаты `WorkOrderView` в списке не отдаются** (ключей `statusHistory`/`slaTimers`/
   `visits`/`parts`/`acceptances`/`act`/`attachments` нет вовсе, не `null`) — типы
   `src/api/types.ts` помечают их опциональными; карточка (`GET /{id}`) — отдельный ответ.
-- Бэк кладёт в наряд `checklistTemplate` (массив), которого **нет** в схеме
-  `WorkOrderView` openapi.yaml; и не заполняет `contractorName` (ключ отсутствует даже
-  у назначенных нарядов). Типы — 1:1 по контракту, расхождение зафиксировано отдельным
-  issue (см. TASK-CONTEXT).
+- `checklistTemplate` и `contractorName` — в схеме `WorkOrderView` openapi.yaml есть,
+  бэк заполняет (`ContractorLookupAdapter` + батч-обогащение имён); историческое
+  расхождение «полей нет в схеме» снято (реализация приведена в core, контракт
+  дополнен). Типы `src/api/types.ts` — 1:1 по контракту.
 
 Наблюдения по контракту W3 (съём 2026-11-15, W3-2):
 

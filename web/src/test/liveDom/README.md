@@ -17,7 +17,8 @@ KEEP_STAND=1 bash scripts/dom-regression.sh # оставить стенд пос
 
 Раннер сам: поднимает чистый стенд (`stand.sh up --fresh`), задаёт
 `VITE_STOREOPS_LIVE=1` + `VITE_STOREOPS_CORE_URL`, гоняет наборы, снимает стенд (trap).
-В обычном `npm test` наборы **пропускаются** (`describe.skipIf`) — 269 тестов без изменений.
+В обычном `npm test` наборы **пропускаются** (`describe.skipIf`) — остальные тесты
+без изменений (счётчик на 2026-11-27: 501 passed + 21 skipped liveDom).
 
 ## Файлы
 

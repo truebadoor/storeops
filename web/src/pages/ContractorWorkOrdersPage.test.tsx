@@ -6,7 +6,7 @@
 // «Магазин»/«Техник» (наряды подрядчика с нескольких магазинов и техников),
 // фильтры status/overdueOnly с URL-sync, сброс, серверная пагинация 20/50,
 // breach-метка SLA, ссылка номера в карточку, вкладки Наряды/Акты с ?tab=
-// («Акты» — каркас до W6-5), пустые состояния, ошибка → «Повторить».
+// («Акты» — вкладка W6-5), пустые состояния, ошибка → «Повторить».
 // Сеть не используется — pageAdapter отвечает по URL (pageAdapter W3-3).
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';

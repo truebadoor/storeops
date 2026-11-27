@@ -6,7 +6,7 @@
 
 | Фаза | Состав | Issues | Дата закрытия | Итоговый отчёт приёмки |
 |---|---|---|---|---|
-| Бэк MVP-пилота | Java 21 / Spring Boot 4.1, модульный монолит (ADR-8); 498 тестов | — (до введения issue-флоу) | 2026-11-09 | [session-2026-11-09](docs/sessions/session-2026-11-09/README.md) |
+| Бэк MVP-пилота | Java 21 / Spring Boot 4.1, модульный монолит (ADR-8); 530 тестов (текущие счётчики — ниже) | — (до введения issue-флоу) | 2026-11-09 | [session-2026-11-09](docs/sessions/session-2026-11-09/README.md) |
 | W1 Каркас web | Vite + React 19 + TS strict + AntD 5; HTTP-слой RFC 7807, аутентификация (JWT в памяти), layout с меню по ролям, nginx в compose | #2–#7 | 2026-11-14 | [session-2026-11-14-w1-6](docs/sessions/session-2026-11-14-w1-6/README.md) |
 | W2 Диспетчерская | конвейер нарядов: список с фильтрами и URL-sync, карточка с агрегатами и фото, действия диспетчера, инцидент с авто-нарядом | #40–#46 | 2026-11-15 | [session-2026-11-15-w2-6](docs/sessions/session-2026-11-15-w2-6/README.md) |
 | W3 Справочники | 9 экранов (сети, зоны, магазины, оборудование, датчики, подрядчики, договоры, SLA-политики, ППР-планы с генерацией нарядов) | #115–#124 | 2026-11-17 | [session-2026-11-17-w3-9](docs/sessions/session-2026-11-17-w3-9/README.md) |
@@ -16,17 +16,17 @@
 | W7 Уведомления | колокольчик в Header (Badge unread-count, polling 30с), Popover-список последних 20, «Прочитать все», переход по entity в карточку наряда; бэк/контракт готовы целиком — без правок core/openapi (попутный docs-фикс readAt #245) | #240–#243 | 2026-11-22 | [session-2026-11-22-w7-3](docs/sessions/session-2026-11-22-w7-3/README.md) |
 | W8 Админ + аудит | кабинет `/admin`: «Пользователи» (список с фильтрами, создание, роли/скоупы, сброс пароля, блокировка), «Журнал аудита» (read-only с фильтрами); бэк/контракт не тронуты; все 5 кабинетов — реальные экраны (Блок 1 web выполнен) | #253–#257 | 2026-11-22 | [session-2026-11-22-w8](docs/sessions/session-2026-11-22-w8/README.md) |
 
-Открытые issues: #249 (сетевые уведомления ↔ сид NULL network_id — решение владельца), #182 (TLS пилотной ВМ — пункт чек-листа выката). Оговорки W4 #179–#184: выполнены #179/#180/#181/#183/#184 (#180 — PR #277, чек-ин с `source: GPS | MANUAL`; #183 — PR #275; реестр [`docs/plans/web-w4-followups.md`](docs/plans/web-w4-followups.md)). Счётчики: core 530/530, web 502/523 (+21 skip liveDom). **Блок 1 (web W1–W8) выполнен полностью (2026-11-22)** — следующий этап по [05-next-plan](docs/sessions/session-2026-11-09/05-next-plan.md): Блок 2 (прод-выкатка пилота) либо бэклог (#249, #182); `mobile/` — после пилота. System Design v0.6.
+Открытые issues: #249 (сетевые уведомления ↔ сид NULL network_id — решение владельца), #182 (TLS пилотной ВМ — пункт чек-листа выката). Оговорки W4 #179–#184: выполнены #179/#180/#181/#183/#184 (#180 — PR #277, чек-ин с `source: GPS | MANUAL`; #183 — PR #275; реестр [`docs/plans/web-w4-followups.md`](docs/plans/web-w4-followups.md)). Счётчики: core 530/530, web 501/522 (+21 skip liveDom). **Блок 1 (web W1–W8) выполнен полностью (2026-11-22)** — следующий этап по [05-next-plan](docs/sessions/session-2026-11-09/05-next-plan.md): Блок 2 (прод-выкатка пилота) либо бэклог (#249, #182); `mobile/` — после пилота. System Design v0.6.
 
 ## Структура (monorepo)
 
 | Папка | Назначение | Статус |
 |---|---|---|
 | `core/` | **Бэкенд** — гексагональный модульный монолит (Java 21, Spring Boot 4.1, Maven, PostgreSQL 16). 6 контекстов, все точки замены целевой схемы за портами | ✅ реализован |
-| `web/` | **SPA-кабинеты** — Vite + React 19 + TS strict + AntD 5 (ru-RU): axios + RFC 7807, логин с JWT только в памяти, layout с меню по ролям, nginx-раздача в compose | ✅ W1 + W2 + W3 + W4 выполнены (issues #2–#7, #40–#46, #115–#124, #167–#172); планы и журналы — `docs/plans/web-w1-plan.md`, `docs/plans/web-w2-plan.md`, `docs/plans/web-w3-plan.md`, `docs/plans/web-w4-plan.md` (+ ранбуки регресса `web-w3-regression.md`, `web-w4-regression.md`); quickstart и демо-сценарии W1–W4 — `web/README.md` |
+| `web/` | **SPA-кабинеты** — Vite + React 19 + TS strict + AntD 5 (ru-RU): axios + RFC 7807, логин с JWT только в памяти, layout с меню по ролям, nginx-раздача в compose | ✅ W1–W8 выполнены (issues #2–#7, #40–#46, #115–#124, #167–#172, #204–#210, #220–#226, #240–#243, #253–#257); планы и журналы — `docs/plans/web-w1…w8-plan.md` (+ ранбуки регресса `web-w*-regression.md`); quickstart и демо-сценарии W1–W8 — `web/README.md` |
 | `mobile/` | Мобильное приложение подрядчика (Flutter, offline-first — после пилота, ADR-4/D1) | план |
 | `deploy/` | Dockerfile + docker-compose пилота (web/nginx на 8081 + core на 8080 + postgres:16), `nginx/default.conf` — статика SPA + reverse-proxy | ✅ |
-| `scripts/` | `smoke.sh` — сквозной сценарий 20 шагов по HTTP; `stand.sh` — изолированный стенд задачи на свободных портах (workflow §6.1); `dom-regression.sh` — живой DOM-регресс W3 в jsdom; `e2e-smoke.sh` — e2e-smoke в Chromium (стенд → прогон → снятие); `tests/stand.test.sh` — тесты стенда | ✅ |
+| `scripts/` | `smoke.sh` — сквозной сценарий 23 шагов по HTTP; `stand.sh` — изолированный стенд задачи на свободных портах (workflow §6.1); `dom-regression.sh` — живой DOM-регресс (W3/W4/W5 + демо-сценарий) в jsdom; `e2e-smoke.sh` — e2e-smoke в Chromium (стенд → прогон → снятие); `tests/stand.test.sh` — тесты стенда | ✅ |
 | `docs/` | Проектная документация + отчёты сессий | ✅ |
 
 ## Быстрый старт
@@ -50,7 +50,7 @@ bash ../scripts/smoke.sh            # сквозной happy-path (демо-па
 
 ## Документация
 
-- [System Design v0.5](docs/system-design.md) — архитектура, ADR-1..8 (ADR-8 — реализация пилота и отклонения за портами), NFR, roadmap, риски
+- [System Design v0.6](docs/system-design.md) — архитектура, ADR-1..8 (ADR-8 — реализация пилота и отклонения за портами), NFR, roadmap, риски
 - [Диаграммы (mermaid)](docs/diagrams.md) — as-built ядра (ADR-8), C4 L1/L2 целевой схемы, ЖЦ наряда (flow + sequence), user journey техника
 - [API контракт](docs/api/openapi.yaml) — OpenAPI 3.1 всех пилотных эндпоинтов (+ swagger-ui на живом стеке)
 - [Контекст задачи](docs/TASK-CONTEXT.md) — история решений, открытые вопросы Q1–Q6, backlog
@@ -68,7 +68,7 @@ bash ../scripts/smoke.sh            # сквозной happy-path (демо-па
 - [План W5 «Директор магазина»](docs/plans/web-w5-plan.md) + [ранбук регресс-приёмки](docs/plans/web-w5-regression.md) — выполнена (2026-11-21, issues #204–#210): «Наряды моего магазина» + приёмка accept/reject (причина отклонения обязательна — контракт+бэк+UI) + инциденты директора (список + регистрация, имя регистратора в контракте); решения владельца 2026-11-20 — расширение скоупа; журнал §8
 - [План W6 «Подрядчик»](docs/plans/web-w6-plan.md) + [ранбук регресс-приёмки](docs/plans/web-w6-regression.md) — выполнена (2026-11-21, issues #220–#226): кабинет `/contractor` («Наряды» + «Акты»), панель назначения/переназначения своих техников в карточке, подтверждение сумм «оба» (подрядчик свои акты + диспетчерская кнопка); 3 b2b-изменения контракта (assign/reassign + read техников + confirm своего акта); решения владельца 2026-11-21; журнал §8
 - [Отчёт регресс-приёмки W6](docs/sessions/session-2026-11-21-w6-6/README.md) — Ф0–Ф6 на финальном main без правок кода: скоупы ×2 подрядчика, UI-назначение и UI-подтверждение суммы, curl-негативы b2b (403/404/409), сквозной демо-сценарий на чистом томе, полный smoke 23 шага; дефектов нет
-- [План W7 «Уведомления»](docs/plans/web-w7-plan.md) + [ранбук регресс-приёмки](docs/plans/web-w7-regression.md) — выполнена (2026-11-22, issues #240–#243): колокольчик NotificationBell (Badge + polling 30с + Popover-список + «Прочитать все» + переход по entity), контракт-слой notifications; openapi-фикс readAt (#245); единственная web-итерация без правок core/openapi; журнал §8
+- [План W7 «Уведомления»](docs/plans/web-w7-plan.md) + [ранбук регресс-приёмки](docs/plans/web-w7-regression.md) — выполнена (2026-11-22, issues #240–#243): колокольчик NotificationBell (Badge + polling 30с + Popover-список + «Прочитать все» + переход по entity), контракт-слой notifications; openapi-фикс readAt (#245); web-итерация без правок core (openapi — только docs-фикс readAt #245); журнал §8
 - [План W8 «Админ + аудит»](docs/plans/web-w8-plan.md) + [ранбук регресс-приёмки](docs/plans/web-w8-regression.md) — выполнена (2026-11-22, issues #253–#257): кабинет `/admin` («Пользователи» — список/фильтры/создание/роли/скоупы/сброс пароля/блокировка; «Журнал аудита» — read-only с фильтрами); бэк/контракт не тронуты; удалена последняя заглушка кабинета; отчёт — [session-2026-11-22-w8](docs/sessions/session-2026-11-22-w8/README.md); журнал §8
 - [Отчёт регресс-приёмки W7](docs/sessions/session-2026-11-22-w7-3/README.md) — Ф0–Ф4 на финальном main без правок кода: матрица доставки по ролям, badge/popover/read-all/переходы, сквозной демо до CLOSED, smoke 23 шага, dom-regression 21/21; дефектов web нет; продукт-находка → #249
 - [Браузерная верификация и e2e-smoke](docs/e2e-chromium.md) — факты окружения, решение (jsdom-регресс основной, Chromium — дым), запуск `bash scripts/e2e-smoke.sh`

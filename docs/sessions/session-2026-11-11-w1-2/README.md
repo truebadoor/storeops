@@ -24,7 +24,7 @@
 
 ## Ссылки на постоянные артефакты (не в этом каталоге)
 
-- [`web/src/api/fixtures/README.md`](../../../../web/src/api/fixtures/README.md) — provenance фикстур 401/400 (curl-команды, наблюдения по контракту)
+- [`web/src/api/fixtures/README.md`](../../../web/src/api/fixtures/README.md) — provenance фикстур 401/400 (curl-команды, наблюдения по контракту)
 - [`docs/plans/web-w1-plan.md`](../../plans/web-w1-plan.md) — мастер-план W1 (§3 — соглашения стека, §8 — журнал выполнения)
 - [`docs/api/openapi.yaml`](../../api/openapi.yaml) — контракт (ProblemDetail — шапка и components)
 - [`docs/development-workflow.md`](../../development-workflow.md) — канонический flow разработки

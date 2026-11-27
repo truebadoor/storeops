@@ -24,7 +24,7 @@
 
 ## Ссылки на постоянные артефакты (не в этом каталоге)
 
-- [`web/README.md`](../../../../web/README.md) — quickstart dev-режима против живого стека
+- [`web/README.md`](../../../web/README.md) — quickstart dev-режима против живого стека
 - [`docs/plans/web-w1-plan.md`](../../plans/web-w1-plan.md) — мастер-план W1 (§3 — зафиксированные соглашения стека, §8 — журнал выполнения)
 - [`docs/development-workflow.md`](../../development-workflow.md) — канонический flow разработки
 - [TASK-CONTEXT.md](../../TASK-CONTEXT.md) — контекст задачи, backlog

@@ -31,7 +31,7 @@ export interface CabinetConfig {
   label: string;
   icon: ReactElement;
   roles: RoleName[];
-  /** Разделы кабинета — группы пунктов меню; страницы-заглушки до своих итераций. */
+  /** Разделы кабинета — группы пунктов меню (страницы разделов — реальные экраны). */
   groups?: CabinetGroup[];
 }
 
@@ -47,8 +47,8 @@ export const CABINETS: readonly CabinetConfig[] = [
     // страницы, ни сохранить запись. Кабинеты W4–W8 (личные «Мои наряды» и т.п.)
     // ADMIN не добавляются.
     roles: ['DISPATCHER', 'OPERATIONS_HEAD', 'NETWORK_MANAGER', 'ADMIN'],
-    // Разделы диспетчерской (W3-2): «Справочники» — 8 страниц W3-3…W3-7,
-    // «ППР-планы» — страница W3-8. /admin остаётся заглушкой до W8.
+    // Разделы диспетчерской (W3): «Справочники» — 8 страниц W3-3…W3-7,
+    // «ППР-планы» — страница W3-8.
     groups: [
       {
         key: 'dispatcher-directories',
@@ -79,8 +79,8 @@ export const CABINETS: readonly CabinetConfig[] = [
     label: 'Администрирование',
     icon: <SettingOutlined />,
     roles: ['ADMIN'],
-    // Разделы администрирования (W8-2): «Пользователи» — страница W8-2,
-    // «Журнал аудита» — роут-заглушка до W8-3.
+    // Разделы администрирования (W8): «Пользователи» — страница W8-2,
+    // «Журнал аудита» — страница W8-3.
     groups: [
       {
         key: 'admin-users',
@@ -106,12 +106,12 @@ export function defaultCabinet(roles: readonly RoleName[]): CabinetConfig | unde
   return cabinetsForRoles(roles)[0];
 }
 
-/** Пункт раздела с роутом-заглушкой: чей это кабинет — для CabinetRouteGate. */
+/** Пункт раздела кабинета (страница): чей это кабинет — для CabinetRouteGate. */
 export interface CabinetNavRoute extends CabinetNavItem {
   cabinetPath: string;
 }
 
-/** Плоский список пунктов разделов кабинетов — для роутов-заглушек в App (issue W3-2). */
+/** Плоский список пунктов разделов кабинетов — для роутов разделов в App (W3-2). */
 export function cabinetNavRoutes(): CabinetNavRoute[] {
   return CABINETS.flatMap((cabinet) =>
     (cabinet.groups ?? []).flatMap((group) =>

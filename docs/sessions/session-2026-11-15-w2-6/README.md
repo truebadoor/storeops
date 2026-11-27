@@ -24,7 +24,7 @@
 
 ## Ссылки на постоянные артефакты (не в этом каталоге)
 
-- [`web/README.md`](../../../../web/README.md) — демо-сценарии W1 и W2, раздел «Что уже работает»
+- [`web/README.md`](../../../web/README.md) — демо-сценарии W1 и W2, раздел «Что уже работает»
 - [`docs/plans/web-w2-plan.md`](../../plans/web-w2-plan.md) — план W2 с полным журналом выполнения (§8)
 - [`docs/plans/web-w2-regression.md`](../../plans/web-w2-regression.md) — рансбук прогона (фазы 0–9, сид-карта, evidence policy)
 - [TASK-CONTEXT.md](../../TASK-CONTEXT.md) — §2 п.25 (итог W2), §6 (следующий шаг W3)

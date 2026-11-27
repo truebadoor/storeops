@@ -5,13 +5,20 @@ SPA-кабинеты платформы storeops (инциденты, ППР, т
 layout кабинетов с меню по ролям — W1-4, nginx-раздача в compose — W1-5; итерация W1
 завершена приёмкой W1-6. Итерация W2 (конвейер нарядов) завершена приёмкой W2-6,
 итерация W3 («Справочники» и ППР-планы) — приёмкой W3-9, итерация W4 («Кабинет
-техника») — приёмкой W4-5. Планы и журналы —
+техника») — приёмкой W4-5, W5 («Директор магазина») — W5-6, W6 («Подрядчик») —
+W6-6, W7 («Уведомления») — W7-3, W8 («Админ + аудит») — W8-4; **Блок 1 web
+завершён 2026-11-22**. Планы и журналы —
 [`docs/plans/web-w1-plan.md`](../docs/plans/web-w1-plan.md),
 [`web-w2-plan.md`](../docs/plans/web-w2-plan.md),
 [`web-w3-plan.md`](../docs/plans/web-w3-plan.md) (+ ранбук регресса
 [`web-w3-regression.md`](../docs/plans/web-w3-regression.md)),
 [`web-w4-plan.md`](../docs/plans/web-w4-plan.md) (+ ранбук регресса
-[`web-w4-regression.md`](../docs/plans/web-w4-regression.md)); архитектура —
+[`web-w4-regression.md`](../docs/plans/web-w4-regression.md)),
+[`web-w5-plan.md`](../docs/plans/web-w5-plan.md),
+[`web-w6-plan.md`](../docs/plans/web-w6-plan.md),
+[`web-w7-plan.md`](../docs/plans/web-w7-plan.md),
+[`web-w8-plan.md`](../docs/plans/web-w8-plan.md) (у каждой — ранбук
+`web-w*-regression.md`); архитектура —
 [`docs/system-design.md`](../docs/system-design.md).
 
 ## Стек
@@ -97,7 +104,10 @@ bash scripts/e2e-smoke.sh         # чистый стенд → логин → 9
 |---|---|
 | `src/api` | HTTP-слой (W1-2) + сессия (W1-3) + контракт-слой нарядов (W2-1): `http.ts` — axios-instance (timeout 30с, Bearer-интерцептор; 401 защищённого запроса → сброс сессии), `token.ts` — хранилище токена в памяти + подписка на принудительный logout, `auth.ts` — `login`/`fetchMe`, `problem.ts` — `ApiError` + разбор RFC 7807 (`toApiError`: problem+json / иной JSON / HTML / network), `workOrders.ts` — list/get/assign/reassign/cancel/close/createIncident, `directories.ts` — сети/магазины/подрядчики/техники/оборудование, `contracting.ts` — подрядчики/договоры/SLA (W3), `pmPlans.ts` — ППР-планы + generate (W3), `types.ts` — типы из `docs/api/openapi.yaml` 1:1, `fixtures/` — фикстуры ошибок и живых ответов с бэка |
 | `src/app` | Роуты, провайдеры, guards, layout (W1-3/W1-4): `AuthProvider` + `useAuth` (статусы anonymous/authenticating/authenticated), `RouteGuard` (редирект на `/login?returnTo=…`), `CabinetRouteGate` (кабинет не своей роли → дефолтный, #53), `menu.ts` — конфиг «роль → кабинеты» (union по ролям, дефолт — первый по приоритету), `AppLayout` (Sider/Header/Content, пустое состояние без кабинетов) |
-| `src/pages` | Страницы-экраны: `LoginPage`, `WorkOrdersPage` — список нарядов на `/dispatcher` (W2-2: фильтры/пагинация/URL-sync), `WorkOrderDetailsPage` — карточка `/work-orders/:id` (W2-3: все агрегаты + вложения), `WorkOrderActionsPanel` (W2-4: assign/reassign/cancel/close), `IncidentCreateModal` (W2-5); W3 — `NetworksPage`, `ServiceZonesPage`, `StoresPage`, `EquipmentPage`, `SensorsPage`, `ContractorsPage`, `ContractsPage`, `SlaPoliciesPage`, `PmPlansPage` (+ `*FormModal`), `directoryList.ts` (пагинация/URL-sync/refetch); `CabinetStubPage` — заглушки остальных кабинетов |
+| `src/pages` | Страницы-экраны: `LoginPage`, `WorkOrdersPage` — список нарядов на `/dispatcher` (W2-2: фильтры/пагинация/URL-sync), `WorkOrderDetailsPage` — карточка `/work-orders/:id` (W2-3: все агрегаты + вложения), `WorkOrderActionsPanel` (W2-4: assign/reassign/cancel/close), `IncidentCreateModal` (W2-5); W3 — `NetworksPage`, `ServiceZonesPage`, `StoresPage`, `EquipmentPage`, `SensorsPage`, `ContractorsPage`, `ContractsPage`, `SlaPoliciesPage`, `PmPlansPage` (+ `*FormModal`), `directoryList.ts` (пагинация/URL-sync/refetch); W4–W8 — `MyWorkOrdersPage`
+  (`/technician`), `StoreWorkOrdersPage` (`/store`), `ContractorWorkOrdersPage`
+  (`/contractor`), `UsersPage` + `AuditPage` (`/admin`) — все кабинеты реальные,
+  заглушек нет (`CabinetStubPage` удалена в W8-2, `SectionStubPage` — в #278) |
 | `src/components` | Переиспользуемые UI-компоненты (`notifications.ts` — `showProblem`, тост об ошибке API; `workOrderUiData.ts`/`workOrderUi.tsx` — словари подписей и метки нарядов: статусы/приоритеты/origin/SLA) |
 | `src/lib` | Чистые утилиты без React и HTTP |
 
@@ -115,8 +125,8 @@ ADR-8: stateless JWT до конца TTL, refresh-токенов нет) — F5 
 1. `cd deploy && cp .env.example .env` — задать `PG_PASSWORD`, `JWT_SECRET` →
    `docker compose up -d --build` (поднимутся web :8081 + core :8080 + postgres).
 2. Открыть **http://localhost:8081** — без сессии `RouteGuard` переведёт на `/login`.
-3. Вход **`dispatcher` / `Demo1234!`** → «Диспетчерская» (заглушка), header:
-   «Ирина Смирнова» + тег `DISPATCHER`, кнопка «Выйти».
+3. Вход **`dispatcher` / `Demo1234!`** → «Диспетчерская» (конвейер нарядов —
+   W2/W3), header: «Ирина Смирнова» + тег `DISPATCHER`, кнопка «Выйти».
 4. «Выйти» → вход **`director-alfa-001`** → «Мой магазин» (`/store`).
 5. «Выйти» → вход **`tech-servis-1`** → «Мои наряды» (`/technician`).
 6. Глубокая ссылка + F5 (например `/admin` под админом) → `/login?returnTo=…` →
@@ -297,13 +307,14 @@ ADR-8: stateless JWT до конца TTL, refresh-токенов нет) — F5 
    техника нет.
 
 Геолокация работает в secure context (`localhost`/HTTPS); по LAN-IP по `http://`
-браузер API не даст — человекочитаемый тост, чек-ин не отправляется (ограничение
-Geolocation API, D1 пилота; ручной ввод координат — вне границ W4).
+браузер API не даст — человекочитаемый тост, далее форма ручного ввода координат
+(чек-ин `source: MANUAL`, #180; TLS на пилотной ВМ — issue #182, Блок 2).
 
-## Что уже работает (W2–W4 завершены)
+## Что уже работает (W1–W8 завершены)
 
-Под `dispatcher` на http://localhost:8081 (регресс-приёмка W2-6 пройдена 2026-11-15,
-issues #40–#46 закрыты; рансбук прогона — [`../docs/plans/web-w2-regression.md`](../docs/plans/web-w2-regression.md)):
+Все кабинеты на http://localhost:8081 — приёмки W2-6…W8-4 пройдены, issues всех
+итераций закрыты; рансбуки — `../docs/plans/web-w*-regression.md`. Ключевое
+(детали — демо-сценарии ниже и планы итераций):
 
 - **Список нарядов** `/dispatcher`: 8 фильтров + «Только просроченные», серверная
   пагинация 20/50, URL-sync (deep-link и F5 → re-login → возврат в то же состояние),
@@ -340,6 +351,21 @@ issues #40–#46 закрыты; рансбук прогона — [`../docs/pla
   запчасти ± с Popconfirm — только до submit); выбор панели по ролям: TECHNICIAN —
   панели техника только на своём наряде (чужой — обе скрыты), остальные роли —
   диспетчерская W2-4.
+- **Кабинет директора (W5)**: «Мой магазин» `/store` — наряды и инциденты своего
+  магазина (вкладки с URL-sync), регистрация инцидентов с фиксированным магазином;
+  в карточке — **«Приёмка магазина»** (W5-5): принять или отклонить (причина
+  отклонения обязательна на контракте+бэке, W5-1) — reject → REOPENED.
+- **Кабинет подрядчика (W6)**: «Подрядчик» `/contractor` — свои наряды
+  («Ждёт назначения») и вкладка «Акты»; менеджер подрядчика назначает/переназначает
+  своих техников в карточке (W6-4) и подтверждает свои акты (W6-5, DRAFT →
+  CONFIRMED с финальной суммой); диспетчерская кнопка подтверждения — в секции
+  «Акт» карточки.
+- **Уведомления (W7)**: колокольчик в Header для всех ролей — Badge непрочитанных,
+  polling 30 с + refetch-on-focus, Popover-список последних 20, «Прочитать все»,
+  переход по `entityType=work_order` в карточку наряда.
+- **Администрирование (W8)**: `/admin` — «Пользователи» (список с фильтрами,
+  создание/правка, сброс пароля, блокировка/разблокировка, инварианты скоупов) и
+  «Журнал аудита» (read-only, фильтры entityType/action/период).
 - Проверки через nginx `:8081`; API-скрипты (`scripts/smoke.sh`) — на core `:8080`
   (nginx `/actuator` сознательно не проксирует).
 

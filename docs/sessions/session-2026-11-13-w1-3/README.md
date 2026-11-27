@@ -24,7 +24,7 @@
 
 ## Ссылки на постоянные артефакты (не в этом каталоге)
 
-- [`web/src/api/fixtures/README.md`](../../../../web/src/api/fixtures/README.md) — provenance фикстур (добавлена login-401: 401 контроллерного `@ExceptionHandler`, с `instance`)
+- [`web/src/api/fixtures/README.md`](../../../web/src/api/fixtures/README.md) — provenance фикстур (добавлена login-401: 401 контроллерного `@ExceptionHandler`, с `instance`)
 - [`docs/plans/web-w1-plan.md`](../../plans/web-w1-plan.md) — мастер-план W1 (§3 — соглашения стека, §8 — журнал выполнения)
 - [`docs/api/openapi.yaml`](../../api/openapi.yaml) — контракт (`/auth/login`, `/api/me`, `CurrentUserView`)
 - [`docs/development-workflow.md`](../../development-workflow.md) — канонический flow разработки
