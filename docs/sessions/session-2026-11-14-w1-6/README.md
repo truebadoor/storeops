@@ -23,7 +23,7 @@
 
 ## Ссылки на постоянные артефакты (не в этом каталоге)
 
-- [`web/README.md`](../../../../web/README.md) — финальный quickstart + демо-сценарий W1
+- [`web/README.md`](../../../web/README.md) — финальный quickstart + демо-сценарий W1
 - [`docs/plans/web-w1-plan.md`](../../plans/web-w1-plan.md) — план W1 с полным журналом выполнения (§8, все шаги со squash-ша)
 - [TASK-CONTEXT.md](../../TASK-CONTEXT.md) — §6: следующий шаг W2
 - [`docs/development-workflow.md`](../../development-workflow.md) — канонический flow разработки

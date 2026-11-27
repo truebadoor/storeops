@@ -23,7 +23,7 @@
 
 ## Ссылки на постоянные артефакты (не в этом каталоге)
 
-- [`deploy/nginx/default.conf`](../../../../deploy/nginx/default.conf) — конфиг прокси (прокомментирован)
+- [`deploy/nginx/default.conf`](../../../deploy/nginx/default.conf) — конфиг прокси (прокомментирован)
 - [`docs/plans/web-w1-plan.md`](../../plans/web-w1-plan.md) — мастер-план W1 (§7 — риски/порты, §8 — журнал)
 - [`docs/system-design.md`](../../system-design.md) — раздел 8.6 (single-VM compose)
 - [TASK-CONTEXT.md](../../TASK-CONTEXT.md) — контекст задачи, backlog

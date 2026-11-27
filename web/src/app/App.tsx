@@ -12,7 +12,6 @@ import { MyWorkOrdersPage } from '../pages/MyWorkOrdersPage';
 import { StoreWorkOrdersPage } from '../pages/StoreWorkOrdersPage';
 import { ContractorWorkOrdersPage } from '../pages/ContractorWorkOrdersPage';
 import { WorkOrderDetailsPage } from '../pages/WorkOrderDetailsPage';
-import { SectionStubPage } from '../pages/SectionStubPage';
 import { NetworksPage } from '../pages/NetworksPage';
 import { ServiceZonesPage } from '../pages/ServiceZonesPage';
 import { StoresPage } from '../pages/StoresPage';
@@ -26,9 +25,10 @@ import { UsersPage } from '../pages/UsersPage';
 import { AuditPage } from '../pages/AuditPage';
 import { CabinetRouteGate } from './CabinetRouteGate';
 
-// W3-3…W3-8: страницы «Сети», «Зоны обслуживания», «Магазины», «Оборудование»,
-// «Датчики», «Подрядчики», «Договоры», «SLA-политики» и «Планы ППР» — реальные экраны.
-function SectionPage({ path, title }: { path: string; title: string }) {
+// W3-3…W3-8, W8-2/W8-3: страницы «Сети», «Зоны обслуживания», «Магазины»,
+// «Оборудование», «Датчики», «Подрядчики», «Договоры», «SLA-политики», «Планы ППР»,
+// «Пользователи» и «Журнал аудита» — реальные экраны.
+function SectionPage({ path }: { path: string }) {
   if (path === '/dispatcher/networks') {
     return <NetworksPage />;
   }
@@ -62,7 +62,9 @@ function SectionPage({ path, title }: { path: string; title: string }) {
   if (path === '/admin/audit') {
     return <AuditPage />;
   }
-  return <SectionStubPage title={title} />;
+  // Все роуты разделов — реальные экраны (список выше исчерпывающий): путь приходит
+  // только из cabinetNavRoutes() — единственного источника SectionPage.
+  return null;
 }
 
 // '/' → дефолтный кабинет (первый по приоритету конфига). Если кабинетов нет —
@@ -75,7 +77,7 @@ function DefaultCabinetRedirect() {
 
 // Корневой компонент приложения: провайдеры + маршруты.
 // /login публичный; закрытая зона (layout + кабинеты) — за RouteGuard (W1-3).
-// W1-4: pathless-маршрут с layout, вложенные заглушки кабинетов, catch-all → '/'.
+// W1-4: pathless-маршрут с layout; кабинеты наполнены экранами W2–W8, catch-all → '/'.
 export function App() {
   return (
     <ConfigProvider locale={ruRU}>
@@ -98,7 +100,7 @@ export function App() {
                 // «Мои наряды» техника — реальный экран своего скоупа; W5-3: кабинет
                 // директора /store «Мой магазин» — реальный экран своего магазина;
                 // W6-3: кабинет подрядчика /contractor «Подрядчик» — свои наряды
-                // (вкладка «Акты» — каркас до W6-5); W8-2: /admin «Администрирование»
+                // (вкладка «Акты» — W6-5); W8-2: /admin «Администрирование»
                 // → редирект на первый раздел /admin/users (заглушки кабинетов
                 // закончились — CabinetStubPage удалён).
                 // Кабинет гейтится по ролям конфига (issue #53): чужой путь — на дефолтный.
@@ -122,15 +124,16 @@ export function App() {
             {/* W2-3: карточка наряда — общий роут без пункта меню (переиспользуется
                 кабинетами W4/W5/W6); гейт по ролям не нужен — скоупинг данных делает бэк. */}
             <Route path="work-orders/:id" element={<WorkOrderDetailsPage />} />
-            {/* W3-2: страницы-заглушки разделов кабинетов (меню «Справочники» и
-                «ППР-планы»); гейт — по ролям кабинета-владельца (CabinetRouteGate). */}
+            {/* Разделы кабинетов (W3-2): «Справочники» и «ППР-планы» (W3),
+                «Пользователи» и «Журнал аудита» (W8); гейт — по ролям
+                кабинета-владельца (CabinetRouteGate). */}
             {cabinetNavRoutes().map((item) => (
               <Route
                 key={item.path}
                 path={item.path}
                 element={
                   <CabinetRouteGate path={item.cabinetPath}>
-                    <SectionPage path={item.path} title={item.label} />
+                    <SectionPage path={item.path} />
                   </CabinetRouteGate>
                 }
               />

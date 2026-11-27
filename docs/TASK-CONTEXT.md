@@ -116,7 +116,7 @@
 
 ## 7. Артефакты
 
-- `docs/system-design.md` — **v0.5, единый источник правды** по архитектуре (+ ADR-8: реализация пилота, отклонения за портами)
+- `docs/system-design.md` — **v0.6, единый источник правды** по архитектуре (+ ADR-8: реализация пилота, отклонения за портами)
 - `docs/diagrams.md` — архитектурные диаграммы (mermaid): as-built ядра по ADR-8, C4 L1/L2 целевой схемы, ЖЦ наряда по коду, user journey техника, sequence полного процесса
 - `docs/api/openapi.yaml` — контракт API пилота (b2b: меняется только через согласование)
 - `docs/sessions/session-2026-11-09/` — **документы сессии реализации**: методика мультиагентной разработки, каталог дефектов, эксплуатация, детальный дальнейший план
@@ -136,7 +136,7 @@
 - `docs/plans/web-w4-followups.md` — **реестр оговорок/долгов итерации W4**: 6 пунктов (CHECKLIST_PHOTO, чек-ин без гео, адаптив AppLayout, TLS+чек-ин с телефона, label свободного чек-листа, chromium-доки) = issues #179–#184; выполнены #179/#180/#181/#183/#184 (#180 — PR #277, запись 39; #183 — PR #275, запись 38), открыта #182 (критичный пункт чек-листа выката, Блок 2)
 - `docs/plans/web-w5-plan.md` — **план итерации W5 «Директор магазина» (выполнена 2026-11-21)**: шаги W5-0…W5-6 = issues #204–#210, все смержены, журнал §8 полный; + [`plans/web-w5-regression.md`](plans/web-w5-regression.md) — рансбук регресс-приёмки W5-6 (фазы, сид-карта, механики, грабли)
 - `docs/plans/web-w6-plan.md` — **план итерации W6 «Подрядчик» (выполнена 2026-11-21)**: шаги W6-0…W6-6 = issues #220–#226, все смержены, журнал §8 полный; два b2b-решения владельца 2026-11-21 (assign/reassign + read техников подрядчиком; подтверждение сумм актов — подрядчик свои + диспетчерская кнопка); + [`plans/web-w6-regression.md`](plans/web-w6-regression.md) — рансбук регресс-приёмки W6-6 (фазы, сид-карта, механики, грабли)
-- `docs/plans/web-w7-plan.md` — **план итерации W7 «Уведомления» (запланирована 2026-11-22)**: шаги W7-0…W7-3 = issues #240–#243 (контракт-слой notifications → колокольчик в AppLayout → регресс-приёмка); бэк/контракт готовы целиком — единственная web-итерация без правок core/openapi; UI-решения — §3 плана
+- `docs/plans/web-w7-plan.md` — **план итерации W7 «Уведомления» (запланирована 2026-11-22)**: шаги W7-0…W7-3 = issues #240–#243 (контракт-слой notifications → колокольчик в AppLayout → регресс-приёмка); бэк/контракт готовы целиком — web-итерация без правок core (openapi — только docs-фикс readAt #245); UI-решения — §3 плана
 - `docs/plans/web-w7-plan.md` — **план итерации W7 «Уведомления» (выполнена 2026-11-22)**: шаги W7-0…W7-3 = issues #240–#243, все смержены, журнал §8 полный; колокольчик NotificationBell (Badge + polling 30с + Popover), контракт-слой notifications, фикс #245 (openapi readAt); + [`plans/web-w7-regression.md`](plans/web-w7-regression.md) — рансбук W7-3
 - `docs/plans/web-w8-plan.md` — **план итерации W8 «Админ + аудит» (выполнена 2026-11-22)**: шаги W8-0…W8-4 = issues #253–#257, все смержены, журнал §8 полный; кабинет `/admin` («Пользователи» + «Журнал аудита»); бэк/контракт не тронуты; PATCH-семантика/инварианты ролей — §3 плана; + [`plans/web-w8-regression.md`](plans/web-w8-regression.md) — рансбук W8-4; отчёт — [`session-2026-11-22-w8/README.md`](sessions/session-2026-11-22-w8/README.md)
 - `docs/sessions/session-2026-11-22-w7-3/` — **отчёт W7-3 (финал W7)**: регресс W7-1…W7-2, ролевые проверки матрицы доставки, сквозной демо до CLOSED, smoke 23, dom-regression 21/21; продукт-находка → #249
@@ -153,10 +153,10 @@
 - `web/src/app/CabinetRouteGate.tsx` — ролевой гейт маршрутов кабинетов (issue #53): кабинет не из `cabinetsForRoles` → редирект на дефолтный кабинет
 - `docs/development-workflow.md` — **проектный flow разработки** (issue → PR → squash-мердж; обязателен для всех изменений): + §3.4 worktree-изоляция, §7.2 pre-push self-check (перед каждым push), §7.3 billing-quota CI failure exception
 - `core/` — **бэк MVP-пилота реализован**: Java 21 / Spring Boot 4.1 / Maven, гексагональный монолит; `core/README.md` — конвенции и quickstart
-- `web/` — **SPA-кабинеты (W1: каркас, HTTP-слой, аутентификация, layout, nginx-раздача; W2: «Диспетчерская» — конвейер нарядов; W3: «Справочники» — 9 экранов + ППР-планы с генерацией нарядов)**: Vite + React + TS + AntD 5; `web/README.md` — quickstart, демо-сценарии W1–W3, DOM-регресс и e2e-smoke, `web/src/api/` — axios-клиент + RFC 7807 + токен в памяти, `web/src/app/` — AuthProvider/RouteGuard/layout/меню по ролям, `web/src/pages/` — список/карточка нарядов, действия, инцидент, страницы справочников + ППР-планы
-- `core/src/main/resources/db/migration/` — Flyway: V1 (DDL) … V140 (статус `sla_policy`, W3-1), V200 (демо-сид)
+- `web/` — **SPA-кабинеты (W1: каркас, HTTP-слой, аутентификация, layout, nginx-раздача; W2: «Диспетчерская» — конвейер нарядов; W3: «Справочники» — 9 экранов + ППР-планы с генерацией нарядов; W4: «Кабинет техника»; W5: «Директор магазина»; W6: «Подрядчик»; W7: «Уведомления»; W8: «Админ + аудит» — все кабинеты реальные, заглушек нет)**: Vite + React + TS + AntD 5; `web/README.md` — quickstart, демо-сценарии W1–W8, DOM-регресс и e2e-smoke, `web/src/api/` — axios-клиент + RFC 7807 + токен в памяти, `web/src/app/` — AuthProvider/RouteGuard/layout/меню по ролям, `web/src/pages/` — список/карточка нарядов, действия, инцидент, страницы справочников + ППР-планы
+- `core/src/main/resources/db/migration/` — Flyway: V1 (DDL) … V140 (статус `sla_policy`, W3-1), V141 (`visit_coordinate_source`, #180), V200 (демо-сид)
 - `deploy/` — Dockerfile, docker-compose.yml (web/nginx :8081 + core :8080 + postgres:16), `nginx/default.conf`, .env.example
-- `scripts/smoke.sh` — сквозной сценарий 20 шагов по HTTP (`--quick` — только health+login)
+- `scripts/smoke.sh` — сквозной сценарий 23 шагов по HTTP (`--quick` — только health+login)
 - `.github/workflows/ci.yml` + `.gitlab-ci.yml` — CI (оба активны до решения Q1)
 - `README.md` — обзор репозитория
 - `AGENTS.md` — контекст для агентских сессий (правила работы в этом репо)

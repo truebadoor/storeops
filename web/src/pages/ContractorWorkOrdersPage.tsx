@@ -76,7 +76,7 @@ const STATUS_VALUES = [
 
 const STATUS_OPTIONS = STATUS_VALUES.map((value) => ({ value, label: STATUS_BADGES[value].label }));
 
-/** Вкладки кабинета (URL ?tab=): «Наряды» — W6-3, «Акты» — каркас до W6-5. */
+/** Вкладки кабинета (URL ?tab=): «Наряды» — W6-3, «Акты» — W6-5. */
 type ContractorTab = 'orders' | 'acts';
 
 /** Фильтры списка нарядов подрядчика (подмножество WorkOrderListParams без page/size). */
