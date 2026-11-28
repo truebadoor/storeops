@@ -1,5 +1,6 @@
 package ru.storeops.core.fulfillment.infrastructure.persistence;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.stereotype.Repository;
@@ -56,5 +57,12 @@ class VisitRepositoryImpl implements VisitRepository {
         return jpa.findFirstByWorkOrderIdAndTechnicianIdAndStatus(workOrderId, technicianId,
                         VisitStatus.IN_PROGRESS.name())
                 .map(VisitEntity::toDomain);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<Visit> findActiveByWorkOrder(UUID workOrderId) {
+        return jpa.findByWorkOrderIdAndStatus(workOrderId, VisitStatus.IN_PROGRESS.name())
+                .stream().map(VisitEntity::toDomain).toList();
     }
 }

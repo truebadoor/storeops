@@ -17,6 +17,7 @@ import ru.storeops.core.identity.application.port.UserLookupPort;
 import ru.storeops.core.ops.application.dto.CancelRequest;
 import ru.storeops.core.ops.application.dto.IncidentCreateRequest;
 import ru.storeops.core.ops.application.dto.IncidentView;
+import ru.storeops.core.ops.application.port.VisitInterruptionPort;
 import ru.storeops.core.ops.application.port.WorkOrderNumberPort;
 import ru.storeops.core.ops.domain.Incident;
 import ru.storeops.core.ops.domain.IncidentFilter;
@@ -53,6 +54,7 @@ public class IncidentService {
     private final SlaPolicyLookupPort slaPolicyLookupPort;
     private final SlaTimerPort slaTimerPort;
     private final UserLookupPort userLookupPort;
+    private final VisitInterruptionPort visitInterruptionPort;
     private final CurrentUserPort currentUserPort;
     private final ClockPort clock;
     private final EventPublisher eventPublisher;
@@ -64,6 +66,7 @@ public class IncidentService {
                            SlaPolicyLookupPort slaPolicyLookupPort,
                            SlaTimerPort slaTimerPort,
                            UserLookupPort userLookupPort,
+                           VisitInterruptionPort visitInterruptionPort,
                            CurrentUserPort currentUserPort,
                            ClockPort clock,
                            EventPublisher eventPublisher) {
@@ -74,6 +77,7 @@ public class IncidentService {
         this.slaPolicyLookupPort = slaPolicyLookupPort;
         this.slaTimerPort = slaTimerPort;
         this.userLookupPort = userLookupPort;
+        this.visitInterruptionPort = visitInterruptionPort;
         this.currentUserPort = currentUserPort;
         this.clock = clock;
         this.eventPublisher = eventPublisher;
@@ -130,6 +134,7 @@ public class IncidentService {
         if (wo != null) {
             wo.cancel(user.userId(), "Инцидент отменён: " + request.reason(), now);
             workOrderRepository.save(wo);
+            visitInterruptionPort.interruptActiveVisits(wo.id()); // активный визит прерывается (#285)
             slaTimerPort.cancelAll(wo.id());
             eventPublisher.publish(concat(incident.pullDomainEvents(), wo.pullDomainEvents()));
         } else {
