@@ -189,7 +189,7 @@ class OpsPersistenceIntegrationTest extends AbstractIntegrationTest {
         workOrderService.acknowledge(woId);
         workOrderService.enRoute(woId);
         workOrderService.checkIn(woId, d.tech1Id());
-        workOrderService.submit(woId, d.tech1Id());
+        workOrderService.submit(woId, d.tech1Id(), null);
 
         runAs(dispatcher());
         workOrderService.accept(woId, d.director1Id());
@@ -219,7 +219,7 @@ class OpsPersistenceIntegrationTest extends AbstractIntegrationTest {
         workOrderService.acknowledge(woId);
         workOrderService.enRoute(woId);
         workOrderService.checkIn(woId, d.tech1Id());
-        workOrderService.submit(woId, d.tech1Id());
+        workOrderService.submit(woId, d.tech1Id(), null);
 
         runAs(dispatcher());
         TestClockConfiguration.CLOCK.advance(Duration.ofHours(1));
@@ -305,7 +305,7 @@ class OpsPersistenceIntegrationTest extends AbstractIntegrationTest {
         workOrderService.acknowledge(woId);
         workOrderService.enRoute(woId);
         workOrderService.checkIn(woId, d.tech1Id());
-        workOrderService.submit(woId, d.tech1Id());
+        workOrderService.submit(woId, d.tech1Id(), null);
 
         // директор другого магазина того же объекта наряда — не тот storeId
         assertThatThrownBy(() -> workOrderService.accept(woId, d.director2Id()))

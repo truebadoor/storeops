@@ -15,8 +15,8 @@ public interface WorkOrderPort {
     /** Check-in transition EN_ROUTE|REOPENED-после-assign → IN_PROGRESS; validates actor is the assigned technician. */
     void checkIn(UUID workOrderId, UUID technicianId);
 
-    /** Submit transition IN_PROGRESS → SUBMITTED; validates actor. */
-    void submit(UUID workOrderId, UUID technicianId);
+    /** Submit transition IN_PROGRESS → SUBMITTED; validates actor; comment goes to status history. */
+    void submit(UUID workOrderId, UUID technicianId, String comment);
 
     /** Accept transition SUBMITTED → ACCEPTED; validates the store director of the WO's store. */
     void accept(UUID workOrderId, UUID actorUserId);
