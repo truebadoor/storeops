@@ -10,7 +10,7 @@ import ru.storeops.core.shared.application.port.ClockPort;
 /**
  * Adapter of {@link VisitInterruptionPort}: прерывает активные (IN_PROGRESS) визиты наряда —
  * статус INTERRUPTED, checkout_at = момент прерывания (#285). Вызывается ops в одной
- * транзакции с переходом наряда (reassign/cancel, каскад отмены инцидента).
+ * транзакции с переходом наряда (reassign/cancel).
  */
 @Component
 public class VisitInterruptionAdapter implements VisitInterruptionPort {

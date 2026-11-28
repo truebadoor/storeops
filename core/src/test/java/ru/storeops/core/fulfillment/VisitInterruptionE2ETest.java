@@ -32,9 +32,9 @@ import tools.jackson.databind.ObjectMapper;
 /**
  * E2E (#285): переназначение и отмена наряда из IN_PROGRESS прерывают активный визит
  * прежнего техника (INTERRUPTED, checkout_at заполнен), после чего новый техник проходит
- * свой цикл до CLOSED, мутации прерванного визита дают 409, каскадная отмена инцидента
- * прерывает визит так же. Реальные сервисы ops и fulfillment (чек-ин/сдача — HTTP,
- * переходы наряда — реальные); справочники — прямыми INSERT'ами.
+ * свой цикл до CLOSED, а мутации прерванного визита дают 409. Реальные сервисы ops и
+ * fulfillment (чек-ин/сдача — HTTP, переходы наряда — реальные); справочники —
+ * прямыми INSERT'ами.
  */
 @AutoConfigureMockMvc
 class VisitInterruptionE2ETest extends AbstractIntegrationTest {
@@ -170,34 +170,6 @@ class VisitInterruptionE2ETest extends AbstractIntegrationTest {
                         .content("{\"name\": \"Масло\", \"quantity\": 1}"))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.detail").value("Визит прерван — добавление запчастей невозможно"));
-    }
-
-    @Test
-    void incidentCancel_cascadeInterruptsVisit() throws Exception {
-        IncidentWorkOrder wo = createIncidentWorkOrder();
-        UUID incidentId = wo.incidentId();
-        UUID workOrderId = wo.workOrderId();
-        assignTo(workOrderId, tech1Id);
-        acknowledgeAndEnRoute(workOrderId, tech1Token);
-        UUID visitId = checkIn(workOrderId, tech1Token);
-
-        // инцидентная отмена каскадит наряд только из NEW|ASSIGNED (IN_PROGRESS → 409),
-        // а активный визит живёт лишь при IN_PROGRESS — состояние «наряд уже вернули в
-        // ASSIGNED, визит ещё не прерван» смоделировано прямым UPDATE, как в ops-тестах
-        jdbc.update("UPDATE work_order SET status = 'ASSIGNED' WHERE id = ?", workOrderId);
-
-        mockMvc.perform(post("/api/incidents/{id}/cancel", incidentId)
-                        .header("Authorization", dispatcherToken)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"reason\": \"ложная тревога\"}"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.status").value("CANCELLED"));
-
-        var interrupted = jdbc.queryForMap("SELECT status, checkout_at FROM visit WHERE id = ?", visitId);
-        assertThat(interrupted.get("status")).isEqualTo("INTERRUPTED");
-        assertThat(interrupted.get("checkout_at")).isNotNull();
-        assertThat(jdbc.queryForObject("SELECT status FROM work_order WHERE id = ?", String.class, workOrderId))
-                .isEqualTo("CANCELLED");
     }
 
     // ============================ helpers ============================

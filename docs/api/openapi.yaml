@@ -835,7 +835,7 @@ paths:
   /api/incidents/{id}/cancel:
     post:
       tags: [incidents]
-      summary: Отменить инцидент (DISPATCHER, ADMIN); связанный наряд в NEW/ASSIGNED отменяется вместе с прерыванием активного визита (INTERRUPTED, #285)
+      summary: Отменить инцидент (DISPATCHER, ADMIN); связанный наряд в NEW/ASSIGNED отменяется
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
       requestBody:
