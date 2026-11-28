@@ -177,10 +177,11 @@ public class PmPlanService implements PmGenerationPort {
         List<WorkOrder> result = new ArrayList<>();
         List<WorkOrder> created = new ArrayList<>();
         for (UUID storeId : storeIds) {
-            // идемпотентность: активный (не CLOSED/CANCELLED) наряд на (plan, store)
-            WorkOrder existing = workOrderRepository.findActiveByPlanAndStore(plan.id(), storeId).orElse(null);
-            if (existing != null) {
-                result.add(existing);
+            // идемпотентность: активный (не CLOSED/CANCELLED) наряд на (plan, store);
+            // дубли «старых данных» не роняют generate — возвращаем все, новый не создаём (#294)
+            List<WorkOrder> existing = workOrderRepository.findActiveByPlanAndStore(plan.id(), storeId);
+            if (!existing.isEmpty()) {
+                result.addAll(existing);
                 continue;
             }
             WorkOrder wo = WorkOrder.createNew(UUID.randomUUID(), numberPort.next(), plan.networkId(),

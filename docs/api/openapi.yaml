@@ -999,7 +999,7 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/WorkOrderView' }
-        '409': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }   # origin=INCIDENT: у инцидента уже есть наряд; origin=PM: активный наряд пары (план, магазин) уже есть (#294)
 
   /api/work-orders/{id}:
     parameters:
