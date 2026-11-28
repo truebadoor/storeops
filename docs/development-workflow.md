@@ -34,6 +34,8 @@ Every issue must contain:
 
 Issues should describe one logically complete unit of work.
 
+Links to repository files in the issue body MUST be absolute (`https://github.com/<owner>/<repo>/blob/main/…`): GitHub does not resolve relative paths in issue/PR descriptions (they resolve against the issue URL, not the repository root — broken links in #282, fixed 2026-11-28). If the target file is not yet on `main` (introduced by an open PR), link the PR itself or add an explicit note that the file appears in `main` after that PR merges. Relative links remain the norm inside repository markdown files (verified by the link sweep across all `.md`).
+
 Large tasks MUST be decomposed into smaller issues when they can be implemented, reviewed, and delivered independently.
 
 ### 2.2. Iteration and Implementation Plans
@@ -266,6 +268,8 @@ Additional context, limitations, or migration considerations.
 For UI changes, screenshots or recordings MUST be attached when applicable.
 
 For API or behavior changes, provide examples of the expected behavior when useful.
+
+Repository file links in the description MUST be absolute — same rule as §2.1: GitHub does not resolve relative paths in issue/PR bodies.
 
 ### 5.4. PR Scope
 
