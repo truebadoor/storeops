@@ -176,6 +176,20 @@ public class Visit extends AggregateRoot {
         this.checkoutAt = checkoutAt;
     }
 
+    /**
+     * Interrupts the visit when the work order is reassigned or cancelled before submit (#285):
+     * статус {@code INTERRUPTED}, checkout — момент прерывания.
+     *
+     * @throws DomainRuleViolationException visit already completed
+     */
+    public void interrupt(Instant now) {
+        if (status != VisitStatus.IN_PROGRESS) {
+            throw new DomainRuleViolationException("Визит уже завершён");
+        }
+        this.status = VisitStatus.INTERRUPTED;
+        this.checkoutAt = now;
+    }
+
     public UUID id() {
         return id;
     }
