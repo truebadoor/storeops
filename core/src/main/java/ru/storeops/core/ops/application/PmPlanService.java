@@ -114,8 +114,12 @@ public class PmPlanService implements PmGenerationPort {
      */
     @Transactional
     public List<WorkOrderView> generate(UUID planId, GenerateRequest request) {
-        currentUserPort.requireRole(Role.DISPATCHER, Role.ADMIN, Role.OPERATIONS_HEAD);
+        CurrentUser user = currentUserPort.requireRole(Role.DISPATCHER, Role.ADMIN, Role.OPERATIONS_HEAD);
         PmPlan plan = load(planId);
+        if (user.networkId() != null && !user.networkId().equals(plan.networkId())) {
+            // план чужой сети скрыт (404) — не раскрываем существование (#288)
+            throw NotFoundException.of("План ППР", planId);
+        }
         if (!plan.isActive()) {
             throw new DomainRuleViolationException("План архивирован — генерация недоступна");
         }

@@ -131,7 +131,7 @@ public class WorkOrderService implements ru.storeops.core.ops.application.port.W
     /** Ручное создание наряда. origin=INCIDENT требует инцидент, origin=PM — план (см. OpenAPI). */
     @Transactional
     public WorkOrderView create(WorkOrderCreateRequest request) {
-        currentUserPort.requireRole(OPS_MANAGEMENT_ROLES.toArray(Role[]::new));
+        CurrentUser user = currentUserPort.requireRole(OPS_MANAGEMENT_ROLES.toArray(Role[]::new));
         Instant now = clock.now();
         WorkOrderOrigin origin = EnumParser.parse(WorkOrderOrigin.class, request.origin(), "origin");
         Priority priority = EnumParser.parse(Priority.class, request.priority(), "priority");
@@ -157,7 +157,8 @@ public class WorkOrderService implements ru.storeops.core.ops.application.port.W
             WorkOrder wo = WorkOrder.createNew(UUID.randomUUID(), numberPort.next(), networkId,
                     incident.storeId(), request.equipmentId() != null ? request.equipmentId() : incident.equipmentId(),
                     origin, incident.id(), null, request.title(), request.description(), priority,
-                    slaPolicyId, currentUserPort.require().userId(), List.of(), now);
+                    slaPolicyId, user.userId(), List.of(), now);
+            requireWorkOrderScope(user, wo);
             workOrderRepository.save(wo);
             publishEvents(wo);
             return toView(wo, null);
@@ -180,7 +181,8 @@ public class WorkOrderService implements ru.storeops.core.ops.application.port.W
         WorkOrder wo = WorkOrder.createNew(UUID.randomUUID(), numberPort.next(), networkId,
                 request.storeId(), request.equipmentId(), origin, null, plan.id(),
                 request.title(), request.description(), priority, slaPolicyId,
-                currentUserPort.require().userId(), plan.checklistTemplate(), now);
+                user.userId(), plan.checklistTemplate(), now);
+        requireWorkOrderScope(user, wo);
         workOrderRepository.save(wo);
         publishEvents(wo);
         return toView(wo, null);
@@ -197,6 +199,7 @@ public class WorkOrderService implements ru.storeops.core.ops.application.port.W
         }
         WorkOrder wo = load(workOrderId);
         requireContractorAssignScope(assigner, request.contractorId(), wo);
+        requireWorkOrderScope(assigner, wo);
         validateContractCoverage(request.contractorId(), wo.storeId());
         validateTechnician(request.technicianId(), request.contractorId());
         Instant now = clock.now();
@@ -221,6 +224,7 @@ public class WorkOrderService implements ru.storeops.core.ops.application.port.W
         }
         WorkOrder wo = load(workOrderId);
         requireContractorAssignScope(assigner, request.contractorId(), wo);
+        requireWorkOrderScope(assigner, wo);
         validateContractCoverage(request.contractorId(), wo.storeId());
         validateTechnician(request.technicianId(), request.contractorId());
         Instant now = clock.now();
@@ -242,6 +246,7 @@ public class WorkOrderService implements ru.storeops.core.ops.application.port.W
     public WorkOrderView cancel(UUID workOrderId, String reason) {
         CurrentUser user = currentUserPort.requireRole(OPS_MANAGEMENT_ROLES.toArray(Role[]::new));
         WorkOrder wo = load(workOrderId);
+        requireWorkOrderScope(user, wo);
         Instant now = clock.now();
         wo.cancel(user.userId(), reason, now);
         workOrderRepository.save(wo);
@@ -280,6 +285,7 @@ public class WorkOrderService implements ru.storeops.core.ops.application.port.W
     public WorkOrderView close(UUID workOrderId, CloseRequest request) {
         CurrentUser user = currentUserPort.requireRole(OPS_MANAGEMENT_ROLES.toArray(Role[]::new));
         WorkOrder wo = load(workOrderId);
+        requireWorkOrderScope(user, wo);
         Instant now = clock.now();
         wo.close(user.userId(), request == null ? null : request.comment(), now);
         workOrderRepository.save(wo);
@@ -299,7 +305,7 @@ public class WorkOrderService implements ru.storeops.core.ops.application.port.W
     @Transactional(readOnly = true)
     public WorkOrderView get(UUID workOrderId) {
         WorkOrder wo = load(workOrderId);
-        requireReadScope(workOrderId, wo.contractorId(), wo.networkId(), wo.storeId());
+        requireReadScope(wo);
         return toView(wo, workOrderRepository.history(workOrderId));
     }
 
@@ -319,7 +325,8 @@ public class WorkOrderService implements ru.storeops.core.ops.application.port.W
 
     @Transactional(readOnly = true)
     public List<StatusHistoryEntry> history(UUID workOrderId) {
-        load(workOrderId); // 404 для чужого/несуществующего
+        WorkOrder wo = load(workOrderId);
+        requireReadScope(wo); // 404 для чужого/несуществующего (#288)
         return workOrderRepository.history(workOrderId);
     }
 
@@ -514,20 +521,29 @@ public class WorkOrderService implements ru.storeops.core.ops.application.port.W
         });
     }
 
-    private void requireReadScope(UUID workOrderId, UUID woContractorId, UUID woNetworkId, UUID woStoreId) {
-        CurrentUser user = currentUserPort.require();
+    /** Скоуп чтения — то же правило, что для любой команды над нарядом (#288), логика одна. */
+    private void requireReadScope(WorkOrder wo) {
+        requireWorkOrderScope(currentUserPort.require(), wo);
+    }
+
+    /**
+     * Правило одно для всех команд над нарядом (#288): наряд вне скоупа инициатора
+     * не существует (404, как в чтении, — не раскрываем наличие). Подрядчик видит только
+     * свои наряды; внутреннему пользователю чужие сеть/магазин наряд недоступны.
+     */
+    private void requireWorkOrderScope(CurrentUser user, WorkOrder wo) {
         if (user.isContractorUser()) {
-            if (!user.contractorId().equals(woContractorId)) {
+            if (!user.contractorId().equals(wo.contractorId())) {
                 // чужой наряд подрядчика скрыт (404), а не 403 — не раскрываем существование
-                throw NotFoundException.of("Наряд", workOrderId);
+                throw NotFoundException.of("Наряд", wo.id());
             }
             return;
         }
-        if (user.networkId() != null && !user.networkId().equals(woNetworkId)) {
-            throw NotFoundException.of("Наряд", workOrderId);
+        if (user.networkId() != null && !user.networkId().equals(wo.networkId())) {
+            throw NotFoundException.of("Наряд", wo.id());
         }
-        if (user.storeId() != null && !user.storeId().equals(woStoreId)) {
-            throw NotFoundException.of("Наряд", workOrderId);
+        if (user.storeId() != null && !user.storeId().equals(wo.storeId())) {
+            throw NotFoundException.of("Наряд", wo.id());
         }
     }
 
