@@ -854,6 +854,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/IncidentView' }
         '409': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }   # инцидент вне сети или магазина инициатора — скрыт (#288)
 
   # ============================ pm-plans ================================
   /api/pm-plans:
@@ -956,6 +957,7 @@ paths:
               schema:
                 type: array
                 items: { $ref: '#/components/schemas/WorkOrderView' }
+        '404': { $ref: '#/components/responses/Problem' }   # план вне сети инициатора — скрыт (#288)
 
   # ============================ work-orders =============================
   /api/work-orders:
@@ -1027,6 +1029,7 @@ paths:
               schema:
                 type: array
                 items: { $ref: '#/components/schemas/StatusHistoryEntry' }
+        '404': { $ref: '#/components/responses/Problem' }   # наряд вне сети/магазина инициатора или чужого подрядчика — скрыт (#288)
 
   /api/work-orders/{id}/assign:
     post:
@@ -1055,7 +1058,7 @@ paths:
               schema: { $ref: '#/components/schemas/WorkOrderView' }
         '409': { $ref: '#/components/responses/Problem' }   # невалидный переход / чужой техник
         '403': { $ref: '#/components/responses/Problem' }   # подрядчик вне зоны договора; подрядчик с чужим contractorId в теле
-        '404': { $ref: '#/components/responses/Problem' }   # наряд не своего подрядчика (и NEW без подрядчика) — подрядчику скрыт
+        '404': { $ref: '#/components/responses/Problem' }   # наряд не своего подрядчика (и NEW без подрядчика) или вне сети/магазина инициатора — скрыт (#288)
 
   /api/work-orders/{id}/reassign:
     post:
@@ -1082,7 +1085,7 @@ paths:
               schema: { $ref: '#/components/schemas/WorkOrderView' }
         '409': { $ref: '#/components/responses/Problem' }   # невалидный переход / чужой техник
         '403': { $ref: '#/components/responses/Problem' }   # подрядчик вне зоны договора; подрядчик с чужим contractorId в теле
-        '404': { $ref: '#/components/responses/Problem' }   # наряд не своего подрядчика — подрядчику скрыт
+        '404': { $ref: '#/components/responses/Problem' }   # наряд не своего подрядчика или вне сети/магазина инициатора — скрыт (#288)
 
   /api/work-orders/{id}/cancel:
     post:
@@ -1106,6 +1109,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/WorkOrderView' }
         '409': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }   # наряд вне сети или магазина инициатора — скрыт (#288)
 
   /api/work-orders/{id}/acknowledge:
     post:
@@ -1156,6 +1160,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/WorkOrderView' }
         '409': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }   # наряд вне сети или магазина инициатора — скрыт (#288)
 
   # ============================ visits ================================
   /api/work-orders/{id}/check-in:

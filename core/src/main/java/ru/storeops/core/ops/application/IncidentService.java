@@ -121,6 +121,8 @@ public class IncidentService {
                 .orElseThrow(() -> NotFoundException.of("Инцидент", incidentId));
 
         WorkOrder wo = workOrderRepository.findByIncidentId(incidentId).orElse(null);
+        // инцидент вне сети/магазина инициатора скрыт (404) — до каскада на наряд (#288)
+        requireReadScope(incident.networkId(), incident.storeId());
         if (wo != null && wo.status() != WorkOrderStatus.NEW && wo.status() != WorkOrderStatus.ASSIGNED) {
             throw new DomainRuleViolationException(
                     "Отмена инцидента недоступна: связанный наряд уже в статусе %s".formatted(wo.status()));
