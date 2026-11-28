@@ -16,8 +16,9 @@ public interface WorkOrderRepository {
 
     Optional<WorkOrder> findByIncidentId(UUID incidentId);
 
-    /** Активный (не CLOSED/CANCELLED) наряд по плану и магазину — идемпотентность генерации ППР. */
-    Optional<WorkOrder> findActiveByPlanAndStore(UUID pmPlanId, UUID storeId);
+    /** Активные (не CLOSED/CANCELLED) наряды по плану и магазину — правило «один активный
+     *  наряд на пару» (#294); список — база может содержать дубли «старых данных». */
+    List<WorkOrder> findActiveByPlanAndStore(UUID pmPlanId, UUID storeId);
 
     Page<WorkOrder> search(WorkOrderFilter filter, Pageable pageable);
 

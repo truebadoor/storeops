@@ -11,6 +11,6 @@ interface WorkOrderJpaRepository
 
     Optional<WorkOrderEntity> findByIncidentId(UUID incidentId);
 
-    Optional<WorkOrderEntity> findByPmPlanIdAndStoreIdAndStatusNotIn(
+    List<WorkOrderEntity> findByPmPlanIdAndStoreIdAndStatusNotIn(
             UUID pmPlanId, UUID storeId, List<String> statuses);
 }

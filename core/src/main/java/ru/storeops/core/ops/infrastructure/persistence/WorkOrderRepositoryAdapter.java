@@ -72,9 +72,9 @@ public class WorkOrderRepositoryAdapter implements WorkOrderRepository {
 
     @Override
     @Transactional(readOnly = true)
-    public Optional<WorkOrder> findActiveByPlanAndStore(UUID pmPlanId, UUID storeId) {
+    public List<WorkOrder> findActiveByPlanAndStore(UUID pmPlanId, UUID storeId) {
         return jpa.findByPmPlanIdAndStoreIdAndStatusNotIn(pmPlanId, storeId, TERMINAL_STATUSES)
-                .map(this::toDomain);
+                .stream().map(this::toDomain).toList();
     }
 
     @Override

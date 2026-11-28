@@ -178,6 +178,10 @@ public class WorkOrderService implements ru.storeops.core.ops.application.port.W
             slaPolicyId = resolvePolicyIdByPriority(priority);
         }
         requireStoreInNetwork(request.storeId(), networkId);
+        // то же правило «один активный наряд на пару», что и в генерации ППР (#294)
+        if (!workOrderRepository.findActiveByPlanAndStore(plan.id(), request.storeId()).isEmpty()) {
+            throw new DomainRuleViolationException("У плана ППР уже есть активный наряд на этот магазин");
+        }
         WorkOrder wo = WorkOrder.createNew(UUID.randomUUID(), numberPort.next(), networkId,
                 request.storeId(), request.equipmentId(), origin, null, plan.id(),
                 request.title(), request.description(), priority, slaPolicyId,
