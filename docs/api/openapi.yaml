@@ -1207,6 +1207,11 @@ paths:
                   type: number
                   description: Точность GPS-фикса; только для source=GPS (при MANUAL — 400)
       responses:
+        '200':
+          description: Идемпотентный повтор по clientOperationId — возвращается существующий визит
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/VisitView' }
         '201':
           description: Визит создан
           content:
