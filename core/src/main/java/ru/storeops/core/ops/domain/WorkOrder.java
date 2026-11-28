@@ -18,15 +18,18 @@ import ru.storeops.core.shared.domain.DomainRuleViolationException;
  *
  * <p>Матрица переходов:
  * <ul>
- *   <li>NEW|REOPENED → ASSIGNED — assign (дедлайны SLA считаются приложением от now)</li>
+ *   <li>NEW|REOPENED → ASSIGNED — assign (дедлайны SLA считаются приложением от now;
+ *       флаги SLA-нарушений сбрасываются — новая попытка SLA)</li>
  *   <li>ASSIGNED → ACKNOWLEDGED — только назначенный TECHNICIAN</li>
  *   <li>ACKNOWLEDGED → EN_ROUTE — только назначенный TECHNICIAN</li>
  *   <li>EN_ROUTE|REOPENED → IN_PROGRESS — check-in (IN_PROGRESS — идемпотентный no-op)</li>
  *   <li>IN_PROGRESS → SUBMITTED — submit, только назначенный TECHNICIAN</li>
- *   <li>SUBMITTED → ACCEPTED (accept) | REOPENED (reject; перезапуск RESOLUTION-дедлайна)</li>
+ *   <li>SUBMITTED → ACCEPTED (accept) | REOPENED (reject; перезапуск RESOLUTION-дедлайна,
+ *       флаг resolutionBreached сбрасывается)</li>
  *   <li>ACCEPTED → CLOSED (+closed_at)</li>
  *   <li>NEW|ASSIGNED|ACKNOWLEDGED|EN_ROUTE|IN_PROGRESS → CANCELLED (+reason)</li>
- *   <li>ASSIGNED|ACKNOWLEDGED|EN_ROUTE|IN_PROGRESS → ASSIGNED — reassign</li>
+ *   <li>ASSIGNED|ACKNOWLEDGED|EN_ROUTE|IN_PROGRESS → ASSIGNED — reassign (флаги
+ *       SLA-нарушений сбрасываются — перезапуск SLA, ADR-8)</li>
  * </ul>
  */
 public class WorkOrder extends AggregateRoot {
@@ -101,7 +104,10 @@ public class WorkOrder extends AggregateRoot {
         return wo;
     }
 
-    /** NEW|REOPENED → ASSIGNED. Дедлайны SLA задаёт application-слой (политика × now). */
+    /**
+     * NEW|REOPENED → ASSIGNED. Дедлайны SLA задаёт application-слой (политика × now);
+     * флаги SLA-нарушений сбрасываются — набор таймеров заменяется целиком (новая попытка SLA).
+     */
     public void assign(UUID contractorId, UUID technicianId,
                        Instant plannedWindowFrom, Instant plannedWindowTo,
                        Instant reactionDeadline, Instant arrivalDeadline, Instant resolutionDeadline,
@@ -118,12 +124,16 @@ public class WorkOrder extends AggregateRoot {
         this.reactionDeadline = reactionDeadline;
         this.arrivalDeadline = arrivalDeadline;
         this.resolutionDeadline = resolutionDeadline;
+        // таймеры SLA перезапускаются — флаги нарушений прошлой попытки сбрасываются (#287)
+        this.reactionBreached = false;
+        this.arrivalBreached = false;
+        this.resolutionBreached = false;
         this.updatedAt = now;
         this.history.add(new StatusChange(previousStatus(), WorkOrderStatus.ASSIGNED, actorUserId, comment, now));
         registerEvent(event("wo.assigned", actorUserId, basePayload()));
     }
 
-    /** ASSIGNED|ACKNOWLEDGED|EN_ROUTE|IN_PROGRESS → ASSIGNED (новый исполнитель). */
+    /** ASSIGNED|ACKNOWLEDGED|EN_ROUTE|IN_PROGRESS → ASSIGNED (новый исполнитель); флаги SLA-нарушений сбрасываются (перезапуск SLA). */
     public void reassign(UUID contractorId, UUID technicianId,
                          Instant plannedWindowFrom, Instant plannedWindowTo,
                          Instant reactionDeadline, Instant arrivalDeadline, Instant resolutionDeadline,
@@ -144,6 +154,10 @@ public class WorkOrder extends AggregateRoot {
         this.reactionDeadline = reactionDeadline;
         this.arrivalDeadline = arrivalDeadline;
         this.resolutionDeadline = resolutionDeadline;
+        // таймеры SLA перезапускаются — флаги нарушений прошлой попытки сбрасываются (#287)
+        this.reactionBreached = false;
+        this.arrivalBreached = false;
+        this.resolutionBreached = false;
         this.updatedAt = now;
         this.history.add(new StatusChange(previousStatus(), WorkOrderStatus.ASSIGNED, actorUserId, comment, now));
         registerEvent(event("wo.reassigned", actorUserId, basePayload()));
@@ -220,7 +234,7 @@ public class WorkOrder extends AggregateRoot {
         registerEvent(event("wo.accepted", actorUserId, basePayload()));
     }
 
-    /** SUBMITTED → REOPENED; application-слой пересчитывает RESOLUTION-дедлайн (перезапуск SLA). */
+    /** SUBMITTED → REOPENED; application-слой пересчитывает RESOLUTION-дедлайн (перезапуск SLA), resolutionBreached сбрасывается. */
     public void reject(UUID actorUserId, String reason, Instant newResolutionDeadline, Instant now) {
         if (status != WorkOrderStatus.SUBMITTED) {
             throw new DomainRuleViolationException(
@@ -228,6 +242,8 @@ public class WorkOrder extends AggregateRoot {
         }
         this.status = WorkOrderStatus.REOPENED;
         this.resolutionDeadline = newResolutionDeadline;
+        // RESOLUTION-таймер перезапускается — флаг нарушения прошлой попытки сбрасывается (#287)
+        this.resolutionBreached = false;
         this.updatedAt = now;
         this.history.add(new StatusChange(WorkOrderStatus.SUBMITTED, WorkOrderStatus.REOPENED, actorUserId, reason, now));
         registerEvent(event("wo.rejected", actorUserId, rejectPayload(reason)));
