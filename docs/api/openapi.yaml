@@ -1060,7 +1060,7 @@ paths:
   /api/work-orders/{id}/reassign:
     post:
       tags: [work-orders]
-      summary: Переназначить (DISPATCHER, ADMIN, OPERATIONS_HEAD; CONTRACTOR_MANAGER — только своего техника и только наряды своего подрядчика) — дублёр, отказ подрядчика. ASSIGNED..IN_PROGRESS → ASSIGNED (новый исполнитель)
+      summary: Переназначить (DISPATCHER, ADMIN, OPERATIONS_HEAD; CONTRACTOR_MANAGER — только своего техника и только наряды своего подрядчика) — дублёр, отказ подрядчика. ASSIGNED..IN_PROGRESS → ASSIGNED (новый исполнитель); активный визит прежнего техника прерывается (INTERRUPTED, #285)
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
       requestBody:
@@ -1087,7 +1087,7 @@ paths:
   /api/work-orders/{id}/cancel:
     post:
       tags: [work-orders]
-      summary: Отменить наряд (DISPATCHER, ADMIN). Разрешено до IN_PROGRESS включительно
+      summary: Отменить наряд (DISPATCHER, ADMIN). Разрешено до IN_PROGRESS включительно; активный визит техника прерывается (INTERRUPTED, #285)
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
       requestBody:
@@ -2053,7 +2053,9 @@ components:
             oneOf:
               - { $ref: '#/components/schemas/TemplateChecklistAnswer' }
               - { $ref: '#/components/schemas/FreeChecklistAnswer' }
-        status: { type: string, enum: [IN_PROGRESS, COMPLETED] }
+        status: { type: string, enum: [IN_PROGRESS, COMPLETED, INTERRUPTED] }
+        # INTERRUPTED (#285) — наряд переназначен или отменён до сдачи: визит прерван,
+        # checkoutAt — момент прерывания; панель «Выполнение работ» строится от IN_PROGRESS и исчезает сама
         attachments:
           type: array
           items: { $ref: '#/components/schemas/AttachmentView' }

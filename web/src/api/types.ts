@@ -79,8 +79,9 @@ export type VisitChecklistItem =
   | { id: string; answer: 'OK' | 'FAIL' | 'NA'; comment?: string }
   | { label: string; answer: 'OK' | 'FAIL' | 'NA'; comment?: string };
 
-/** Статус визита техника (inline-enum openapi в VisitView.status). */
-export type VisitStatus = 'IN_PROGRESS' | 'COMPLETED';
+/** Статус визита техника (inline-enum openapi в VisitView.status). INTERRUPTED (#285) —
+ *  наряд переназначен или отменён до сдачи: визит прерван, checkoutAt — момент прерывания. */
+export type VisitStatus = 'IN_PROGRESS' | 'COMPLETED' | 'INTERRUPTED';
 
 /** Визит техника по наряду (openapi: VisitView). */
 export interface VisitView {

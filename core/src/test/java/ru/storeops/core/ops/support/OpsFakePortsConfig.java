@@ -21,6 +21,7 @@ import ru.storeops.core.identity.application.dto.UserSnapshot;
 import ru.storeops.core.identity.application.port.UserLookupPort;
 import ru.storeops.core.ops.application.port.ContractZoneLookupPort;
 import ru.storeops.core.ops.application.port.NetworkStoresLookupPort;
+import ru.storeops.core.ops.application.port.VisitInterruptionPort;
 
 /**
  * Фейки портов соседних контекстов для интеграционных/E2E тестов ops.
@@ -64,6 +65,12 @@ public class OpsFakePortsConfig {
     @Primary
     FakeStoreLookup fakeStoreLookup() {
         return new FakeStoreLookup();
+    }
+
+    @Bean
+    @Primary
+    StubVisitInterruption stubVisitInterruption() {
+        return new StubVisitInterruption();
     }
 
     // ============================ фейки ============================
@@ -213,6 +220,14 @@ public class OpsFakePortsConfig {
         @Override
         public Optional<StoreSnapshot> findById(UUID storeId) {
             return Optional.ofNullable(stores.get(storeId));
+        }
+    }
+
+    /** #285: ops-контексты без fulfillment поднимаются — прерывание визитов no-op. */
+    public static class StubVisitInterruption implements VisitInterruptionPort {
+        @Override
+        public void interruptActiveVisits(UUID workOrderId) {
+            // no-op: чек-ин/визиты — зона fulfillment, в ops-тестах их нет
         }
     }
 }

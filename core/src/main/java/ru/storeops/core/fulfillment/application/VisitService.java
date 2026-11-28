@@ -153,6 +153,7 @@ public class VisitService {
         CurrentUser user = currentUserPort.requireRole(Role.TECHNICIAN);
         Visit visit = requireVisit(visitId);
         ensureTechnicianOfVisit(user, visit);
+        requireVisitNotInterrupted(visit, "загрузка фото невозможна");
         if (visit.status() != VisitStatus.IN_PROGRESS) {
             throw new DomainRuleViolationException("Визит завершён — загрузка фото невозможна");
         }
@@ -180,6 +181,7 @@ public class VisitService {
         CurrentUser user = currentUserPort.requireRole(Role.TECHNICIAN);
         Visit visit = requireVisit(visitId);
         ensureTechnicianOfVisit(user, visit);
+        requireVisitNotInterrupted(visit, "чек-лист изменить нельзя");
         WorkOrderSnapshot snapshot = workOrderPort.snapshot(visit.workOrderId());
         visit.saveChecklist(entries == null ? List.of() : entries, snapshot.checklistTemplate());
         visits.save(visit);
@@ -195,6 +197,7 @@ public class VisitService {
         CurrentUser user = currentUserPort.requireRole(Role.TECHNICIAN);
         Visit visit = requireVisit(visitId);
         ensureTechnicianOfVisit(user, visit);
+        requireVisitNotInterrupted(visit, "добавление запчастей невозможно");
         if (visit.status() != VisitStatus.IN_PROGRESS) {
             throw new DomainRuleViolationException("Визит завершён — добавление запчастей невозможно");
         }
@@ -286,6 +289,13 @@ public class VisitService {
 
     private Visit requireVisit(UUID visitId) {
         return visits.findById(visitId).orElseThrow(() -> NotFoundException.of("Визит", visitId));
+    }
+
+    /** #285: визит прерван переназначением/отменой наряда — мутации недоступны (для COMPLETED — прежние тексты). */
+    private static void requireVisitNotInterrupted(Visit visit, String reason) {
+        if (visit.status() == VisitStatus.INTERRUPTED) {
+            throw new DomainRuleViolationException("Визит прерван — " + reason);
+        }
     }
 
     private void ensureTechnicianOfVisit(CurrentUser user, Visit visit) {

@@ -34,6 +34,7 @@ import ru.storeops.core.ops.application.dto.WorkOrderView;
 import ru.storeops.core.ops.application.port.ActLookupPort;
 import ru.storeops.core.ops.application.port.ContractZoneLookupPort;
 import ru.storeops.core.ops.application.port.SlaTimerLookupPort;
+import ru.storeops.core.ops.application.port.VisitInterruptionPort;
 import ru.storeops.core.ops.application.port.WorkOrderAggregateLookupPort;
 import ru.storeops.core.ops.application.port.WorkOrderNumberPort;
 import ru.storeops.core.ops.domain.Incident;
@@ -87,6 +88,7 @@ public class WorkOrderService implements ru.storeops.core.ops.application.port.W
     private final org.springframework.beans.factory.ObjectProvider<SlaTimerLookupPort> slaTimerLookupPort;
     private final org.springframework.beans.factory.ObjectProvider<WorkOrderAggregateLookupPort> aggregateLookupPort;
     private final org.springframework.beans.factory.ObjectProvider<ContractorLookupPort> contractorLookupPort;
+    private final org.springframework.beans.factory.ObjectProvider<VisitInterruptionPort> visitInterruptionPort;
 
     public WorkOrderService(WorkOrderRepository workOrderRepository,
                             IncidentRepository incidentRepository,
@@ -103,7 +105,8 @@ public class WorkOrderService implements ru.storeops.core.ops.application.port.W
                             org.springframework.beans.factory.ObjectProvider<ActLookupPort> actLookupPort,
                             org.springframework.beans.factory.ObjectProvider<SlaTimerLookupPort> slaTimerLookupPort,
                             org.springframework.beans.factory.ObjectProvider<WorkOrderAggregateLookupPort> aggregateLookupPort,
-                            org.springframework.beans.factory.ObjectProvider<ContractorLookupPort> contractorLookupPort) {
+                            org.springframework.beans.factory.ObjectProvider<ContractorLookupPort> contractorLookupPort,
+                            org.springframework.beans.factory.ObjectProvider<VisitInterruptionPort> visitInterruptionPort) {
         this.workOrderRepository = workOrderRepository;
         this.incidentRepository = incidentRepository;
         this.pmPlanRepository = pmPlanRepository;
@@ -120,6 +123,7 @@ public class WorkOrderService implements ru.storeops.core.ops.application.port.W
         this.slaTimerLookupPort = slaTimerLookupPort;
         this.aggregateLookupPort = aggregateLookupPort;
         this.contractorLookupPort = contractorLookupPort;
+        this.visitInterruptionPort = visitInterruptionPort;
     }
 
     // ============================ команды ============================
@@ -227,6 +231,8 @@ public class WorkOrderService implements ru.storeops.core.ops.application.port.W
                 currentUserPort.require().userId(), request.comment(), now);
         workOrderRepository.save(wo);
         publishEvents(wo);
+        // активный визит прежнего техника прерывается (#285); порт fulfillment опционален в ops-контекстах
+        visitInterruptionPort.ifAvailable(port -> port.interruptActiveVisits(workOrderId));
         scheduleTimers(workOrderId, deadlines);
         return toView(wo, null);
     }
@@ -240,6 +246,8 @@ public class WorkOrderService implements ru.storeops.core.ops.application.port.W
         wo.cancel(user.userId(), reason, now);
         workOrderRepository.save(wo);
         publishEvents(wo);
+        // активный визит техника прерывается (#285); порт fulfillment опционален в ops-контекстах
+        visitInterruptionPort.ifAvailable(port -> port.interruptActiveVisits(workOrderId));
         slaTimerPort.cancelAll(workOrderId);
         return toView(wo, null);
     }
