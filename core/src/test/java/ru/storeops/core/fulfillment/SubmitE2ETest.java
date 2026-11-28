@@ -2,6 +2,8 @@ package ru.storeops.core.fulfillment;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -55,7 +57,7 @@ class SubmitE2ETest extends FulfillmentE2EBase {
                 .andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.containsString("PHOTO_BEFORE")))
                 .andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.containsString("PHOTO_AFTER")));
 
-        verify(workOrderPort, never()).submit(any(), any());
+        verify(workOrderPort, never()).submit(any(), any(), any());
         // визит не завершён
         String statusValue = jdbc.queryForObject(
                 "SELECT status FROM visit WHERE id = ?", String.class, data.visitId);
@@ -75,7 +77,7 @@ class SubmitE2ETest extends FulfillmentE2EBase {
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.containsString("Чек-лист")));
 
-        verify(workOrderPort, never()).submit(any(), any());
+        verify(workOrderPort, never()).submit(any(), any(), any());
     }
 
     @Test
@@ -98,7 +100,7 @@ class SubmitE2ETest extends FulfillmentE2EBase {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("SUBMITTED"));
 
-        verify(workOrderPort).submit(data.workOrderId, data.technicianId);
+        verify(workOrderPort).submit(eq(data.workOrderId), eq(data.technicianId), isNull());
     }
 
     @Test
@@ -124,7 +126,7 @@ class SubmitE2ETest extends FulfillmentE2EBase {
                 .andExpect(jsonPath("$.id").value(data.workOrderId.toString()))
                 .andExpect(jsonPath("$.status").value("SUBMITTED"));
 
-        verify(workOrderPort).submit(data.workOrderId, data.technicianId);
+        verify(workOrderPort).submit(eq(data.workOrderId), eq(data.technicianId), eq("Работы выполнены"));
 
         var row = jdbc.queryForMap("SELECT status, checkout_at FROM visit WHERE id = ?", data.visitId);
         assertThat(row.get("status")).isEqualTo("COMPLETED");
@@ -170,7 +172,7 @@ class SubmitE2ETest extends FulfillmentE2EBase {
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.containsString("текст")));
 
-        verify(workOrderPort, never()).submit(any(), any());
+        verify(workOrderPort, never()).submit(any(), any(), any());
     }
 
     @Test
@@ -189,7 +191,7 @@ class SubmitE2ETest extends FulfillmentE2EBase {
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.containsString("чек-ин")));
 
-        verify(workOrderPort, never()).submit(any(), any());
+        verify(workOrderPort, never()).submit(any(), any(), any());
     }
 
     @Test
@@ -200,6 +202,6 @@ class SubmitE2ETest extends FulfillmentE2EBase {
                         .content("{}"))
                 .andExpect(status().isForbidden());
 
-        verify(workOrderPort, never()).submit(any(), any());
+        verify(workOrderPort, never()).submit(any(), any(), any());
     }
 }

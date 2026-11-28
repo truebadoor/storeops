@@ -251,8 +251,8 @@ public class VisitService {
             throw new DomainRuleViolationException("Наряд нельзя сдать: " + String.join("; ", problems));
         }
 
-        // ops-контекст: IN_PROGRESS → SUBMITTED (+ RESOLUTION-таймер MET)
-        workOrderPort.submit(workOrderId, user.userId());
+        // ops-контекст: IN_PROGRESS → SUBMITTED (+ RESOLUTION-таймер MET; комментарий — в историю статусов)
+        workOrderPort.submit(workOrderId, user.userId(), command.comment());
 
         visit.complete(clock.now());
         visits.save(visit);

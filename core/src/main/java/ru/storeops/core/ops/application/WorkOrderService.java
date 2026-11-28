@@ -342,8 +342,8 @@ public class WorkOrderService implements ru.storeops.core.ops.application.port.W
 
     @Override
     @Transactional
-    public void submit(UUID workOrderId, UUID technicianId) {
-        submitInternal(workOrderId, technicianId, null);
+    public void submit(UUID workOrderId, UUID technicianId, String comment) {
+        submitInternal(workOrderId, technicianId, comment);
     }
 
     /** submit с комментарием (для контроллера fulfillment). */
