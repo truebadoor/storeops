@@ -88,8 +88,12 @@ public class PmPlanService implements PmGenerationPort {
 
     @Transactional
     public PmPlanView update(UUID planId, PmPlanUpsertRequest request) {
-        currentUserPort.requireRole(Role.DISPATCHER, Role.ADMIN, Role.OPERATIONS_HEAD);
-        PmPlan plan = load(planId);
+        CurrentUser user = currentUserPort.requireRole(Role.DISPATCHER, Role.ADMIN, Role.OPERATIONS_HEAD);
+        PmPlan plan = loadInScope(planId, user);
+        if (user.networkId() != null && !user.networkId().equals(request.networkId())) {
+            // сеть плана в теле ≠ сеть инициатора — 404, как за чужой план (#296)
+            throw NotFoundException.of("План ППР", planId);
+        }
         plan.update(request.name(), EnumParser.parse(PmPlanKind.class, request.kind(), "kind"),
                 request.equipmentKind(), request.description(),
                 request.durationHours() == null ? 2 : request.durationHours(),
@@ -101,8 +105,8 @@ public class PmPlanService implements PmGenerationPort {
 
     @Transactional
     public PmPlanView archive(UUID planId) {
-        currentUserPort.requireRole(Role.DISPATCHER, Role.ADMIN, Role.OPERATIONS_HEAD);
-        PmPlan plan = load(planId);
+        CurrentUser user = currentUserPort.requireRole(Role.DISPATCHER, Role.ADMIN, Role.OPERATIONS_HEAD);
+        PmPlan plan = loadInScope(planId, user);
         plan.archive(clock.now());
         pmPlanRepository.save(plan);
         return toView(plan);
@@ -115,11 +119,7 @@ public class PmPlanService implements PmGenerationPort {
     @Transactional
     public List<WorkOrderView> generate(UUID planId, GenerateRequest request) {
         CurrentUser user = currentUserPort.requireRole(Role.DISPATCHER, Role.ADMIN, Role.OPERATIONS_HEAD);
-        PmPlan plan = load(planId);
-        if (user.networkId() != null && !user.networkId().equals(plan.networkId())) {
-            // план чужой сети скрыт (404) — не раскрываем существование (#288)
-            throw NotFoundException.of("План ППР", planId);
-        }
+        PmPlan plan = loadInScope(planId, user);
         if (!plan.isActive()) {
             throw new DomainRuleViolationException("План архивирован — генерация недоступна");
         }
@@ -151,7 +151,7 @@ public class PmPlanService implements PmGenerationPort {
 
     @Transactional(readOnly = true)
     public PmPlanView get(UUID planId) {
-        return toView(load(planId));
+        return toView(loadInScope(planId, currentUserPort.require()));
     }
 
     @Transactional(readOnly = true)
@@ -219,6 +219,16 @@ public class PmPlanService implements PmGenerationPort {
     private PmPlan load(UUID planId) {
         return pmPlanRepository.findById(planId)
                 .orElseThrow(() -> NotFoundException.of("План ППР", planId));
+    }
+
+    /** План сети инициатора: при заданном networkId пользователя план чужой сети
+     *  скрыт (404) — не раскрываем существование (#296). */
+    private PmPlan loadInScope(UUID planId, CurrentUser user) {
+        PmPlan plan = load(planId);
+        if (user.networkId() != null && !user.networkId().equals(plan.networkId())) {
+            throw NotFoundException.of("План ППР", planId);
+        }
+        return plan;
     }
 
     private PmPlanView toView(PmPlan plan) {
