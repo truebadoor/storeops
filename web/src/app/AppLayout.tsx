@@ -3,37 +3,14 @@ import { Button, Drawer, Flex, Grid, Layout, Menu, Result, Tag, Typography, them
 import type { MenuProps } from 'antd';
 import { useMemo, useState } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router';
-import { cabinetsForRoles } from './menu';
+// Пункты меню строит menu.tsx (cabinets + menuAfter, #305); collapsed-набор — #301.
+import { cabinetsForRoles, menuItemsForCabinets } from './menu';
 import { useAuth } from './authContext';
 // W7-2 (#242): колокольчик уведомлений — для всех ролей (получатели: техник,
 // менеджер подрядчика, диспетчер сети, директор — NotificationRule).
 import { NotificationBell } from '../components/NotificationBell';
 
 const { Sider, Header, Content } = Layout;
-
-// Пункты меню: кабинет + его разделы (issue W3-2). Разделы — группы AntD (type:
-// 'group'): заголовок группы не кликабелен, пункты ведут на роуты-заглушки своих
-// страниц; подсветка — по pathname (selectedKeys), поэтому deep-link и F5
-// (ре-логин по ADR-8) возвращают пользователя в тот же пункт.
-// #301 (вариант A, решение владельца 2026-11-29): при collapsed разделы не
-// включаются — antd для пунктов без иконки рисует первую букву label, а заголовки
-// групп оставляет обрезанными; свёрнутый рельс = только иконки кабинетов (#100).
-function menuItemsForCabinets(
-  cabinets: ReturnType<typeof cabinetsForRoles>,
-  includeGroups: boolean,
-): MenuProps['items'] {
-  return cabinets.flatMap((cabinet) => [
-    { key: cabinet.path, icon: cabinet.icon, label: cabinet.label },
-    ...(includeGroups
-      ? (cabinet.groups ?? []).map((group) => ({
-          key: group.key,
-          type: 'group' as const,
-          label: group.label,
-          children: group.items.map((item) => ({ key: item.path, label: item.label })),
-        }))
-      : []),
-  ]);
-}
 
 // Главный layout кабинета (issue W1-4): Sider с меню, вычисленным из ролей
 // (union по конфигу), Header с профилем и logout, Content с вложенными маршрутами.
