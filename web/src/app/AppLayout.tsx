@@ -15,15 +15,23 @@ const { Sider, Header, Content } = Layout;
 // 'group'): заголовок группы не кликабелен, пункты ведут на роуты-заглушки своих
 // страниц; подсветка — по pathname (selectedKeys), поэтому deep-link и F5
 // (ре-логин по ADR-8) возвращают пользователя в тот же пункт.
-function menuItemsForCabinets(cabinets: ReturnType<typeof cabinetsForRoles>): MenuProps['items'] {
+// #301 (вариант A, решение владельца 2026-11-29): при collapsed разделы не
+// включаются — antd для пунктов без иконки рисует первую букву label, а заголовки
+// групп оставляет обрезанными; свёрнутый рельс = только иконки кабинетов (#100).
+function menuItemsForCabinets(
+  cabinets: ReturnType<typeof cabinetsForRoles>,
+  includeGroups: boolean,
+): MenuProps['items'] {
   return cabinets.flatMap((cabinet) => [
     { key: cabinet.path, icon: cabinet.icon, label: cabinet.label },
-    ...(cabinet.groups ?? []).map((group) => ({
-      key: group.key,
-      type: 'group' as const,
-      label: group.label,
-      children: group.items.map((item) => ({ key: item.path, label: item.label })),
-    })),
+    ...(includeGroups
+      ? (cabinet.groups ?? []).map((group) => ({
+          key: group.key,
+          type: 'group' as const,
+          label: group.label,
+          children: group.items.map((item) => ({ key: item.path, label: item.label })),
+        }))
+      : []),
   ]);
 }
 
@@ -35,7 +43,9 @@ export function AppLayout() {
   const location = useLocation();
   const { token } = theme.useToken();
   const cabinets = useMemo(() => cabinetsForRoles(user?.roles ?? []), [user?.roles]);
-  const items = useMemo(() => menuItemsForCabinets(cabinets), [cabinets]);
+  // #301: разделы — только в развёрнутом меню; collapsed-рельс из одних иконок.
+  const expandedItems = useMemo(() => menuItemsForCabinets(cabinets, true), [cabinets]);
+  const collapsedItems = useMemo(() => menuItemsForCabinets(cabinets, false), [cabinets]);
   const [collapsed, setCollapsed] = useState(false);
   // #181 (вариант b, решение владельца 2026-11-22): на <lg Sider не рендерится —
   // меню в Drawer, гамбургер в header. useBreakpoint обновляется в useLayoutEffect,
@@ -52,8 +62,10 @@ export function AppLayout() {
     </Typography.Title>
   );
 
-  // Одно меню в обе ветки: Sider (десктоп) и Drawer (мобильный, #181).
-  const menu = (
+  // Одно меню в обе ветки: Sider (десктоп) и Drawer (мобильный, #181). В Sider
+  // при collapsed — набор без разделов; Drawer всегда развёрнут: мобильный
+  // пользователь рельсу не сворачивал (#301).
+  const menuFor = (items: MenuProps['items']) => (
     <Menu
       theme="dark"
       mode="inline"
@@ -91,7 +103,7 @@ export function AppLayout() {
            (nowrap не влезает в 80px), пункты меню показывают иконки, а не первые буквы. */
         <Sider collapsible collapsed={collapsed} onCollapse={setCollapsed}>
           {!collapsed && brand}
-          {menu}
+          {menuFor(collapsed ? collapsedItems : expandedItems)}
         </Sider>
       )}
       {isMobile && (
@@ -106,7 +118,7 @@ export function AppLayout() {
           styles={{ body: { background: '#001529', padding: 0 } }}
         >
           {brand}
-          {menu}
+          {menuFor(expandedItems)}
         </Drawer>
       )}
       <Layout>
