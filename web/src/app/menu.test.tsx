@@ -1,7 +1,14 @@
 // Юнит-тесты маппинга «роль → кабинеты» (issue W1-4 п.5): одна роль, комбинация
 // ролей (union), без ролей; дефолт — первый по приоритету конфига.
+// #305: порядок пунктов меню (menuItemsForCabinets) — тоже здесь.
 import { describe, expect, it } from 'vitest';
-import { CABINETS, cabinetNavRoutes, cabinetsForRoles, defaultCabinet } from './menu';
+import {
+  CABINETS,
+  cabinetNavRoutes,
+  cabinetsForRoles,
+  defaultCabinet,
+  menuItemsForCabinets,
+} from './menu';
 import type { RoleName } from '../api/types';
 
 const ALL_ROLES: RoleName[] = [
@@ -120,5 +127,43 @@ describe('разделы кабинета диспетчерской (issue W3-2
     for (const cabinet of CABINETS.filter((c) => c.path !== '/dispatcher' && c.path !== '/admin')) {
       expect(cabinet.groups ?? []).toEqual([]);
     }
+  });
+});
+
+// #305 (просмотр владельца 2026-11-29, уточнение): «Администрирование» — сразу
+// после «Диспетчерская» (menuAfter: '/dispatcher').
+describe('порядок пунктов меню (menuItemsForCabinets)', () => {
+  const adminCabinets = cabinetsForRoles(['ADMIN']);
+
+  function keysOf(items: NonNullable<ReturnType<typeof menuItemsForCabinets>>): (string | null)[] {
+    return items.map((item) => item && 'key' in item ? String(item.key) : null);
+  }
+
+  it('развёрнутое меню: «Администрирование» сразу после «Диспетчерская»', () => {
+    expect(keysOf(menuItemsForCabinets(adminCabinets, true) ?? [])).toEqual([
+      '/dispatcher',
+      '/admin',
+      'dispatcher-directories',
+      'dispatcher-pm-plans',
+      'admin-audit',
+    ]);
+  });
+
+  it('свёрнутый рельс: порядок кабинетов по CABINETS, разделов нет (#301)', () => {
+    expect(keysOf(menuItemsForCabinets(adminCabinets, false) ?? [])).toEqual([
+      '/dispatcher',
+      '/admin',
+    ]);
+  });
+
+  it('страхровка: кабинет с несуществующим якорем не исчезает из меню', () => {
+    const broken = adminCabinets.map((cabinet) =>
+      cabinet.path === '/admin'
+        ? { ...cabinet, menuAfter: 'no-such-anchor' }
+        : cabinet,
+    );
+    const keys = keysOf(menuItemsForCabinets(broken, true) ?? []);
+    expect(keys).toContain('/admin');
+    expect(keys[keys.length - 1]).toBe('/admin');
   });
 });
