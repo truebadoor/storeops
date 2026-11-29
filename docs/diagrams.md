@@ -1,6 +1,6 @@
 # Диаграммы архитектуры (mermaid)
 
-**Дата:** 2026-11-09 · **Основание:** `system-design.md` v0.5 (ADR-1…8), код `core/` (as-built пилота), `scripts/smoke.sh`.
+**Дата:** 2026-11-09 · **Основание:** `system-design.md` v0.5 (ADR-1…8), код `core/` (as-built пилота), `scripts/smoke.sh`, диаграммы состояний наряда — сверка 2026-11-28.
 Три взгляда: as-built ядра пилота → C4 целевой схемы (L1 контекст, L2 контейнеры + подстановки пилота) → процесс «конвейер нарядов» по фактическому коду.
 
 > Q1–Q6 заказчиком не подтверждены: 1С, карты и РФ-специфика на схемах — допущения аналитика, ядро от них не зависит.
@@ -171,7 +171,7 @@ Rel(bi, pg, "Читает витрины", "SQL")
 
 ## 3. Процесс — «конвейер нарядов» (по коду)
 
-Единый процесс для инцидентов и ППР: `WorkOrder` различает их полем `origin`, маршрут один. Статусы и переходы — из `WorkOrderStatus.java`, эндпоинты — из `scripts/smoke.sh`: это фактический процесс пилота, а не эскиз.
+Единый процесс для инцидентов и ППР: `WorkOrder` различает их полем `origin`, маршрут один. Статусы и переходы — из `WorkOrderStatus.java`, эндпоинты — из `scripts/smoke.sh`: это фактический процесс пилота, а не эскиз. Полная диаграмма состояний с условиями переходов — 3.1–3.3; stateDiagram в отчёте [session-2026-11-22-browser-manual](sessions/session-2026-11-22-browser-manual/README.md) сокращённая.
 
 Главный путь: `NEW → ASSIGNED → ACKNOWLEDGED → EN_ROUTE → IN_PROGRESS → SUBMITTED → ACCEPTED → CLOSED`; ветки: `REOPENED` (после отклонения приёмки) и `CANCELLED` (до submit).
 
@@ -226,6 +226,183 @@ flowchart TD
 ```
 
 SLA-таймеры и уведомления идут фоном — это не этапы конвейера. Автозакрытие приёмки по таймеру — целевое поведение Temporal; в пилоте его закрывает эскалация.
+
+### 3.1. Диаграмма состояний наряда (полная)
+
+10 статусов, 10 команд, 19 рёбер. Условия — в 3.2 по номерам переходов.
+
+```mermaid
+stateDiagram-v2
+    direction TB
+    [*] --> NEW: T0 создание
+    NEW --> ASSIGNED: T1 assign · диспетчерская
+    REOPENED --> ASSIGNED: T2 assign · диспетчерская или подрядчик
+    ASSIGNED --> ASSIGNED: T3 reassign · диспетчерская или подрядчик
+    ACKNOWLEDGED --> ASSIGNED: T3 reassign
+    EN_ROUTE --> ASSIGNED: T3 reassign
+    IN_PROGRESS --> ASSIGNED: T3 reassign
+    ASSIGNED --> ACKNOWLEDGED: T4 acknowledge · техник
+    ACKNOWLEDGED --> EN_ROUTE: T5 en-route · техник
+    EN_ROUTE --> IN_PROGRESS: T6 check-in · техник
+    REOPENED --> IN_PROGRESS: T7 check-in · техник
+    IN_PROGRESS --> SUBMITTED: T8 submit · техник
+    SUBMITTED --> ACCEPTED: T9 accept · директор
+    SUBMITTED --> REOPENED: T10 reject · директор
+    ACCEPTED --> CLOSED: T11 close · диспетчерская
+    NEW --> CANCELLED: T12 cancel · диспетчерская
+    ASSIGNED --> CANCELLED: T12 cancel
+    ACKNOWLEDGED --> CANCELLED: T12 cancel
+    EN_ROUTE --> CANCELLED: T12 cancel
+    IN_PROGRESS --> CANCELLED: T12 cancel
+    CLOSED --> [*]
+    CANCELLED --> [*]
+```
+
+Чего в схеме нет: выходов из `CLOSED` и `CANCELLED`; отмены из `REOPENED`, `SUBMITTED`, `ACCEPTED`; reassign из `NEW` и `REOPENED` (там только assign), из `SUBMITTED`, `ACCEPTED`; автозакрытия приёмки по таймеру.
+
+### 3.2. Условия переходов
+
+Обозначения. «Диспетчерская» — `DISPATCHER`, `ADMIN`, `OPERATIONS_HEAD`; «подрядчик» — `CONTRACTOR_MANAGER`; «техник» — `TECHNICIAN`, назначенный на наряд; «директор» — `STORE_DIRECTOR` магазина наряда. Коды отказа: 400 — невалидное тело, 401 — нет аутентификации, 403 — не та роль или скоуп, 404 — наряда нет либо он вне скоупа инициатора, 409 — не тот статус или нарушен инвариант.
+
+| ID | Переход | Команда | Роль | Обязательные поля | Инварианты |
+|---|---|---|---|---|---|
+| T0 | ∅ → `NEW` | `POST /api/incidents` | `DISPATCHER`, `ADMIN`, `NETWORK_MANAGER`, `STORE_DIRECTOR` (свой магазин) | `storeId`, `category` ≤ 64, `priority`, `description` | инцидент создаётся вместе с нарядом origin=INCIDENT |
+| T0 | ∅ → `NEW` | `POST /api/work-orders` | диспетчерская | `storeId`, `origin`, `title`, `priority` | origin=INCIDENT ⇒ `incidentId` инцидента без наряда и тот же магазин; origin=PM ⇒ `pmPlanId` плана, магазин в сети плана, нет активного наряда на пару «план, магазин» (409); наряд в скоупе инициатора (404) |
+| T0 | ∅ → `NEW` | `POST /api/pm-plans/{id}/generate` | диспетчерская | — | план активен; один активный наряд на пару «план, магазин»; план в сети инициатора (404); ночной планировщик — тот же код, в пилоте выключен |
+| T1 | `NEW` → `ASSIGNED` | `POST /api/work-orders/{id}/assign` | диспетчерская | `contractorId` | активный договор покрывает магазин (403); техник, если задан, — активный `TECHNICIAN` этого подрядчика; наряд в скоупе инициатора (404); заводятся SLA-дедлайны и таймеры |
+| T2 | `REOPENED` → `ASSIGNED` | `POST /api/work-orders/{id}/assign` | диспетчерская; подрядчик — только наряд своего подрядчика | `contractorId` (у подрядчика — свой, иначе 403) | то же, что T1; флаги SLA сбрасываются |
+| T3 | `ASSIGNED` … `IN_PROGRESS` → `ASSIGNED` | `POST /api/work-orders/{id}/reassign` | диспетчерская; подрядчик — свой подрядчик | `contractorId` | то же, что T1; окно перезаписывается только при передаче обоих краёв; активный визит прерывается (`INTERRUPTED`); таймеры и флаги SLA сбрасываются |
+| T4 | `ASSIGNED` → `ACKNOWLEDGED` | `POST /api/work-orders/{id}/acknowledge` | назначенный техник | — | таймер REACTION → MET |
+| T5 | `ACKNOWLEDGED` → `EN_ROUTE` | `POST /api/work-orders/{id}/en-route` | назначенный техник | — | — |
+| T6 | `EN_ROUTE` → `IN_PROGRESS` | `POST /api/work-orders/{id}/check-in` | назначенный техник | `latitude`, `longitude`, `source` = `GPS` или `MANUAL`; `accuracyM` только с `GPS` (400) | активного визита нет (409); геозона считается и фиксируется, но не блокирует; повтор с тем же `clientOperationId` → 200 без перехода |
+| T7 | `REOPENED` → `IN_PROGRESS` | `POST /api/work-orders/{id}/check-in` | назначенный техник | то же, что T6 | то же; «Принять» и «Выехал» не повторяются, данные прошлого визита не переиспользуются |
+| T8 | `IN_PROGRESS` → `SUBMITTED` | `POST /api/work-orders/{id}/submit` | назначенный техник | — | есть активный визит этого техника; на визите хотя бы одно `PHOTO_BEFORE` и хотя бы одно `PHOTO_AFTER`; чек-лист непуст и соответствует шаблону (или свободный); комментарий сохраняется в истории |
+| T9 | `SUBMITTED` → `ACCEPTED` | `POST /api/work-orders/{id}/acceptance` | директор | `decision` = `ACCEPTED` | создаётся акт DRAFT |
+| T10 | `SUBMITTED` → `REOPENED` | `POST /api/work-orders/{id}/acceptance` | директор | `decision` = `REJECTED`, `comment` (иначе 400) | дедлайн и таймер RESOLUTION перезапускаются, `resolutionBreached` сбрасывается |
+| T11 | `ACCEPTED` → `CLOSED` | `POST /api/work-orders/{id}/close` | диспетчерская | — | подтверждать акт не требуется; таймеры отменяются, связанный инцидент → `RESOLVED` |
+| T12 | `NEW` … `IN_PROGRESS` → `CANCELLED` | `POST /api/work-orders/{id}/cancel`; каскадом — `POST /api/incidents/{id}/cancel` (`DISPATCHER`, `ADMIN`; наряд `NEW` или `ASSIGNED`) | диспетчерская | `reason` (иначе 400) | по команде на наряде активный визит прерывается; таймеры отменяются |
+
+### 3.3. Ациклические ветки
+
+Циклы в схеме 3.1 создают только три возвратных перехода: T3, T2 и T7. Каждый из них открывает новый виток — тот же статус с номером k+1. Виток — отрезок жизни наряда между двумя возвратами; первый проход — виток 0. Внутри витка статус только растёт, возврат всегда ведёт в виток k+1, поэтому в каждой схеме ниже статус не повторяется. Номер витка существует только на рисунке: в коде и базе его нет.
+
+С1 — основной путь (виток 0). Вход — создание наряда. Выход — `CLOSED`. Из `NEW` … `IN_PROGRESS` возможна отмена (С2), из `ASSIGNED` … `IN_PROGRESS` — переназначение (С3), после сдачи — отклонение (С4 или С5).
+
+```mermaid
+stateDiagram-v2
+    direction TB
+    [*] --> NEW: T0 создание
+    NEW --> ASSIGNED: T1 assign · диспетчерская
+    ASSIGNED --> ACKNOWLEDGED: T4 acknowledge · техник
+    ACKNOWLEDGED --> EN_ROUTE: T5 en-route · техник
+    EN_ROUTE --> IN_PROGRESS: T6 check-in · техник
+    IN_PROGRESS --> SUBMITTED: T8 submit · техник
+    SUBMITTED --> ACCEPTED: T9 accept · директор
+    ACCEPTED --> CLOSED: T11 close · диспетчерская
+    CLOSED --> [*]
+```
+
+С2 — отмена. Вход — любой статус от `NEW` до `IN_PROGRESS` любого витка. Выход — `CANCELLED`, статус конечный. Из `SUBMITTED` и позже отмены нет.
+
+```mermaid
+stateDiagram-v2
+    direction TB
+    [*] --> NEW
+    NEW --> ASSIGNED: T1
+    ASSIGNED --> ACKNOWLEDGED: T4
+    ACKNOWLEDGED --> EN_ROUTE: T5
+    EN_ROUTE --> IN_PROGRESS: T6
+    IN_PROGRESS --> SUBMITTED: T8
+    SUBMITTED --> [*]: дальше С1
+    NEW --> CANCELLED: T12 cancel
+    ASSIGNED --> CANCELLED: T12 cancel
+    ACKNOWLEDGED --> CANCELLED: T12 cancel
+    EN_ROUTE --> CANCELLED: T12 cancel
+    IN_PROGRESS --> CANCELLED: T12 cancel
+    CANCELLED --> [*]
+```
+
+С3 — переназначение. Вход — исполнительский статус витка k. Один возврат T3 открывает виток k+1, активный визит прерывается, дальше цепочка как в С1. Выход — `CLOSED` либо `REOPENED` витка k+1 (переход в С4 или С5).
+
+```mermaid
+stateDiagram-v2
+    direction TB
+    state "ASSIGNED · виток k" as A1
+    state "ACKNOWLEDGED · виток k" as K1
+    state "EN_ROUTE · виток k" as R1
+    state "IN_PROGRESS · виток k" as P1
+    state "ASSIGNED · виток k+1" as A2
+    state "ACKNOWLEDGED · виток k+1" as K2
+    state "EN_ROUTE · виток k+1" as R2
+    state "IN_PROGRESS · виток k+1" as P2
+    state "SUBMITTED · виток k+1" as S2
+    state "REOPENED · виток k+1" as RE2
+    [*] --> A1
+    A1 --> K1: T4
+    K1 --> R1: T5
+    R1 --> P1: T6
+    A1 --> A2: T3 reassign
+    K1 --> A2: T3 reassign
+    R1 --> A2: T3 reassign
+    P1 --> A2: T3 reassign
+    A2 --> K2: T4 acknowledge · техник
+    K2 --> R2: T5 en-route · техник
+    R2 --> P2: T6 check-in · техник
+    P2 --> S2: T8 submit · техник
+    S2 --> ACCEPTED: T9 accept · директор
+    ACCEPTED --> CLOSED: T11 close · диспетчерская
+    S2 --> RE2: T10 reject · директор
+    CLOSED --> [*]
+    RE2 --> [*]: выход в С4 или С5 с витка k+2
+```
+
+С4 — доработка тем же техником. Вход — `SUBMITTED` витка k после отклонения. T7 открывает виток k+1 и ведёт сразу в работу: «Принять» и «Выехал» не повторяются. Выход — `CLOSED` либо снова `REOPENED` (тогда С4 или С5 повторяются уже с витка k+2).
+
+```mermaid
+stateDiagram-v2
+    direction TB
+    state "SUBMITTED · виток k" as S1
+    state "REOPENED · виток k" as RE1
+    state "IN_PROGRESS · виток k+1" as P2
+    state "SUBMITTED · виток k+1" as S2
+    state "REOPENED · виток k+1" as RE2
+    [*] --> S1
+    S1 --> RE1: T10 reject · директор
+    RE1 --> P2: T7 check-in · техник
+    P2 --> S2: T8 submit · техник
+    S2 --> ACCEPTED: T9 accept · директор
+    ACCEPTED --> CLOSED: T11 close · диспетчерская
+    S2 --> RE2: T10 reject · директор
+    CLOSED --> [*]
+    RE2 --> [*]: выход в С4 или С5 с витка k+2
+```
+
+С5 — смена исполнителя после отклонения. Вход тот же, что у С4. T2 открывает виток k+1 с полного цикла исполнителя. Выход тот же.
+
+```mermaid
+stateDiagram-v2
+    direction TB
+    state "SUBMITTED · виток k" as S1
+    state "REOPENED · виток k" as RE1
+    state "ASSIGNED · виток k+1" as A2
+    state "ACKNOWLEDGED · виток k+1" as K2
+    state "EN_ROUTE · виток k+1" as R2
+    state "IN_PROGRESS · виток k+1" as P2
+    state "SUBMITTED · виток k+1" as S2
+    state "REOPENED · виток k+1" as RE2
+    [*] --> S1
+    S1 --> RE1: T10 reject · директор
+    RE1 --> A2: T2 assign · диспетчерская или подрядчик
+    A2 --> K2: T4 acknowledge · техник
+    K2 --> R2: T5 en-route · техник
+    R2 --> P2: T6 check-in · техник
+    P2 --> S2: T8 submit · техник
+    S2 --> ACCEPTED: T9 accept · директор
+    ACCEPTED --> CLOSED: T11 close · диспетчерская
+    S2 --> RE2: T10 reject · директор
+    CLOSED --> [*]
+    RE2 --> [*]: выход в С4 или С5 с витка k+2
+```
 
 ---
 
