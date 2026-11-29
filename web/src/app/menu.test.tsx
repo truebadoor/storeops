@@ -106,11 +106,14 @@ describe('разделы кабинета диспетчерской (issue W3-2
     expect(paths).not.toContain('/admin');
   });
 
-  it('разделы администрирования (issue W8-2): «Пользователи» + «Аудит»', () => {
+  // #303 (вариант A, решение владельца 2026-11-29): «Пользователи» — корневой экран
+  // кабинета (/admin), а не раздел; из разделов остаётся «Аудит» (роут /admin/users
+  // редиректит на /admin, см. App.tsx).
+  it('разделы администрирования (issue W8-2, #303): только «Аудит»', () => {
     const admin = CABINETS.find((cabinet) => cabinet.path === '/admin');
-    expect(admin?.groups?.map((group) => group.label)).toEqual(['Пользователи', 'Аудит']);
+    expect(admin?.groups?.map((group) => group.label)).toEqual(['Аудит']);
     const items = (admin?.groups ?? []).flatMap((group) => group.items);
-    expect(items.map((item) => item.path)).toEqual(['/admin/users', '/admin/audit']);
+    expect(items.map((item) => item.path)).toEqual(['/admin/audit']);
   });
 
   it('кабинеты без разделов (личные кабинеты) остаются без пунктов', () => {
