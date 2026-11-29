@@ -187,4 +187,23 @@ describe('AppLayout', () => {
     expect(screen.getByRole('menuitem', { name: /Диспетчерская/ })).toBeInTheDocument();
     expect(document.querySelector('.ant-layout-sider')).not.toBeNull();
   });
+
+  // #301 (вариант A, решение владельца 2026-11-29): в свёрнутом Sider разделы не
+  // рендерятся вовсе — antd для пунктов без иконки рисует первую букву label
+  // (ant-menu-inline-collapsed-noicon), а заголовки групп оставляет обрезанными.
+  // Свёрнутый рельс = только иконки кабинетов (#100); разделы — после разворачивания.
+  it('свёрнутый Sider: разделы скрыты — рельс только из кабинетов', () => {
+    stubMediaMatches(true);
+    renderLayout(authValue({ user: dispatcher }));
+
+    const trigger = document.querySelector('.ant-layout-sider-trigger');
+    expect(trigger).not.toBeNull();
+    fireEvent.click(trigger as HTMLElement);
+
+    expect(screen.getByRole('menuitem', { name: /Диспетчерская/ })).toBeInTheDocument();
+    expect(screen.queryByText('Справочники')).not.toBeInTheDocument();
+    expect(screen.queryByText('ППР-планы')).not.toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: 'Сети' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: 'Планы ППР' })).not.toBeInTheDocument();
+  });
 });
