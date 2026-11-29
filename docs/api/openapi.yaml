@@ -900,6 +900,7 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/PmPlanView' }
+        '404': { $ref: '#/components/responses/Problem' }   # план вне сети инициатора — скрыт (#296)
     patch:
       tags: [pm-plans]
       summary: Изменить план ППР
@@ -914,6 +915,7 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/PmPlanView' }
+        '404': { $ref: '#/components/responses/Problem' }   # план вне сети инициатора или сеть в теле ≠ сеть инициатора — скрыт (#296)
 
   /api/pm-plans/{id}/archive:
     post:
@@ -927,6 +929,7 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/PmPlanView' }
+        '404': { $ref: '#/components/responses/Problem' }   # план вне сети инициатора — скрыт (#296)
 
   /api/pm-plans/{id}/generate:
     post:
