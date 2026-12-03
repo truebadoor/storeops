@@ -10,15 +10,15 @@
 ## Запуск
 
 ```bash
-bash scripts/dom-regression.sh              # фазы 1–5 + демо (пересоздаёт стенд между наборами)
-bash scripts/dom-regression.sh --phases-1-5 # только регресс справочников/договоров/ППР/ролей
+bash scripts/dom-regression.sh              # полный прогон: W3 + W4 → W5 → демо (три чистых стенда)
+bash scripts/dom-regression.sh --phases-1-5 # только W3 + W4 на одном стенде
 KEEP_STAND=1 bash scripts/dom-regression.sh # оставить стенд после прогона (для разбора)
 ```
 
 Раннер сам: поднимает чистый стенд (`stand.sh up --fresh`), задаёт
 `VITE_STOREOPS_LIVE=1` + `VITE_STOREOPS_CORE_URL`, гоняет наборы, снимает стенд (trap).
 В обычном `npm test` наборы **пропускаются** (`describe.skipIf`) — остальные тесты
-без изменений (счётчик на 2026-11-27: 501 passed + 21 skipped liveDom).
+без изменений (счётчик на 2026-12-03: 505 passed + 21 skipped liveDom).
 
 ## Файлы
 
@@ -59,4 +59,4 @@ KEEP_STAND=1 bash scripts/dom-regression.sh # оставить стенд пос
 
 - Node 22+ (`web/.nvmrc`), `npm ci` в `web/` (раннер сделает сам, если `node_modules` нет);
 - Docker + `bash scripts/stand.sh` (свободные порты, свой compose-проект);
-- ~3–4 минуты на полный прогон (два чистых стенда: фазы 1–5 и демо).
+- ~3–4 минуты на полный прогон (три чистых стенда: W3 + W4, затем W5, затем демо).

@@ -1,7 +1,7 @@
 # E2E-проверки: как устроены и как проходят
 
-**Дата:** 2026-11-18
-**Статус:** актуально для `origin/main` (db669ac, 2026-11-18).
+**Дата:** 2026-11-18 (актуализация — 2026-12-03)
+**Статус:** актуально для `origin/main` (6abf283, 2026-12-03): полный прогон всех слоёв зелёный — core 579, web 505 passed / 21 skipped liveDom, DOM-регресс 21/21, браузерный e2e 9 страниц, API-smoke 23/23.
 **Скоуп:** все слои e2e-проверок storeops — core E2E (JUnit + Testcontainers), API-smoke, живой DOM-регресс (jsdom) и браузерный e2e-smoke (Chromium + playwright-core): шаги, команды, инструменты, среды, кейсы, схемы.
 **Связанные документы:** [e2e-chromium.md](e2e-chromium.md) — исследование и факты окружения; [development-workflow.md](development-workflow.md) §6.1 — изолированный стенд; [system-design.md](system-design.md) — архитектура.
 
@@ -23,7 +23,7 @@ bash scripts/e2e-smoke.sh
 |---|---|---|---|---|---|
 | Core E2E | `core/`: `./mvnw -B test` | полный ЖЦ наряда, Ops/Fulfillment, Auth/Users/Audit | JVM 21 + Testcontainers `postgres:16-alpine` | да, в своей БД | job `test` (при `core/**`) |
 | API-smoke | `scripts/smoke.sh` | 23 шага ЖЦ наряда по HTTP (негативы: REJECTED без причины → 400; assign подрядчиком с чужим contractorId → 403) | curl + python3/node, core напрямую | да (создаёт инцидент/наряд) | нет |
-| DOM-регресс | `scripts/dom-regression.sh` | 9 экранов, фильтры, формы, 409, роли, демо | Node + vitest + jsdom + реальный axios к стенду | да | нет |
+| DOM-регресс | `scripts/dom-regression.sh` | 9 экранов W3 + кабинеты техника (W4) и директора магазина (W5): фильтры, формы, 409, роли, демо — 21 тест | Node + vitest + jsdom + реальный axios к стенду | да | нет |
 | Браузерный e2e | `scripts/e2e-smoke.sh` | логин, меню, 9 справочников, консоль, скриншоты | Chromium + playwright-core | нет (read-only) | нет (job `web-e2e` не добавлен) |
 
 Браузерный e2e-набор намеренно минимальный: он ловит регрессии, невидимые в jsdom (реальный Chromium, CSS/layout AntD, меню, консоль), но не дублирует мутационный регресс. Полный ЖЦ и негативные ветки — в API-smoke и DOM-регрессе.
@@ -296,7 +296,7 @@ E2E OK: 9 страниц; скриншоты — .../web/artifacts/e2e
 - `w4-regression.dom.test.tsx` — W4: «Мои наряды», ЖЦ, выполнение работ (фото через `postPhotoMultipart`).
 - `w5-regression.dom.test.tsx` — W5: скоупы директора, инциденты, reject/accept.
 - `w3-demo.dom.test.tsx` — фаза 6: сквозной демо-сценарий.
-- Полный прогон пересоздаёт чистый стенд между фазами 1–5 и 6; `--phases-1-5` — только первый набор; `KEEP_STAND=1` — оставить стенд.
+- Полный прогон поднимает три чистых стенда: W3 + W4 на одном (мутации W3 не трогают сид-наряды W4), затем свежий под W5 (нужен чистый том — сид WO-3 `SUBMITTED`) и свежий под демо; `--phases-1-5` — только W3 + W4; `KEEP_STAND=1` — оставить стенд.
 - Среда: Node + vitest + jsdom + настоящий axios-адаптер к стенду (`VITE_STOREOPS_LIVE=1`, `VITE_STOREOPS_CORE_URL`).
 - **Обязательная фаза регресс-приёмки итерации (W7+; урок W6-6):** любые изменения `web/src/test/liveDom/` (харнесс, наборы) и любые итерационные приёмки прогоняют полный `dom-regression.sh` (21 тест, включая фото-путь `postPhotoMultipart`) — hotfix #229 переписал `pngBytes`, и путь остался недоказанным до отдельного прогона.
 
@@ -315,6 +315,7 @@ E2E OK: 9 страниц; скриншоты — .../web/artifacts/e2e
 
 - Браузерного job `web-e2e` **нет**: e2e-smoke требует полного стека в раннере (`docker compose` + `npx playwright install --with-deps chromium`); сейчас это локальный прогон. Job `web` браузер не поднимает.
 - `concurrency` отменяет устаревшие прогоны при новом пуше (#198).
+- Кнопка «Run workflow» (`workflow_dispatch`, #319) — полный прогон без гейтинга по путям: все выходы `changes` = `true`, `pr-guard` пропускается.
 - Docs-only PR: тяжёлые job'ы пропускаются (`if` по `changes`), остаются `changes` и `pr-guard`.
 - Локальный аналог CI: `cd web && npm ci && npm run lint && npm run typecheck && npm run test && npm run build`; core — `cd core && ./mvnw -B test`.
 
