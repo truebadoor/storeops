@@ -30,7 +30,7 @@
 | `mobile/` | Мобильное приложение подрядчика (Flutter, offline-first — после пилота, ADR-4/D1) | план |
 | `deploy/` | Dockerfile + docker-compose пилота (web/nginx на 8081 + core на 8080 + postgres:16), `nginx/default.conf` — статика SPA + reverse-proxy | ✅ |
 | `scripts/` | `smoke.sh` — сквозной сценарий 23 шагов по HTTP; `stand.sh` — изолированный стенд задачи на свободных портах (workflow §6.1); `dom-regression.sh` — живой DOM-регресс (W3/W4/W5 + демо-сценарий) в jsdom; `e2e-smoke.sh` — e2e-smoke в Chromium (стенд → прогон → снятие); `validate-openapi.py` — CI-валидация `docs/api/openapi.yaml` (issue #129); `tests/stand.test.sh` — тесты стенда | ✅ |
-| `docs/` | Проектная документация: `system-design.md` (v0.6, ADR-1..8), `roles.md` — источник истины по ролям и правам, `development-workflow.md` — обязательный flow разработки, `diagrams.md`, `api/openapi.yaml`, планы итераций `plans/`, отчёты сессий `sessions/`, техаудит пилота `pilot_technical_audit.md` | ✅ |
+| `docs/` | Проектная документация: `system-design.md` (v0.7, ADR-1..8), `roles.md` — источник истины по ролям и правам, `development-workflow.md` — обязательный flow разработки, `diagrams.md`, `api/openapi.yaml`, планы итераций `plans/`, отчёты сессий `sessions/`, техаудит пилота `pilot_technical_audit.md` | ✅ |
 
 ## Быстрый старт
 
@@ -61,7 +61,7 @@ bash scripts/stand.sh down         # снять стенд
 
 ## Документация
 
-- [System Design v0.6](docs/system-design.md) — архитектура, ADR-1..8 (ADR-8 — реализация пилота и отклонения за портами), NFR, roadmap, риски
+- [System Design v0.7](docs/system-design.md) — архитектура, ADR-1..8 (ADR-8 — реализация пилота и отклонения за портами), NFR, roadmap, риски
 - [Диаграммы (mermaid)](docs/diagrams.md) — as-built ядра (ADR-8), C4 L1/L2 целевой схемы, ЖЦ наряда (flow + sequence), user journey техника
 - [API контракт](docs/api/openapi.yaml) — OpenAPI 3.1 всех пилотных эндпоинтов (+ swagger-ui на живом стеке)
 - [Контекст задачи](docs/TASK-CONTEXT.md) — история решений, открытые вопросы Q1–Q6, backlog
