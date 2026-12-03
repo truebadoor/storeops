@@ -9,8 +9,4 @@ public record IncidentFilter(
         IncidentStatus status,
         Priority priority,
         String q) {
-
-    public static IncidentFilter empty() {
-        return new IncidentFilter(null, null, null, null, null);
-    }
 }

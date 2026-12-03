@@ -465,8 +465,13 @@ class OpsPersistenceIntegrationTest extends AbstractIntegrationTest {
 
     @Test
     void incidentViewsEnrichRegisteredByName() {
-        // list: батч-обогащение (регистратор — dispatcher из сида)
-        var list = incidentService.list(IncidentFilter.empty(), new PageRequest(0, 20, List.of()));
+        // list: батч-обогащение (регистратор — dispatcher из сида).
+        // Фильтр по сети сида: общая тест-БД накапливает инциденты (52 из V200__demo_seed
+        // + свои от каждого теста), а без сортировки состав страницы 0 нестабилен (#321) —
+        // точечный фильтр делает проверку детерминированной (как в тесте ниже).
+        var list = incidentService.list(
+                new IncidentFilter(d.networkId(), null, null, null, null),
+                new PageRequest(0, 20, List.of()));
         var view = list.content().stream().filter(i -> i.id().equals(incidentId)).findFirst().orElseThrow();
         assertThat(view.registeredBy()).isEqualTo(d.dispatcherId());
         assertThat(view.registeredByName()).isEqualTo("Диспетчер");
