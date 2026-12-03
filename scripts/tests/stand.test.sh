@@ -11,7 +11,9 @@
 #      Permission denied), пишет состояние ДО smoke (упавший стенд остаётся
 #      снимаемым) и создаёт deploy/.env из .env.example на чистом клоне;
 #   3. `stand.sh down` после упавшего `up` снимает именно свой стенд
-#      (`-p stand-… down -v`) и удаляет файл состояния.
+#      (`-p stand-… down -v`) и удаляет файл состояния;
+#   4. песочницы самого прогона удаляются из temp (issue #343: массив
+#      SANDBOXES заполнялся в подпроцессе `$(new_sandbox)` и до cleanup не доходил).
 #
 # Запуск: bash scripts/tests/stand.test.sh
 # Docker/curl/node не нужны — подменяются заглушками в PATH; smoke.sh
@@ -42,7 +44,7 @@ trap cleanup EXIT
 # и заглушками docker/curl/node в bin/. Печатает путь.
 new_sandbox() {
   local d
-  d="$(mktemp -d "${TMPDIR:-/tmp}/stand-test.XXXXXX")"
+  d="$(mktemp -d "${TMPDIR:-/tmp}/stand-test.$$.XXXXXX")"
   SANDBOXES+=("$d")
   mkdir -p "$d/scripts" "$d/deploy" "$d/bin"
   cp "$STAND_SH" "$d/scripts/stand.sh"
@@ -161,6 +163,17 @@ if [ -f "$d/deploy/.env.stand" ]; then
   bad "файл состояния остался после down"
 else
   ok "файл состояния удалён"
+fi
+
+# =====================================================================
+echo "4. песочницы прогона удаляются из temp"
+# =====================================================================
+cleanup
+trap - EXIT
+if ls -d "${TMPDIR:-/tmp}"/stand-test.$$.* >/dev/null 2>&1; then
+  bad "после cleanup в temp остались песочницы: $(ls -d "${TMPDIR:-/tmp}"/stand-test.$$.* | tr '\n' ' ')"
+else
+  ok "песочницы stand-test.$$.* удалены"
 fi
 
 # =====================================================================
