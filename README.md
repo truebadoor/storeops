@@ -29,7 +29,7 @@
 | `web/` | **SPA-кабинеты** — Vite + React 19 + TS strict + AntD 5 (ru-RU): axios + RFC 7807, логин с JWT только в памяти, layout с меню по ролям, nginx-раздача в compose | ✅ выполнены (W1–W8) |
 | `mobile/` | Мобильное приложение подрядчика (Flutter, offline-first — после пилота, ADR-4/D1) | план |
 | `deploy/` | Dockerfile + docker-compose пилота (web/nginx на 8081 + core на 8080 + postgres:16), `nginx/default.conf` — статика SPA + reverse-proxy | ✅ |
-| `scripts/` | `smoke.sh` — сквозной сценарий 23 шагов по HTTP; `stand.sh` — изолированный стенд задачи на свободных портах (workflow §6.1); `dom-regression.sh` — живой DOM-регресс (W3/W4/W5 + демо-сценарий) в jsdom; `e2e-smoke.sh` — e2e-smoke в Chromium (стенд → прогон → снятие); `validate-openapi.py` — CI-валидация `docs/api/openapi.yaml` (issue #129); `tests/stand.test.sh` — тесты стенда | ✅ |
+| `scripts/` | `smoke.sh` — сквозной сценарий 23 шагов по HTTP; `stand.sh` — изолированный стенд задачи на свободных портах (workflow §6.1); `dom-regression.sh` — живой DOM-регресс (W3/W4/W5 + демо-сценарий) в jsdom; `e2e-smoke.sh` — e2e-smoke в Chromium (стенд → прогон → снятие); `validate-openapi.py` — CI-валидация `docs/api/openapi.yaml` (issue #129); `status-refresh.sh` — актуализирует шапку `docs/status.md` по `origin/main` и проверяет упоминание открытых issues; `tests/stand.test.sh` и `tests/status-refresh.test.sh` — тесты скриптов | ✅ |
 | `docs/` | Проектная документация: `system-design.md` (v0.7, ADR-1..8), `roles.md` — источник истины по ролям и правам, `development-workflow.md` — обязательный flow разработки, `diagrams.md`, `api/openapi.yaml`, планы итераций `plans/`, отчёты сессий `sessions/`, техаудит пилота `pilot_technical_audit.md` | ✅ |
 
 ## Быстрый старт

@@ -127,6 +127,9 @@ jobs:
       - name: Run stand.sh tests
         run: bash scripts/tests/stand.test.sh
 
+      - name: Run status-refresh tests
+        run: bash scripts/tests/status-refresh.test.sh
+
   # W1-1 (#2): job web запускается только при изменениях в web/** или в самом workflow —
   # чтобы PR по бэку/докам не гоняли фронтовый тулинг. Остальные jobs без изменений.
   # #198: outputs расширены — гейтинг всех тяжёлых джоб по путям (см. needs/if выше).
