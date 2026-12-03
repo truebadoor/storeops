@@ -11,7 +11,9 @@
 #      Permission denied), пишет состояние ДО smoke (упавший стенд остаётся
 #      снимаемым) и создаёт deploy/.env из .env.example на чистом клоне;
 #   3. `stand.sh down` после упавшего `up` снимает именно свой стенд
-#      (`-p stand-… down -v`) и удаляет файл состояния.
+#      (`-p stand-… down -v`) и удаляет файл состояния;
+#   4. песочницы самого прогона удаляются из temp (issue #343: массив
+#      SANDBOXES заполнялся в подпроцессе `$(new_sandbox)` и до cleanup не доходил).
 #
 # Запуск: bash scripts/tests/stand.test.sh
 # Docker/curl/node не нужны — подменяются заглушками в PATH; smoke.sh
@@ -25,25 +27,28 @@ REPO_DIR="$(cd "$SCRIPTS_DIR/.." && pwd)"
 STAND_SH="$SCRIPTS_DIR/stand.sh"
 SMOKE_SH="$SCRIPTS_DIR/smoke.sh"
 
-SANDBOXES=()
 PASS=0
 FAIL=0
 
 ok()  { PASS=$((PASS + 1)); printf '  ok    %s\n' "$1"; }
 bad() { FAIL=$((FAIL + 1)); printf '  FAIL  %s\n' "$1"; }
 
+# Песочницы узнаются по PID скрипта в имени: new_sandbox вызывается через `$(…)`,
+# то есть в подпроцессе — зарегистрировать папку в массиве родителя нельзя.
 cleanup() {
   local d
-  for d in ${SANDBOXES[@]+"${SANDBOXES[@]}"}; do rm -rf "$d"; done
+  for d in "${TMPDIR:-/tmp}"/stand-test.$$.*; do [ -d "$d" ] && rm -rf "$d"; done
 }
 trap cleanup EXIT
+# EXIT-трап bash не выполняется при гибели по TERM/HUP — выходим явно, чтобы cleanup сработал.
+trap 'exit 143' TERM
+trap 'exit 129' HUP
 
 # new_sandbox — каталог с копией scripts/ (как в git: без execute-бита)
 # и заглушками docker/curl/node в bin/. Печатает путь.
 new_sandbox() {
   local d
-  d="$(mktemp -d "${TMPDIR:-/tmp}/stand-test.XXXXXX")"
-  SANDBOXES+=("$d")
+  d="$(mktemp -d "${TMPDIR:-/tmp}/stand-test.$$.XXXXXX")"
   mkdir -p "$d/scripts" "$d/deploy" "$d/bin"
   cp "$STAND_SH" "$d/scripts/stand.sh"
   cp "$SMOKE_SH" "$d/scripts/smoke.sh"
@@ -161,6 +166,17 @@ if [ -f "$d/deploy/.env.stand" ]; then
   bad "файл состояния остался после down"
 else
   ok "файл состояния удалён"
+fi
+
+# =====================================================================
+echo "4. песочницы прогона удаляются из temp"
+# =====================================================================
+cleanup
+trap - EXIT
+if ls -d "${TMPDIR:-/tmp}"/stand-test.$$.* >/dev/null 2>&1; then
+  bad "после cleanup в temp остались песочницы: $(ls -d "${TMPDIR:-/tmp}"/stand-test.$$.* | tr '\n' ' ')"
+else
+  ok "песочницы stand-test.$$.* удалены"
 fi
 
 # =====================================================================
